@@ -157,12 +157,17 @@ function apply(ctx, config = {}) {
     const a = await t_annotations();
     const c = await t_clusters();
     const r = await t_reports();
+    // 订阅状态随取随更新：stats() 是运维唯一能问「链路通没通」的入口，
+    // 不能只在 apply 期看一眼（那时 bus 可能还没 active）。
+    ensureSandboxSubscription();
     return {
       annotations: a.size,
       clusters: c.size,
       reports: r.size,
       limits: LIMITS,
       reportRateGuard: { windowMs: RATE_WINDOW_MS, max: RATE_MAX, trips: _rateTrips, recent: _rateHits.length },
+      // sandbox.failed 自动归因链路的接通状态（state/attempts/lastError）
+      sandboxSubscription: { ..._sandboxSubscription },
     };
   }
 
@@ -189,6 +194,8 @@ function apply(ctx, config = {}) {
    *   - 不调真 LLM（设计稿 §八）。
    */
   async function annotate(input) {
+    // 惰性重试 sandbox.failed 订阅（挂载序陷阱：apply 期 bus 可能还没 active）。
+    ensureSandboxSubscription();
     // 参数名断层修复（提案 49ac5e58 改动 1）：
     // 工具层 diagnosis_annotate 传的是 { event: {id,...}, category, notes }，
     // 旧代码只读 input.failureId ⇒ event.id 填了也读不到，必抛 failureId is required。
@@ -399,6 +406,8 @@ function apply(ctx, config = {}) {
   async function report(input) {
     // 与调用方无关的频率熔断：任何来源 60s 内超限即拒（见 apply() 内的说明）。
     rateGuard('agint.diagnosis.report');
+    // 惰性重试 sandbox.failed 订阅（挂载序陷阱：apply 期 bus 可能还没 active）。
+    ensureSandboxSubscription();
     const windowDays = (input && typeof input.windowDays === 'number') ? input.windowDays : 7;
     const maxClusters = (input && typeof input.maxClusters === 'number') ? input.maxClusters : LIMITS.CLUSTERS;
     const evolution = ctx.get && typeof ctx.get === 'function' ? ctx.get('agint.evolution') : null;
@@ -532,10 +541,59 @@ function apply(ctx, config = {}) {
   // ── Sprint 12 / A3 — T1 影子期：async 订阅 sandbox.failed → analyzeFailedSmoke ──
   // 不进入 FROZEN Service 列表；软依赖 eventBus，subscribe 失败 log 不抛。
   // 输出写到 agint_diagnosis.annotations 表（与 annotate 一致路径）。
+  //
+  // ⚠️ 挂载序陷阱（2026-11-18 实测取证，提案 c9bc75f8 后续缺陷）：
+  //   本插件 mountOrder=20，agint-event-bus mountOrder=50 ⇒ **本插件先 apply**。
+  //   而 `ctx.get('agint.eventBus.subscribe')` 在提供方 fiber 尚未 active 时返回
+  //   **undefined**（cordis ServiceContext.get 的 strict 语义：提供方 fiber 未 active ⇒ 取不到）。
+  //   旧写法 `if (subscribe && typeof subscribe === 'function')` 于是**静默跳过订阅**，
+  //   连一行日志都没有 —— 表现是「sandbox.failed 链路整条零流量」，查起来极难。
+  //   实测反证：同一插件在**运行时**取 `agint.eventBus.publish` 是拿得到的
+  //   （diagnosis.completed 有 16 条真实发布记录，source=agint-diagnosis），
+  //   说明 bus 本身健康，问题只在**取服务的时机**。
+  //
+  // 修法（老板 2026-11-18 拍板 B）：订阅改成**惰性 + 可重试 + 失败显式告警**：
+  //   ① 不在 apply 期一次性 subscribe，改为「首次需要时」+「每次 report/annotate 时重试」；
+  //   ② 取不到服务时**显式记状态**（stats().sandboxSubscription），不再无声消失；
+  //   ③ 订阅成功后把状态改写成 active，让「链路是否接通」在数据层可见。
   let _sandboxFailedUnsubscribe = null;
-  try {
-    const subscribe = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.subscribe') : null;
-    if (subscribe && typeof subscribe === 'function') {
+  /** sandbox.failed 订阅状态（进 stats()，让「链路是否接通」可观测）。 */
+  const _sandboxSubscription = {
+    state: 'pending', // pending（还没接上）| active（已订阅）| failed（订阅抛错）
+    attempts: 0,
+    lastError: null,
+    lastAttemptAt: null,
+    subscribedAt: null,
+  };
+
+  /**
+   * 尝试订阅 sandbox.failed。幂等：已订阅直接返回 true。
+   * @returns {boolean} 本次调用后是否处于已订阅状态。
+   */
+  function ensureSandboxSubscription() {
+    if (_sandboxFailedUnsubscribe) return true;
+    if (disposed) return false;
+    _sandboxSubscription.attempts += 1;
+    _sandboxSubscription.lastAttemptAt = new Date().toISOString();
+    let subscribe = null;
+    try {
+      subscribe = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.subscribe') : null;
+    } catch (err) {
+      _sandboxSubscription.state = 'failed';
+      _sandboxSubscription.lastError = err?.message ?? String(err);
+      if (!disposed) {
+        console.error('[agint-diagnosis] 取 agint.eventBus.subscribe 失败:', _sandboxSubscription.lastError);
+      }
+      return false;
+    }
+    if (typeof subscribe !== 'function') {
+      // 关键：取不到**必须留痕**。旧代码在这里直接跳过 ⇒ 整条链路静默零流量。
+      _sandboxSubscription.state = 'pending';
+      _sandboxSubscription.lastError =
+        'agint.eventBus.subscribe 尚不可用（提供方 fiber 未 active）；订阅未注册，sandbox.failed 自动归因当前不通';
+      return false;
+    }
+    try {
       _sandboxFailedUnsubscribe = subscribe(
         {
           subscriber: 'agint-diagnosis',
@@ -551,10 +609,26 @@ function apply(ctx, config = {}) {
           }
         },
       );
+      _sandboxSubscription.state = 'active';
+      _sandboxSubscription.subscribedAt = new Date().toISOString();
+      _sandboxSubscription.lastError = null;
+      if (!disposed) {
+        console.info(`[agint-diagnosis] sandbox.failed 订阅已注册（第 ${_sandboxSubscription.attempts} 次尝试）`);
+      }
+      return true;
+    } catch (err) {
+      _sandboxFailedUnsubscribe = null;
+      _sandboxSubscription.state = 'failed';
+      _sandboxSubscription.lastError = err?.message ?? String(err);
+      if (!disposed) {
+        console.error('[agint-diagnosis] eventBus.subscribe(sandbox.failed) failed:', _sandboxSubscription.lastError);
+      }
+      return false;
     }
-  } catch (err) {
-    if (!disposed) console.error('[agint-diagnosis] eventBus.subscribe(sandbox.failed) failed:', err?.message ?? err);
   }
+
+  // apply 期先试一次（bus 若已 active 就当场接上）；接不上也没关系，后续会重试。
+  ensureSandboxSubscription();
 
   /**
    * Sprint 12 / A3 — analyzeFailedSmoke(payload) → { rootCause, confidence, evidence }

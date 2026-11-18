@@ -4,6 +4,65 @@
 
 ---
 
+## 0.7.3（2026-11-19）— 修 sandbox.failed 订阅「挂载序陷阱」：整条自动归因链路静默零流量
+
+### 依据（实跑取证）
+
+0.7.2 修好了「归因恒 UNCERTAIN」与「sandbox.failed 路径写不进表」，但**自动归因链路本身在生产上从未被触发过**：
+总线 39985 行事件历史里 `sandbox.*` 主题 **0 行**；`agint_diagnosis.annotations` 表 0.7.2 之前也一直 0 行。
+
+探针实测（2026-11-18，`eventBus_publish({topic:'sandbox.failed'})`）：
+
+```
+deliveredTo: ["agint-quality-policy"]     ← 只有 policy 收到
+```
+
+**`agint-diagnosis` 根本没订阅上**，且**日志里一行报错都没有**（`/tmp/dsh-web.log` grep `agint-diagnosis` 0 命中）。
+
+### 根因（源码 + cordis 语义逐层取证）
+
+1. **挂载序**：`agint-diagnosis` mountOrder=**20**，`agint-event-bus` mountOrder=**50** ⇒ diagnosis 的 `apply` 发生得更早。
+   `agint-diagnosis` 的 `inject` 只有 `['storageDomain']`（第 64 行），不构成任何等待。
+2. **cordis 的 `ctx.get` 是 strict 取值**：`cordis/lib/index.js:1354`
+   `if (strict && impl.ctx.fiber.state !== 2) return;`
+   ⇒ 提供方 fiber 尚未 active 时，`ctx.get('agint.eventBus.subscribe')` 返回 **undefined**，**不抛错**。
+3. **静默跳过**：`lib/index.js` 旧写法
+   `const subscribe = ctx.get('agint.eventBus.subscribe'); if (subscribe && typeof subscribe === 'function') { … }`
+   ⇒ undefined ⇒ 整个分支被跳过，**无日志、无告警、无状态**。
+4. **对照组反证**：`agint-quality-policy` 同样在 apply 期取 `ctx.get('agint.eventBus.subscribe')`，
+   它的 `inject` 是 `['agint.evolution']` ⇒ apply 更晚 ⇒ bus 已 active ⇒ **订阅成功**（探针确实投给了它）。
+5. **同插件反证**：`agint-diagnosis` 在**运行时**取 `ctx.get('agint.eventBus.publish')` 是**拿得到的**
+   —— `diagnosis.completed` 有 16 条真实发布记录（source=`agint-diagnosis`，末条 2026-11-18T04:09:35Z）。
+   ⇒ bus 本身健康，问题**只在取服务的时机**，不在 bus。
+
+### 改动（老板 2026-11-19 拍板方案 B：惰性订阅 + 失败显式告警）
+
+1. **订阅改惰性 + 可重试**：抽出 `ensureSandboxSubscription()`，幂等；在
+   `apply()`（先试一次）、`stats()`、`annotate()`、`report()` 四个入口调用。
+   bus 一旦 active，下一次服务调用即自动接上——**不需要重启**。
+2. **失败不再静默**：新增 `stats().sandboxSubscription`
+   （`state` = pending / active / failed、`attempts`、`lastError`、`lastAttemptAt`、`subscribedAt`）。
+   「链路通没通」从此是**可查询的数据**，而不是「查不到就猜」。
+3. **成功也留痕**：订阅成功打一行 `console.info`（含尝试次数）；取不到服务时 `state=pending` 且 `lastError`
+   写明「提供方 fiber 未 active」；subscribe 抛错时 `state=failed` + `lastError`。
+
+### 行为变化 / 未做
+
+- `agint.diagnosis.stats()` 的返回体**新增** `sandboxSubscription` 字段（纯加法，FROZEN 的 4 个 Service 签名未改）。
+- `annotate()` / `report()` 多一次幂等订阅检查（无 I/O、无副作用、失败不抛）。
+- ⛔ 不改 FROZEN schema；不改 event-bus 侧；不调挂载序（**保持现状**，避免影响其他插件的挂载语义）。
+- ⛔ 仍不写 `failure_pattern`（设计稿 §二.2 / §八 红线）。
+
+### 验收
+
+- 新增 `test/sandbox-subscription-timing.test.mjs`（5 例）：apply 期取不到 → `state=pending` 且带原因；
+  bus 就绪后 → 自动接上且 `state=active`、恰好订阅一次、topics/mode/subscriber 正确；重复调用幂等；
+  subscribe 抛错 → `state=failed` + `lastError`；端到端投递 `sandbox.failed` → 真的落 1 行 annotation。
+- 全量：`node --test test/*.test.mjs` → 90 pass / 0 fail（改前 85 / 0）；`node test/smoke.mjs` → 9 pass exit 0；
+  `bin/plugin-check.sh --all` → agint-diagnosis 段 0 fail / 1 warn（既存跨平台 fixture 提醒）。
+
+---
+
 ## 0.7.2（2026-11-18）— 修「归因恒 UNCERTAIN」与 sandbox.failed 自动归因写不进表（提案 49ac5e58 后续）
 
 ### 依据（改前实跑取证）
