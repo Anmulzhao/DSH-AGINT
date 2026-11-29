@@ -33,6 +33,18 @@
       "reason": "不是服务名，是 cron 配置项 agentsSizeGuard 在 services() 里的传递键，与 agint.repoRoot 同构。agents-size-guard job 要读的是工作区 AGENTS.md 与 docs/ 报告目录，都是磁盘路径不是宿主服务 —— 宿主没有这个服务可 get。",
       "evidence": "plugins/agint-cron/lib/index.js（services() 映射，值取自 config.agentsSizeGuard 而非 ctx.get）；job 定义 plugins/agint-cron/lib/jobs.js id=agents-size-guard",
       "since": "2026-10-18"
+    },
+    {
+      "name": "agint.propWatch",
+      "reason": "不是服务名，是 cron 配置项 propWatch 在 services() 里的传递键，与 agint.repoRoot / agint.agentsSizeGuard 同构。prop-watch job 要跑的脚本与工作目录是机器私有绝对路径，宿主没有这个服务可 get。",
+      "evidence": "plugins/agint-cron/lib/index.js（services() 映射，值取自 config.propWatch 而非 ctx.get）；job 定义 plugins/agint-cron/lib/jobs.js id=prop-watch",
+      "since": "2026-11-29"
+    },
+    {
+      "name": "agint.propWatch.ran",
+      "reason": "不是服务名，是 prop-watch job 发出去的事件 topic 字面量（publish({topic})）。查 F 只按 agint.* 前缀判断是否为 ctx 服务键，会把它误认成服务取用。无订阅方是有意的：它是观测出口，return 只写 'ok' 不存内容，外部靠这条事件读计数。要进指标须在 agint-metrics 的 KEYS / LABELS / topics 三处同时登记，属后续工作。",
+      "evidence": "plugins/agint-cron/lib/jobs.js id=prop-watch 的 publish 段；plugins/agint-cron/CHANGELOG.md [Unreleased] 观测出口条",
+      "since": "2026-11-29"
     }
   ],
 
