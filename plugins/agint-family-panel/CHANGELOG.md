@@ -1,5 +1,26 @@
 # agint-family-panel CHANGELOG
 
+## 0.13.3 — 2026-11-29（queue 阶段判据指向排队数，不再按 proposal 总行数判红）
+
+### 问题
+
+`stages.queue` 的 `main` 读 `acPropStatus.QUEUED_FOR_RELEASE`（正确），但 `tone`
+判的是 `num(acProposals) > 0`（proposal 表总行数）。⇒ 生产 124 条 proposal 全部回填终态后，
+`main` 已归 0，`tone` 仍为 `bad`，面板继续显示「排队」红点，属假告警。
+
+来源：2026-11-19 工作包② 的默认假设「账本修好后 queue 阶段自然归真」在 11-29 实测不成立
+（账本已修，判据字段引用错位）。本版只改判据字段与文案，不改数据面。
+
+### 改动
+
+- `lib/arch-data.js`：`tone` 改为 `QUEUED_FOR_RELEASE > 0 ? 'bad' : (proposal 总行数 > 0 ? 'ok' : 'warn')`。
+- `sub` 补终态条数，便于一眼看出现存 124 条是历史终态而非积压。
+
+### 验证
+
+- `node --test plugins/agint-family-panel/test/arch-data.test.mjs` 6/6 PASS。
+- 生产存储直算：`queue` = `main 0 / tone ok / sub「124 条 skill proposal（终态 124 条）」`。
+
 ## 0.13.2 — 2026-11-18（修 eviz 节点点击失效：detail 捕获引用被实时覆盖脱离）
 
 ### 问题
