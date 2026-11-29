@@ -280,6 +280,13 @@
             #   ② 反引号模板字面量 —— 报 cannot resolve a node with js tag。
             #   验法：用 js-yaml 的 JSON_SCHEMA.extend(JsExpr) 按 dsh 原样 load 本文件。
             agentsSizeGuard: !!js "(() => { const r = process.env.AGINT_REPO_ROOT || (process.env.HOME + '/projects/DSH/DSH-AGINT'); return {file: process.env.AGINT_AGENTS_MD || (r + '/AGENTS.md'), reportDir: process.env.AGINT_DOCS_DIR || (r + '/docs'), localFile: process.env.AGINT_AGENTS_LOCAL_MD || (r + '/AGENTS.local.md'), maxBytes: 10000, maxChars: 5000, hostBudgetBytes: 12000}; })()"
+            # 命题自动跟踪重判（prop-watch job，daily 11:20）。跑决策系统的 prop_watch.py：
+            # 轮询已登记源 → 发现新证据 → 重判在运命题 → 追加判定行。
+            # 背景：17 号 7.6.4 要求「同一命题在证据截止时点变化后必须重算」，系统里原先
+            # 没有入口在执行它（决策系统侧登记为 CF-39）。
+            # ⛔ 同样必须走 !!js 单行标量（多行块集合会让整份 patch 解析失败 ⇒ dsh 静默
+            #   跳过整个 @agint/host ⇒ 智进消失）。⛔ 未配 ⇒ job 抛错不静默 skip（K134）。
+            propWatch: !!js "({root: process.env.DSH_PROPWATCH_ROOT || 'D:/DSH/决策系统', script: process.env.DSH_PROPWATCH_SCRIPT || 'D:/DSH/决策系统/prop_watch.py', python: ['py', '-3.14'], timeoutMs: 300000})"
 
 
         # agint-self-model: read-only observer v0.7.1. Capability map

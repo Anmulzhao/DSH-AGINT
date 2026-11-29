@@ -31,6 +31,7 @@
  *   evolution-reconcile Tue 08:00 闭环取数三方对账（evolution-cycle 之后；Phase -1.1）
  *   outcome-measure   Tue 10:15 进化实测对账：双态跑改动面测试子集量 actualDelta（Phase 1.1 支点 1b）
  *   abtest-observe    daily 06:30 A/B 实验观察打分（候选对→语料→执行+打分→配对 report；LLM 密集，预算帽 60）
+ *   prop-watch        daily 11:20 命题自动跟踪重判（扫命题库→拉新证据→重判→追加判定行）
  *
  * 排期硬约束（由 test/schedule-layout.test.mjs 强制）：
  *   ① 任意两个 job 不得落在同一分钟（含 daily × weekly 交叉）
@@ -1106,6 +1107,70 @@ export const defaultJobs = [
         tasksDir: join(repoRoot, 'plugins', 'agint-abtest', 'tasks'),
         repoRoot,
       });
+    },
+  },
+  {
+    // 命题自动跟踪重判（2026-11-29 新增）。决策系统命题层的硬约束：
+    // 「同一命题在证据截止时点变化后必须重算，并追加新日志行」（17 号 7.6.4）。
+    // 系统里原先没有入口在执行它 —— 判定只能靠人在会话里手动调 crisis_prop，
+    // 于是活命题的输出停在入库那一刻，而世界里还在继续走。CF-39 记了这条。
+    //
+    // 排期 daily 11:20：避开 02:30/03:00/04:00/04:30/04:45/05:15/05:45/06:00/
+    // 06:15/06:30/06:45/07:00/07:30/08:00/08:30/09:00/09:30/10:00/10:15/10:30
+    // 这些已占槽位与 */30 的半小时栅格；11:20 紧邻 11:00 之后无冲突。
+    // 放在上午而不是深夜：回购进展公告这类披露集中在上午，11:20 能吃到当天上午的。
+    //
+    // 本体是巡检/驱动类 job ⇒ 失败**抛错**不静默 return（SKILL.md 的失败语义）：
+    // 静默 skip 会让这个 job 看起来在跑、实际一次都没跑过（K134）。
+    // 未配置 config.propWatch 也抛错 —— 「能力不可用」与「实现有 bug」要能分开。
+    id: 'prop-watch',
+    name: '命题自动跟踪重判',
+    schedule: '20 11 * * *', // daily 11:20
+    description: '扫决策系统命题库 → 拉取新证据 → 重判在运命题 → 追加判定行（daily）',
+    action: async (services) => {
+      const cfg = services['agint.propWatch'];
+      if (!cfg || !cfg.root || !cfg.script) {
+        throw new Error(
+          'prop-watch: 未配置 agint-cron.config.propWatch —— ' +
+            '在 profile 的 cordis.patch.yml 里给 agint-cron 加 config.propWatch{root,script,python}',
+        );
+      }
+      const { propWatchRunner, summarizePropWatch } = await import('./prop-watch.js');
+      const result = propWatchRunner.run(cfg);
+
+      // 观测出口：`return` 只把 lastResult 写成字符串 'ok'，不存结果内容，
+      // 宿主进程外部读不到 ⇒ 想让「这轮跑出了什么」在外部可见，只能发事件。
+      const publish = services['agint.eventBus.publish'];
+      let eventEmitted = false;
+      if (typeof publish === 'function') {
+        try {
+          await publish({
+            topic: 'agint.propWatch.ran',
+            version: 1,
+            source: 'agint-cron',
+            payload: {
+              at: new Date().toISOString(),
+              propsScanned: result.propsScanned,
+              propsUpdated: result.propsUpdated,
+              newItems: result.newItems,
+              newEvidence: result.newEvidence,
+              judgmentsAppended: result.judgmentsAppended,
+              summary: result.summary,
+            },
+          });
+          eventEmitted = true;
+        } catch { /* best-effort：发不出去不该让 job 判失败 */ }
+      }
+      return {
+        summary: result.summary,
+        summaryText: summarizePropWatch(result),
+        propsScanned: result.propsScanned,
+        propsUpdated: result.propsUpdated,
+        newItems: result.newItems,
+        newEvidence: result.newEvidence,
+        judgmentsAppended: result.judgmentsAppended,
+        eventEmitted,
+      };
     },
   },
 ];

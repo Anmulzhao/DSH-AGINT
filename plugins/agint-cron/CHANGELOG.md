@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)；破环性变更在顶部标注 (BREAKING)。
 
+## [Unreleased]
+
+### Added
+- **`prop-watch`** job（daily 11:20）：命题自动跟踪重判。委托 `lib/prop-watch.js` 跑决策系统的
+  `prop_watch.py`（轮询已登记源 → 发现新公告 → 抽指标 → 写证据 → 算状态评估 → 重判 → 追加判定行）。
+  背景：`17` 号 7.6.4 要求「同一命题在证据截止时点变化后必须重算，并追加新日志行」，系统里原先
+  没有入口在执行它 —— 活命题的输出停在入库那一刻，而世界里还在继续走。
+- **services 白名单 +1 键**：`agint.propWatch`（config 而非 ctx.get：被跑的脚本与工作目录是机器私有
+  绝对路径，与 `agint.repoRoot` / `agint.agentsSizeGuard` 同一处理方式）。
+- **config schema +`propWatch`**：`{root, script, python[], timeoutMs}`。⛔ 必须显式声明 ——
+  zod 默认 strip 未声明键，漏声明则 patch.yml 里写了 config 也不生效（与 `agentsSizeGuard` 同洞）。
+- **观测出口**：job 发 `agint.propWatch.ran` 事件（`{topic, version, source, payload}`），
+  载荷含 `propsScanned / propsUpdated / newItems / newEvidence / judgmentsAppended`。
+  `return` 只把 lastResult 写成字符串 `'ok'`，不存结果内容 ⇒ 外部看不到「这轮跑出了什么」。
+
+### 失败语义
+- 未配置 `config.propWatch` → **抛错**（不 soft-skip）：静默 skip 会让这个 job 看起来在跑、
+  实际一次都没跑过（K134：能力不可用与实现有 bug 要能分开）。
+- 脚本超时 / 非零退出码 / 输出不是合法 JSON → 一律抛错，错误信息带退出码与 stderr 尾部（截断 1500 字符）。
+
+### Tests
+- `test/prop-watch.test.mjs` 8/8；schedule-layout 全约束绿（11:20 与相邻 job ≥15min，无同分钟冲突）；
+  services-map R1 绿（jobs.js 引用的服务键都在 index.js 快照表里）；smoke 绿（29 个默认 job）。
+
 ## [0.5.1] — outcome-measure 摘要带知识桶计数（2026-11-19 · 测量可信度 B 包）
 
 ### Changed

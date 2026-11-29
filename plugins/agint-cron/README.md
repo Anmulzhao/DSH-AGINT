@@ -46,6 +46,7 @@
 | `skill-autocreate-observe` | `15 6 * * *` | 观察期判定：STABLE / 0 调用自动回滚 / 展期（daily，原 05:30） |
 | `memory-provider-health` | `30 8 * * *` | 记忆 provider 定期健康检查（daily 08:30；落 `health_checks`，**只告警不自动切换**；2026-10-01 新增，P1-1 阶段 3） |
 | `oracle-daily` | `0 9 * * *` | 美谕晨报（daily 09:00 —— **周任务要避开这个固定位**） |
+| `prop-watch` | `20 11 * * *` | 命题自动跟踪重判（daily 11:20）：扫决策系统命题库 → 拉取新证据 → 重判在运命题 → 追加判定行（2026-11-29 新增；未配置 `config.propWatch` 则**抛错**不静默 skip） |
 
 **每周**
 

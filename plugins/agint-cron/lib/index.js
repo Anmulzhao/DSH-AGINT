@@ -137,6 +137,27 @@ const Config = z
           .nullish(),
       })
       .nullish(),
+    /**
+     * 命题自动跟踪重判（prop-watch job，daily 11:20）的配置。
+     *
+     * 跑的是决策系统的 `prop_watch.py`：轮询已登记源 → 发现新证据 → 重判在运命题
+     * → 追加判定行。17 号 7.6.4 要求「证据截止时点变化后必须重算」，系统里原先
+     * 没有入口在执行它（CF-39）。
+     *
+     * ⛔ 必须在这里声明：zod 默认 strip 未声明的键（与上面 agentsSizeGuard 同理）。
+     *   漏声明 ⇒ patch.yml 里明明写了 config.propWatch，jobs.js 里却拿到 undefined
+     *   ⇒ job 抛「未配置」，症状与「配了没生效」一模一样。
+     * ⛔ python 是**命令数组**（如 ['py','-3.14']），不是单条命令字符串 ——
+     *   Windows 上 spawnSync 单字符串不做参数切分，路径里的空格会炸。
+     */
+    propWatch: z
+      .object({
+        root: z.string().min(1),
+        script: z.string().min(1),
+        python: z.array(z.string().min(1)).min(1).nullish(),
+        timeoutMs: z.number().int().positive().nullish(),
+      })
+      .nullish(),
   })
   .optional();
 
@@ -355,6 +376,12 @@ function apply(ctx, config) {
     //   services 是白名单而非 ctx 全量透传，只改 jobs.js 会让该 job 每天抛
     //   "未配置 agint-cron.config.agentsSizeGuard.file"，症状与「哨兵没跑」一样。
     'agint.agentsSizeGuard': config?.agentsSizeGuard ?? null,
+    // 命题自动跟踪重判（2026-11-29 新增 job prop-watch）。同样是 config 而非
+    // 宿主服务：被跑的脚本与工作目录都是**机器私有绝对路径**，不进 ctx.get。
+    // ⛔ 别漏这行 —— 与 input-gateway-watchdog 同一个洞（2026-10-09 实测）：
+    //   services 是白名单而非 ctx 全量透传，只改 jobs.js 会让这个 job 每天抛
+    //   「未配置 agint-cron.config.propWatch」，症状与「命题没在跟踪」一模一样。
+    'agint.propWatch': config?.propWatch ?? null,
     // A/B 实验观察打分（2026-11-18 新增 job abtest-observe）。懒解析；
     // 未挂载时为 undefined → job soft-skip。⛔ 白名单纪律：只改 jobs.js
     // 不加这几行，job 会天天 skipped（input-gateway 同款洞，2026-10-09 实测）。
