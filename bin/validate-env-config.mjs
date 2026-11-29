@@ -31,6 +31,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, join, isAbsolute } from 'node:path';
 import { readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const argv = process.argv.slice(2);
 const arg = (k, dflt) => {
@@ -41,7 +42,11 @@ const has = (k) => argv.includes(`--${k}`);
 const STRICT = has('strict');
 const AS_JSON = has('json');
 
-const REPO_ROOT = resolve(arg('repo-root', process.env.AGINT_HOME || process.cwd()));
+// 默认仓根 = 本脚本上两级（bin/ 的父目录）。
+// ⛔ 不能取 AGINT_HOME：本机 AGINT_HOME 是**数据根**（D:\DSH\AGINT-date），
+//    取它会让扫描落到部署位，仓库里的硬编码永远抓不到（2026-11-29 实测：
+//    bin/backfill-curriculum-invalidation.mjs 的 /home/kylin 兜底因此长期漏报）。
+const REPO_ROOT = resolve(arg('repo-root', '') || resolve(fileURLToPath(import.meta.url), '..', '..'));
 const PROJECT_DIR = resolve(arg('cwd', process.cwd()));
 // DSH_HOME 自身是 bootstrap-only，只能来自进程 env；兜底与 cordis 表达式同约定
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
@@ -123,7 +128,9 @@ function pathsOf(ch) {
 // 正则 name:\s 与字符类 [^\s:/@] 这类 URL/端口/字面量排掉
 // （2026-11-18 扩扫描首版在这几处报过假阳性）。
 // 范围：plugins/ + bin/ 的 .js/.mjs（跳过测试）+ 仓库根 cordis.patch.yml。
-const LINUX_ABS = /["'`]\/home\/[A-Za-z0-9_./-]+["'`]/;
+// 字符类含 @ + ~ ：npm scope 路径（…/node_modules/@deepseek-ai/…）含 @，
+// 不含它会把整条路径判成「不匹配」⇒ 静默漏报（2026-11-29 实测踩到）。
+const LINUX_ABS = /["'`]\/home\/[A-Za-z0-9_./@+~-]+["'`]/;
 const DRIVE_ABS = /(?<![A-Za-z0-9_:])[A-Za-z]:(?:[\\/](?!\/)|\\\\)[A-Za-z0-9_.~]/;
 function hasMachineAbsPath(line) {
   return LINUX_ABS.test(line) || DRIVE_ABS.test(line);

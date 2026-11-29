@@ -17,7 +17,8 @@
  *   # 只回填指定 id（白名单，签名仍须匹配）
  *   node bin/backfill-curriculum-invalidation.mjs --actor human:anmul --reason '...' --ids id1,id2 --commit
  *
- * 前置：export DSH_HOME=/home/kylin/projects/DSH/AGINT-data；node 用 nvm v24。
+ * 前置：export DSH_HOME=<数据根>；node 用 v24。找不到 @deepseek-ai/dsh-storage-domain 时，
+ *       可 export DSH_GLOBAL_MODULES=<...>/node_modules/@deepseek-ai 指路（2026-11-29 起）。
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -44,9 +45,15 @@ const resolveDomain = (from) => {
   try { return r.resolve('@deepseek-ai/dsh-storage-domain'); }
   catch { return null; }
 };
+// 兜底顺序：部署包 → 本脚本所在树 → 环境变量给出的全局 @deepseek-ai 模块树。
+// ⛔ 2026-11-29：原第三档写死 /home/kylin/.nvm/...，换机即失效且静默指错路；
+//    改读 DSH_GLOBAL_MODULES（指向 <...>/node_modules/@deepseek-ai），未配则该档缺席。
+const globalModules = process.env.DSH_GLOBAL_MODULES;
 const domainPath = resolveDomain(BUNDLE)
   || resolveDomain(HERE)
-  || resolveDomain('/home/kylin/.nvm/versions/node/v24.21.0/lib/node_modules/@deepseek-ai/dsh');
+  || (globalModules && existsSync(join(globalModules, 'dsh-storage-domain/lib/index.js'))
+      ? join(globalModules, 'dsh-storage-domain/lib/index.js')
+      : null);
 if (!domainPath) { console.error('cannot resolve @deepseek-ai/dsh-storage-domain; check DSH_HOME/.agint-bundle'); process.exit(2); }
 const { DomainFacility } = require(domainPath);
 const { spec: curriculumSpec, packAudit } = await import('../plugins/agint-curriculum/lib/storage.js');

@@ -82,7 +82,18 @@ if (!APPLY) {
 if (VERIFY) {
     console.log('\n── 自检：用 dsh backend 打开 unit 并 loadAll ──');
     try {
-        const DSH_MODULES = '/home/kylin/.nvm/versions/node/v24.21.0/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai';
+        // 模块树候选：环境变量优先，其次部署位/包的 node_modules。
+        // ⛔ 2026-11-29：原来写死 /home/kylin/.nvm/... 单机路径，换机即自检失败且无提示。
+        const DSH_HOME = process.env.DSH_HOME || '';
+        const DSH_MODULES = [
+            process.env.DSH_GLOBAL_MODULES,
+            DSH_HOME && join(DSH_HOME, 'profiles/desktop/node_modules/@deepseek-ai'),
+            DSH_HOME && join(DSH_HOME, '.agint-bundle/node_modules/@deepseek-ai'),
+        ].filter(Boolean).find((p) => existsSync(join(p, 'dsh-storage-json/lib/index.js')));
+        if (!DSH_MODULES) {
+            console.log('  跳过自检：找不到 @deepseek-ai 模块树（设 DSH_GLOBAL_MODULES=<...>/node_modules/@deepseek-ai 后重跑）');
+            process.exit(0);
+        }
         const { JsonStorageBackend } = await import(`${DSH_MODULES}/dsh-storage-json/lib/index.js`);
         const { defineDomain, descriptorOf } = await import(`${DSH_MODULES}/dsh-storage-domain/lib/index.js`);
         const backend = new JsonStorageBackend(storageRoot);

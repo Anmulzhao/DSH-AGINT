@@ -181,3 +181,38 @@ test('--strict 有 FAIL 时 exit 1（门禁可阻断）', () => {
     assert.equal(r.status, 1);
   } finally { rmSync(home, { recursive: true, force: true }); rmSync(cwd, { recursive: true, force: true }); }
 });
+
+// 2026-11-29 实测缺陷：默认仓根曾取 AGINT_HOME（本机它是**数据根** D:\DSH\AGINT-date）
+// ⇒ 扫描落到部署位，仓库里的硬编码永远抓不到（bin/backfill…/home/kylin 兜底漏报多日）。
+// 护栏：AGINT_HOME 指向一个带泄漏文件的假仓时，repoRoot 必须仍是脚本所在仓库、且不报该泄漏。
+test('默认仓根取脚本位置，不取 AGINT_HOME', () => {
+  const fakeHome = tmp();
+  const cwd = tmp();
+  mkdirSync(join(fakeHome, 'plugins'), { recursive: true });
+  writeFileSync(join(fakeHome, 'plugins', 'leak.mjs'), "const p = '/home/kylin/leak-probe';\n");
+  try {
+    const out = run([`--cwd=${cwd}`], cleanEnv({ DSH_HOME: fakeHome, AGINT_HOME: fakeHome }));
+    assert.equal(out.repoRoot, REPO, 'repoRoot 必须落在脚本所在仓库');
+    assert.equal(out.hardcodedMachinePaths.length, 0, 'AGINT_HOME 下的文件不该被当作仓库源码扫描');
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+// npm scope 路径（…/node_modules/@deepseek-ai/…）含 @ —— 旧字符类不含 @ 会整条漏报。
+test('Linux 绝对路径匹配要认 npm scope（@）', () => {
+  const fakeHome = tmp();
+  const cwd = tmp();
+  mkdirSync(join(fakeHome, 'bin'), { recursive: true });
+  writeFileSync(join(fakeHome, 'bin', 'probe.mjs'),
+    "const m = '/home/kylin/.nvm/versions/node/v24.21.0/lib/node_modules/@deepseek-ai/dsh';\n");
+  try {
+    const out = run([`--repo-root=${fakeHome}`, `--cwd=${cwd}`], cleanEnv({ DSH_HOME: fakeHome }));
+    assert.equal(out.hardcodedMachinePaths.length, 1, '含 @ 的绝对路径必须被扫出来');
+    assert.equal(out.hardcodedMachinePaths[0].line, 1);
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
