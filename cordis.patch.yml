@@ -89,6 +89,11 @@
     #     providerName: codex
 
 
+    # 必须排在所有 agint-* 前：先监听 internal/plugin，才能覆盖后续插件。
+    - id: agint-shutdown-trace
+      name: ./plugins/agint-shutdown-trace/lib/index.js
+      config: {}
+
     # ══ agint-core ══ 记忆与知识：四个记忆层 + 反思 + 知识库 + 压缩保护
     # 组内 6 个：agint-memory / agint-memory-provider / agint-evolution-memory / agint-dream / agint-wiki / agint-compress-guard
     # ⛔ 不加 isolate：group 只做配置层收纳。isolate 会隔断 ctx 服务可见性，
