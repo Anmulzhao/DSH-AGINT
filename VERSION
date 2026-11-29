@@ -34,6 +34,16 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 > `dsh --version` 仍是旧值）⇒ 必须 `env -u CODEBUDDY_SAFE_DELETE_* -u NODE_OPTIONS` 再装，
 > 装完用 `dsh --version` + 包内 `package.json` 双复核，别只看退出码。
 >
+> **2026-11-29 门禁判据修正（非实机验收）**：`check-dsh-compat` 的判据版本原先读
+> 仓内一次性铺好的副本（`.agint-deps/dsh-runtime` → 0.2.1-rc.2），而真实宿主 Electron
+> 已 nightly 升到 **0.2.2-rc.5** ⇒ 宿主版本哨兵持续报 critical、A/B/C 三项对真实宿主无效（假绿）。
+> 修法：`bin/check-dsh-compat.mjs` 把判据版本**锚定宿主 asar 的 dsh 运行时包**
+> （`resolveHostDshVersion`，与 `host-version.mjs` 同源），副本版本降为诊断字段 `copyVersion`
+> 只供包名/peer 解析。判据输出新增 `judgeSource`/`copyVersion`。
+> ⛔ 没有改哨兵去容忍漂移（那等于拆掉抓假绿的判据），也没重装 306 个包。
+> 新增 2 条判据测试（`bin/check-dsh-compat.test.mjs`），host-version 13 + compat 10 全绿；
+> 门禁 critical 0、exit 0。上游 0.2.3-alpha.3 的 schema/subagent 命门接口未变，插件侧无改动。
+>
 > **2026-11-06 补充**：dsh 升 **0.2.2-rc.1**（npm latest，2026-11-04 发布；跨 alpha.2 / alpha.3）。
 > 本次是 AGINT 侧**有代码改动的适配**，不是纯 UI 版。
 > ① **依赖 / 运行时**：`engines.node` 新设 `>=24.9.0`；cordis `~4.0.5→~4.1.0`、

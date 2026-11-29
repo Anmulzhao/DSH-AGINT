@@ -77,6 +77,38 @@ function probeWithMinimum(minValue) {
 
 const has = (result, kind) => result.issues.filter((i) => i.kind === kind);
 
+// ── 判据锚定宿主（2026-11-29）────────────────────────────────────────────────
+// 事故：判据版本读仓内一次性铺好的副本（0.2.1-rc.2），宿主 Electron nightly
+// 已升到 0.2.2-rc.5 ⇒ 宿主版本哨兵报 critical，A/B/C 三项对真实宿主无效。
+// 修复：判据版本改从宿主 asar 的 dsh 运行时包读取。这两条守：
+//   ① 判据版本 == 宿主运行时版本（不是仓内副本版本）
+//   ② 副本落后于宿主时，不再产生 host-version-mismatch
+test('判据版本锚定宿主 asar 的 dsh 运行时，不是仓内副本', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--json'], {
+    encoding: 'utf8', env: process.env,
+  });
+  assert.ok(r.status === 0 || r.status === 1, `脚本应正常退出，实际 ${r.status}\n${r.stderr}`);
+  const out = JSON.parse(r.stdout);
+  assert.match(
+    String(out.judgeSource ?? ''),
+    /asar:/,
+    `judgeSource 应指向宿主 asar，实际: ${out.judgeSource}`,
+  );
+  assert.ok(
+    typeof out.copyVersion === 'string' && /^\d/.test(out.copyVersion),
+    '副本版本应作为诊断字段保留',
+  );
+});
+
+test('副本版本落后于宿主时不得再报 host-version-mismatch', () => {
+  const r = spawnSync(process.execPath, [SCRIPT, '--json'], {
+    encoding: 'utf8', env: process.env,
+  });
+  const out = JSON.parse(r.stdout);
+  const mismatch = out.issues.filter((i) => i.kind === 'host-version-mismatch');
+  assert.equal(mismatch.length, 0, '判据已锚定宿主，不应再因副本落后报假绿');
+});
+
 // ── 预发布后缀的判定方向（修复的核心）────────────────────────────────────────
 test('本机=minimum 且双方都带 rc 后缀 → 不触发 below-minimum', () => {
   // 旧 cmp 在这里返回 1，把「完全相等」判成不等。这条守住下限判定不再误触。

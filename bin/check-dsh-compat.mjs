@@ -45,7 +45,7 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 // 宿主版本对照 —— 消「门禁对着 dsh 副本、对真实宿主失明」的假绿
-import { checkHostVersion } from './host-version.mjs';
+import { checkHostVersion, findHostAppAsar, resolveHostDshVersion } from './host-version.mjs';
 
 const require = createRequire(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -429,13 +429,35 @@ if (!semver) {
 
 const installed = installedPackages(dsh.dir);
 const refs = scanReferences();
+
+/* ------------------------------------------------------------------ *
+ * 2.6 判据版本锚定真实宿主（2026-11-29）
+ * ------------------------------------------------------------------ *
+ * 旧实现把 `dsh.version`（仓内 node_modules 副本）同时当「判据版本」和
+ * 「宿主版本」。副本由运维一次性铺、版本锁死，宿主 Electron 却在 nightly
+ * 通道持续升级 ⇒ 宿主升到 0.2.2-rc.5、副本仍 0.2.1-rc.2 时，宿主版本哨兵
+ * 报 critical：判据树落后于宿主，A/B/C 三项对真实宿主无效（假绿）。
+ *
+ * ⛔ 不能改哨兵去「容忍漂移」——那等于拆掉抓假绿的判据。
+ * ⛔ 也不能为对齐版本去重装 306 个包——重、易引入新 breaking。
+ *
+ * 正解：判据锚定**真实宿主**。宿主版本从 asar 的 dsh 运行时包读取
+ * （resolveHostDshVersion，与 host-version.mjs 同源），副本版本只在
+ * 扫描包名/peer 时作解析根。两者一致是常态；读不到宿主时哨兵会发
+ * info「没查」，不会假装一致。
+ */
+const hostAsar = findHostAppAsar();
+const hostRuntime = hostAsar ? resolveHostDshVersion(hostAsar.path) : null;
+const judgedVersion = hostRuntime?.version ?? dsh.version;
+const judgeSource = hostRuntime ? hostRuntime.source : '仓内副本（未找到宿主，判据回落）';
+
 const issues = [
   ...checkDangling(refs, installed),
-  ...checkPeerCompatibility(semver, dsh.version, installed),
-  ...checkVersionDrift(dsh.version, semver),
+  ...checkPeerCompatibility(semver, judgedVersion, installed),
+  ...checkVersionDrift(judgedVersion, semver),
   ...checkRenames(refs, installed),
-  // 宿主版本对照：门禁判据必须等于真实宿主版本，否则结论对宿主无效（假绿）
-  ...checkHostVersion(dsh.version),
+  // 宿主版本对照：判据已锚定宿主，此调用在桌面版恒一致；CLI 形态按形态分流
+  ...checkHostVersion(judgedVersion),
 ];
 
 const critical = issues.filter((i) => i.level === 'critical');
@@ -443,7 +465,11 @@ const info = issues.filter((i) => i.level === 'info');
 
 const report = {
   dshRoot: dsh.dir,
-  dshVersion: dsh.version,
+  // 判据版本（锚定宿主）。dshVersion 保留此键名：下游 / 测试读它做版本判据，
+  // 现在它返回宿主版本而非仓内副本版本，正是修复点。
+  dshVersion: judgedVersion,
+  judgeSource,
+  copyVersion: dsh.version,   // 仓内副本版本，仅作诊断，不参与判定
   installedDshPackages: installed.size,
   referencedDshPackages: refs.size,
   critical: critical.length,
@@ -454,7 +480,8 @@ const report = {
 if (AS_JSON) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log(`dsh ${dsh.version}  @ ${dsh.dir}`);
+  console.log(`dsh 判据版本 ${judgedVersion}（来源 ${judgeSource}）`);
+  console.log(`仓内副本版本 ${dsh.version}  @ ${dsh.dir}（仅供解析包名，不参与版本判定）`);
   console.log(`本机已装 @deepseek-ai/* : ${installed.size} 个 | AGINT 引用 : ${refs.size} 个`);
   console.log('');
   if (issues.length === 0) {
