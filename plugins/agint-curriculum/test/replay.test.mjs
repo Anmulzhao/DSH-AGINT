@@ -13,7 +13,7 @@ import {
   detectReplay,
 } from '../lib/replay.js';
 import * as plugin from '../lib/index.js';
-import { makeSnapshot, makeCapability, mockCtx } from './_helpers.mjs';
+import { makeSnapshot, makeCapability, mockCtx, fakeDomain } from './_helpers.mjs';
 
 // ── 纯函数：指纹 ───────────────────────────────────────────────────────
 
@@ -191,4 +191,62 @@ test('提交路径：fail 不受影响（不计成功、无复读逻辑、照常
   assert.equal(r.result, 'fail');
   assert.equal(r.replay, false);
   assert.equal(updates[0].trigger, 'task-failed');
+});
+
+// ⛔ 2026-11-29 实证缺口：连击已达标时，复读 pass 仍会改写 difficulty_state。
+// 生产复现：D2 题复读 pass 返回 difficultyAction='force-promote'（旧实现），
+// 因为 recordVerdict 的 counted=false 只挡窗口/连击，adjustDifficulty 仍按既有 streak 算出升档，
+// 而写盘点无条件展开 adjusted ⇒ 与「复读不计成功、不推难度」的设计矛盾。
+test('提交路径：连击已达标时复读 pass 不得改写难度档位', async () => {
+  const domain = fakeDomain();
+  const updates = [];
+  const ctx = mockCtx({
+    'agint.selfModel': {
+      snapshot: async () => SNAP,
+      update: async (input) => { updates.push(input); return { ok: true, updatedDomains: [] }; },
+    },
+    'agint.eventBus.publish': async () => ({ ok: true }),
+  });
+  ctx.storageDomain = { open: async () => domain };
+  plugin.apply(ctx, {});
+  const svc = ctx._provided['agint.curriculum'];
+
+  // 预置：integration 连击已达 force_promote_streak(3)、窗口 3 条 pass（rate=1 ≥ ceiling）
+  const dt = domain.table('difficulty_state');
+  const now = Date.now();
+  await dt.put('df_integration', {
+    id: 'df_integration',
+    domain: 'integration',
+    level: 'D2',
+    windowResults: [1, 2, 3].map((i) => ({ result: 'pass', at: new Date(now - 3600e3 * i).toISOString() })),
+    consecutivePass: 3,
+    consecutiveFail: 0,
+    cannotCandidate: false,
+    lastGeneratedAt: null,
+    lastAdjustedAt: null,
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  });
+
+  await svc.config({ challenge_cooldown_hours: 0, dedup_window_days: 0 });
+  const steps = ['先订阅事件主题', '再发布任务事件', '关闭时取消订阅', '记录死信留痕'];
+
+  const g1 = await svc.generate({ domain: 'integration', force: true });
+  const first = await svc.submit({ challengeId: g1.generated[0].id, evidence: { steps } });
+  assert.equal(first.result, 'pass');
+  assert.equal(first.countedForSuccess, true);
+  assert.equal(first.difficultyAction, 'force-promote', '前置：连击达标时非复读确实升档');
+  const afterFirst = await svc.difficulty({ domain: 'integration' });
+
+  // 同一 challenge 原样再交一次 ⇒ 指纹复读（生产 clg_20261112 场景）
+  const second = await svc.submit({ challengeId: g1.generated[0].id, evidence: { steps } });
+  assert.equal(second.replay, true);
+  assert.equal(second.countedForSuccess, false);
+  assert.equal(second.difficultyAction, 'keep', '复读不得报升档');
+
+  const afterSecond = await svc.difficulty({ domain: 'integration' });
+  assert.equal(afterSecond.level, afterFirst.level, '复读不得改写 disk 上的难度档位');
+  assert.equal(afterSecond.consecutivePass, afterFirst.consecutivePass, '复读不得推进连击');
+  assert.equal(afterSecond.windowResults.filter((r) => r.result === 'pass').length,
+    afterFirst.windowResults.filter((r) => r.result === 'pass').length, '复读不得追加窗口样本');
 });

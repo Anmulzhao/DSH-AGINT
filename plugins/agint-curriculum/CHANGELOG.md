@@ -26,6 +26,13 @@
 - **配套**：`bin/check-llm-selection-parity.mjs` 白名单登记 curriculum（门禁新增 LLM 插件的硬要求）；兜底常量与宿主模型目录一致。
 - **验收**：104/104、smoke 10/10；新测 13 例覆盖服务缺失/stopReason 降级/资源 dispose/集成升级/开关回退；四门禁 + LLM parity 全 PASS；tools.register() 4 工具全注册。
 
+### 四、复读 pass 仍改写难度档位（2026-11-29 修，清课程队列时实测）
+
+- **问题（生产实证）**：复读题提交返回 `difficultyAction: 'force-promote'`，且 `difficulty_state` 的 level 被改写。根因：`recordVerdict` 在 `counted=false` 时只挡窗口与连击，`adjustDifficulty` 仍按既有 streak 算出升档，而写盘点 `writeDifficulty({ ...recorded, ...adjusted })` **无条件展开 adjusted** ⇒ 与「复读不计成功、不推难度」的设计直接矛盾（三、四两节之间自相矛盾）。
+- **改动**：写盘分叉——复读只写 `recorded`（原档位），非复读才展开 `adjusted`；返回值 `levelAfter` 改用实际写盘值，`difficultyAction` 复读时固定 `keep`（不再谎报升档）。
+- **验收**：新增 1 例「连击已达标时复读 pass 不得改写难度档位」（预置 consecutivePass=3、rate=1）；变异测试回退写盘判据 ⇒ 恰好该例红、其余 10 例绿；课程全套 114/114 PASS。
+- **未升版本**：`manifest.json` / `package.json` 版本位未动（与本节顶部说明一致，留待统一发版）。
+
 ---
 
 ## 0.2.3（2026-11-17 · CANNOT 候选标记补对称清除路径 —— 假信号不再挂死）

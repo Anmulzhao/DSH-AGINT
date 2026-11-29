@@ -668,7 +668,13 @@ function apply(ctx, config) {
       forcePromoteStreak: c.force_promote_streak,
       forceDemoteStreak: c.force_demote_streak,
     });
-    await writeDifficulty({ ...recorded, ...adjusted, lastAdjustedAt: nowIso() });
+    // ⛔ 复读只写回原档位（2026-11-29 修正）：counted=false 时 recordVerdict 保留原 level，
+    //    但 adjustDifficulty 仍会按既有 streak 算出 force-promote ⇒ 无条件展开 adjusted
+    //    会让复读题把档位推上去，与「复读不计成功」自相矛盾（实测 D2 题复读后 level 被改写）。
+    const nextDifficulty = replay.isReplay
+      ? { ...recorded, lastAdjustedAt: nowIso() }
+      : { ...recorded, ...adjusted, lastAdjustedAt: nowIso() };
+    await writeDifficulty(nextDifficulty);
 
     // 事件（§4.8）
     await publishEvent('curriculum.challenge-verdicted', {
@@ -746,8 +752,8 @@ function apply(ctx, config) {
       notes: verdict.notes,
       domain: challenge.domain,
       levelBefore: challenge.level,
-      levelAfter: adjusted.level,
-      difficultyAction: adjusted.action,
+      levelAfter: nextDifficulty.level,
+      difficultyAction: replay.isReplay ? 'keep' : adjusted.action,
       windowStats: adjusted.windowStats,
       // 防复读可观测面（提案 10d2d87f）：调用方/面板据此识别「pass 但不计成功」
       replay: replay.isReplay,
