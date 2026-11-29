@@ -531,6 +531,17 @@ EXCLUDE_GLOBS  = ('*.bundle', '*.bak-*')
 # 取舍与 rmtree 失败时一致 —— 「装不动」比「残留旧文件」更糟。
 NO_DELETE = os.environ.get('AGINT_RSYNC_NO_DELETE') == '1'
 
+# 2026-11-29：WorkBuddy 这类宿主会经 PYTHONPATH 注入 safe-delete 钩子，删除操作在**进程外层**
+# 直接失败（exit 1，不是 Python 异常）⇒ 下面所有 except PermissionError 都抓不到，安装必 die。
+# 实测：同一终端里跑本脚本，rmtree 报 [safe-delete][SAFE_DELETE_FAIL_CLOSED] 且整条命令退出 1。
+# 检测到就自动转零删除模式（语义等同 AGINT_RSYNC_NO_DELETE=1），并明确告警。
+# 条件化：普通终端没有这个变量，行为零变化。
+if not NO_DELETE and os.environ.get('CODEBUDDY_SAFE_DELETE_ENABLED') == '1':
+    NO_DELETE = True
+    sys.stderr.write(
+        "WARN safe_rsync: 检测到 safe-delete 钩子（CODEBUDDY_SAFE_DELETE_ENABLED=1），"
+        "自动转零删除覆盖式同步（旧文件会残留）。要完整 --delete 请换干净终端重跑\n")
+
 def ignore(path, names):
     drop = set()
     for n in names:
@@ -546,7 +557,20 @@ if os.path.exists(tmp):
         # 不删旧 stage：换个名字避开，让它自然过期（同样是为了零删除）
         tmp = dst + '.tmp-' + time.strftime('%Y%m%d-%H%M%S')
     else:
-        shutil.rmtree(tmp)
+        # ⚠ 2026-11-29：旧 stage 本身也可能被占用（上一轮中断残留 + 杀软/索引器持有句柄）。
+        #   无 try 时这里直接抛 ⇒ 安装 die 并回滚，症状与「dst 被锁」同款但更难查
+        #   （栈里指向 .tmp，不是部署位）。降级链与 dst 一致：换名绕开，再不行换新 stage。
+        try:
+            shutil.rmtree(tmp)
+        except OSError as e:
+            stale_name = dst + '.tmp-stale-' + time.strftime('%Y%m%d-%H%M%S')
+            try:
+                os.rename(tmp, stale_name)
+                sys.stderr.write(
+                    f"WARN safe_rsync: 旧 stage 被占用（{e.__class__.__name__}），改名绕开: {stale_name}\n")
+            except OSError:
+                tmp = dst + '.tmp-new-' + time.strftime('%Y%m%d-%H%M%S')
+                sys.stderr.write(f"WARN safe_rsync: 旧 stage 清不掉，改用新 stage: {tmp}\n")
 os.makedirs(tmp, exist_ok=True)  # 同 rsync 分支：中间层缺失时 os.makedirs 负责补
 shutil.copytree(src, tmp, ignore=ignore, dirs_exist_ok=True)
 
@@ -607,6 +631,25 @@ if mode == 'overwrite':
                     os.unlink(p)
                 except OSError:
                     pass
+    # ⚠ 2026-11-29：覆盖式同步不删旧文件，等于 --delete 语义丢失。这里统计「dst 有、src 无」
+    #   的条目数并告警 —— 否则「安装成功」会掩盖旧文件残留（旧版本 lib 留在部署位，
+    #   下一轮 boot 可能加载到不该存在的模块）。只告警不阻断：装得动优先于装得干净。
+    try:
+        src_files = set()
+        for r, _d, fs in os.walk(src):
+            for n in fs:
+                src_files.add(os.path.relpath(os.path.join(r, n), src))
+        stale = 0
+        for r, _d, fs in os.walk(dst):
+            for n in fs:
+                if os.path.relpath(os.path.join(r, n), dst) not in src_files:
+                    stale += 1
+        if stale:
+            sys.stderr.write(
+                f"WARN safe_rsync: 覆盖式同步遗留 {stale} 个 src 已不通行的文件（--delete 语义未实现，"
+                f"可能含 node_modules 等忽略项）: {dst}\n")
+    except OSError:
+        pass
     if NO_DELETE:
         pass  # 零删除模式：保留 stage 目录，避免触发批量删除护栏（会自然过期）
     else:
