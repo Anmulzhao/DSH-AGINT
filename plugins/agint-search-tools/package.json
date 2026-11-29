@@ -5,8 +5,8 @@
   "description": "Cross-domain unified search across agint memory (principles) and agint wiki (knowledge files). Consumes host services `agint.memory` and `agint.wiki`.",
   "main": "lib/tools.js",
   "type": "module",
-  "dependencies": {
-    "@deepseek-ai/dsh-tools": "*"
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0"
   },
   "agint": {
     "row": {

@@ -30,7 +30,7 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-storage-domain": "*",
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.3.0",
     "agint-diagnosis": ">=0.1.0",
     "agint-event-bus": ">=0.7.0",
     "agint-evolution-memory": ">=0.6.4",

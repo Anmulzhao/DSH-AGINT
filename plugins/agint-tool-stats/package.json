@@ -9,5 +9,8 @@
     "./lib/index.js": "./lib/index.js",
     "./lib/aggregate.js": "./lib/aggregate.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0"
+  }
 }

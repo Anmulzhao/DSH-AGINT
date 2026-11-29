@@ -10,5 +10,9 @@
     "./lib/cron.js": "./lib/cron.js",
     "./lib/staleness.js": "./lib/staleness.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0"
+  }
 }

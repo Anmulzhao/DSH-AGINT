@@ -9,5 +9,8 @@
     "./lib/tools.js": "./lib/tools.js",
     "./lib/sweep.js": "./lib/sweep.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0"
+  }
 }
