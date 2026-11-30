@@ -58,6 +58,10 @@ export class InputGateway {
     this._dedup = new Map();
     /** @type {Map<string, Map<string, number>>} channelId → Map<source:signalType, countInWindow> */
     this._noise = new Map();
+    /** @type {Map<string, number>} channelId → next fetch epoch ms（startScheduler 填充） */
+    this._nextFetch = new Map();
+    /** @type {Map<string, string>} channelId → 排期表达式（schema 常量，唯一真源） */
+    this._cronExprs = new Map();
 
     // security 门禁动作（flag=标记放行 / drop=丢弃 / off=不检测）
     this._securityAction = config?.securityAction ?? DEFAULTS.securityAction;
@@ -94,8 +98,13 @@ export class InputGateway {
    * @param {object} cronExprs — { channelId: 'm h dom mon dow' }
    */
   startScheduler(cronExprs) {
+    // 排期表达式的**唯一真源**是这里传入的 map（调用方传 schema 常量）。
+    // ⛔ 不要回退到 channel.cron：那个字段曾经与 schema 常量不同步
+    //   （upstream-release 写每日 06:00，schema 常量是周三 06:00），
+    //   两处并存时先算下一次用常量、滚窗口用字段，排期会自己漂。
+    this._cronExprs = new Map(Object.entries(cronExprs || {}));
     this._nextFetch = new Map();
-    for (const [channelId, expr] of Object.entries(cronExprs || {})) {
+    for (const [channelId, expr] of this._cronExprs) {
       this._nextFetch.set(channelId, this._computeNextCron(expr));
     }
 
@@ -142,21 +151,85 @@ export class InputGateway {
     return next.getTime();
   }
 
+  /**
+   * 计算**最近一个已经过去的**计划时刻（epoch ms）。
+   *
+   * 与 `_computeNextCron` 严格对称：同一套 `m h * * dow` 方言、同一套 dow 语义。
+   * 它存在的唯一理由是补跑。
+   *
+   * ## 为什么需要它（2026-12-01 实测的故障）
+   *
+   * `_computeNextCron` 只会把下一次推到「明天 / 下周」。宿主在计划时刻没开机时，
+   * 那一轮采集就永久丢失 —— 下一轮要再等一个完整周期。实测证据：
+   *   self-observation  stop 在 2026-11-07T18:00Z（= 11-08 02:00 +08）
+   *   external-git / cross-agent  停在 11-08
+   *   adversarial                 停在 11-11
+   *   errorCount 全部为 0、signalsEmitted 也没涨 ⇒ 不是采集失败，是调度器没到点。
+   * 宿主的使用模式是「双击才开」，凌晨不在线是常态，所以这条链饿死了 23 天。
+   *
+   * 修法：把最近计划时刻与 `state.lastFetchAt`（持久化在 channel_state 表）
+   * 一比，只要计划时刻晚于上次采集就立刻补一次。语义与 agint-cron 的
+   * `isDue(parsed, lastRunAt, now)` 一致，两套调度不会再各讲一套。
+   *
+   * @param {string} expr — `m h dom mon dow`
+   * @returns {number} epoch ms；无法解析时返回 NaN
+   */
+  _latestCronTime(expr) {
+    const parts = String(expr || '').trim().split(/\s+/);
+    const minute = parseInt(parts[0] || '0', 10);
+    const hour = parseInt(parts[1] || '2', 10);
+    const dowRaw = parts[4];
+    const dow = (!dowRaw || dowRaw === '*') ? -1 : parseInt(dowRaw, 10);
+    if (Number.isNaN(minute) || Number.isNaN(hour)) return NaN;
+
+    const now = new Date(this._now());
+    const t = new Date(now);
+    t.setHours(hour, minute, 0, 0);
+
+    if (dow >= 0 && !Number.isNaN(dow)) {
+      let daysBack = (t.getDay() - dow + 7) % 7;
+      // 今天的这个时刻还没到 ⇒ 最近一次落在上一周
+      if (daysBack === 0 && t.getTime() > now.getTime()) daysBack = 7;
+      if (daysBack > 0) t.setDate(t.getDate() - daysBack);
+    } else if (t.getTime() > now.getTime()) {
+      // 每日模式：今天的还没到 ⇒ 最近一次是昨天
+      t.setDate(t.getDate() - 1);
+    }
+    return t.getTime();
+  }
+
   async _tick() {
     const now = this._now();
-    for (const [channelId, nextAt] of this._nextFetch) {
-      if (now >= nextAt) {
-        const state = this._channelState.get(channelId);
-        if (state && state.enabled) {
-          this._debug(`scheduler: auto fetch ${channelId}`);
-          await this.fetchChannel(channelId, { auto: true });
-        }
-        // 计算下一次
-        const channel = this._channels.get(channelId);
-        if (channel && channel.cron) {
-          this._nextFetch.set(channelId, this._computeNextCron(channel.cron));
-        }
+    for (const channelId of this._nextFetch.keys()) {
+      const state = this._channelState.get(channelId);
+      const expr = this._cronExprs.get(channelId);
+
+      // 两条 due 通道，任一成立即采：
+      //   ① 窗口到点 —— 原行为，保持兼容
+      //   ② 补跑 —— 最近计划时刻晚于上次采集（宿主错过窗口）
+      const nextAt = this._nextFetch.get(channelId);
+      const dueByWindow = typeof nextAt === 'number' && now >= nextAt;
+
+      let dueByBackfill = false;
+      if (state && state.enabled) {
+        const planned = this._latestCronTime(expr);
+        const last = state.lastFetchAt ? Date.parse(state.lastFetchAt) : 0;
+        // lastFetchAt 为 null（首次部署 / 从未采过）⇒ last=0 ⇒ 恒判 due，
+        // 与 agint-cron 的「lastRunAt=null 恒判 due」同一语义（K54）。
+        dueByBackfill = !Number.isNaN(planned) && planned > (Number.isNaN(last) ? 0 : last);
       }
+
+      if (state && state.enabled && (dueByWindow || dueByBackfill)) {
+        this._debug(
+          `scheduler: auto fetch ${channelId}` +
+          (dueByBackfill && !dueByWindow ? ' (backfill: missed scheduled slot)' : ''),
+        );
+        await this.fetchChannel(channelId, { auto: true });
+      }
+
+      // 无论采没采，窗口都滚到下一次 —— 否则 disabled 通道会一直停在过去，
+      // 恢复启用时会立刻补一轮（这一轮是对的，但窗口也得跟着走）。
+      if (expr) this._nextFetch.set(channelId, this._computeNextCron(expr));
     }
     // 清理过期 dedup
     for (const [key, expiry] of this._dedup) {
@@ -199,14 +272,25 @@ export class InputGateway {
 
     let signals;
     try {
-      // 超时保护
-      const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error(`fetch timeout after ${DEFAULTS.fetchTimeoutMs}ms`)),
-          DEFAULTS.fetchTimeoutMs));
-      signals = await Promise.race([
-        Promise.resolve(channel.fetch(this._channelCtx(channelId))),
-        timeout,
-      ]);
+      // 超时保护。⚠️ 定时器必须显式清掉：race 结束后它还在跑，
+      // 会把宿主（和任何跑这轮 fetch 的进程）多吊住 fetchTimeoutMs。
+      // 2026-12-01 实测：补跑测试 6 条全绿却耗 30s，就是这些悬挂句柄。
+      const timeoutMs = DEFAULTS.fetchTimeoutMs;
+      let timer = null;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`fetch timeout after ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+      });
+      try {
+        signals = await Promise.race([
+          Promise.resolve(channel.fetch(this._channelCtx(channelId))),
+          timeout,
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
       if (!Array.isArray(signals)) signals = [];
     } catch (e) {
       counters.errorCount += 1;

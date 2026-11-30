@@ -1,5 +1,36 @@
 ﻿# Changelog
 
+## 0.1.12 — 2026-12-01
+
+### 修复：五条采集线饿死 23 天 —— 调度器缺补跑，不是采集失败
+
+**症状**：`self-observation` 停在 11-07T18:00Z，`external-git` / `cross-agent` 停在 11-08，
+`adversarial` 停在 11-11。`errorCount` 全程 0，`signalsEmitted` 也没涨。
+
+**根因**：`startScheduler` 只算「下一次」。宿主在计划时刻没开机时，`_computeNextCron`
+把下一次推到「明天 / 下周」，那一轮采集就永久丢失。本机宿主是「双击才开」，
+凌晨不在线是常态 ⇒ 每周日 02:00 的 C2 从未命中，链路自己饿死。
+`agint-cron` 侧从来有 `isDue(parsed, lastRunAt, now)` 补跑，网关这套没有 —— 同一个仓里
+两套调度，一套有补跑一套没有。
+
+**修法**：新增 `_latestCronTime(expr)`，与 `_computeNextCron` 严格对称。`_tick` 改为
+两条 due 通道：窗口到点（原行为）+ 最近计划时刻晚于 `state.lastFetchAt`（补跑）。
+`lastFetchAt` 来自持久化的 `channel_state` 表，所以补跑跨重启有效。
+语义与 `agint-cron` 的 `isDue` 一致，两套调度不再各讲一套。
+
+**顺带修三处**：
+
+1. 排期真源统一为 `startScheduler` 收到的 map（`_cronExprs`）。原 `_tick` 用
+   `channel.cron` 滚窗口，而 `upstream-release` 的字段写每日 `0 6 * * *`、schema 常量
+   写周三 `0 6 * * 3` ⇒ 初值按周三、滚窗口按每日，排期自己漂。字段改为引用常量。
+2. `fetchChannel` 的超时定时器 race 结束后没清，会多吊住进程 `fetchTimeoutMs`
+   （实测：6 条测试全绿却耗 30s）。加 `clearTimeout`。
+3. `_cronExprs` / `_nextFetch` 提到构造函数初始化，直接 `new InputGateway` 后调
+   `_tick` 不再抛。
+
+**验证**：新增 `test/backfill.test.mjs`（6 例，含 2 条负控：刚采过不重采、通道停用不补采）。
+仓库与三个部署位 11 个测试文件全绿。真实存储半影子：5 条通道全部 DUE，`_tick()` 各触发一次。
+
 ## 0.1.11 — 2026-11-02
 
 ### 修复：一条每周都在喊的「会话源降级」，其实是设计如此

@@ -36,7 +36,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { CHANNEL_TYPES } from '../schema.js';
+import { CHANNEL_TYPES, C3_RELEASE_CRON } from '../schema.js';
 
 /** 上游仓库。要跟踪别的项目时改这里，不需要动逻辑。 */
 export const UPSTREAM_REPO = 'deepseek-ai/deepseek-harness';
@@ -167,7 +167,11 @@ function firstEntry(body) {
 export const upstreamReleaseChannel = {
   id: 'upstream-release',
   type: CHANNEL_TYPES.EXTERNAL,
-  cron: '0 6 * * *',
+  // ⛔ 必须引用 schema 常量，不要写字面量。2026-12-01 修：这里原写 '0 6 * * *'
+  //   （每日），schema 的 C3_RELEASE_CRON 是 '0 6 * * 3'（周三）。两处不一致 ⇒
+  //   调度初值按周三算、滚窗口按每日算，排期自己漂。现在排期真源只有
+  //   startScheduler 收到的 map（见 gateway.js `_cronExprs`），本字段仅作说明。
+  cron: C3_RELEASE_CRON,
 
   async fetch(_ctx) {
     const prev = loadState();
