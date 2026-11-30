@@ -74,6 +74,10 @@ const HEARTBEAT_JOB = 'diagnosis-watchdog';
 // 导出给门禁测试。不是运行时服务面（与 cronStateSchema 同例）。
 export const tickLane = Object.freeze({ HEAVY_LANE, ORDER_CHAINS, HEARTBEAT_JOB });
 
+// 已由文件末尾的 `export { Config, ... }` 导出（门禁测试要用）。
+// ⛔ 存在的理由：zod 默认 strip 未声明的键，而单测走 apply(ctx, cfg) 绕过 zod
+//   ⇒ 「接线测试全绿」证明不了「patch.yml 里的开关真的能到 apply」。
+//   只有直接 parse 一次才测得出来。
 const Config = z
   .object({
     /**
@@ -157,6 +161,20 @@ const Config = z
         script: z.string().min(1),
         python: z.array(z.string().min(1)).min(1).nullish(),
         timeoutMs: z.number().int().positive().nullish(),
+      })
+      .nullish(),
+    /**
+     * 事件触发快路径（2026-12-01 接线）。
+     *
+     * ⛔ 必须在这里声明：zod 默认 strip 未声明的键（与上面 agentsSizeGuard /
+     *   propWatch 同一个洞）。漏声明 ⇒ patch.yml 里写 `eventTrigger.enabled: true`
+     *   也在 apply 里拿到 undefined ⇒ 桥永远不挂。而所有迹象都指向「代码在、
+     *   测试过」—— 这是最难查的一类失效。
+     * ⚠️ 单测绕过了 zod（直接 apply(ctx, cfg)），所以测试全绿也证明不了这一行存在。
+     */
+    eventTrigger: z
+      .object({
+        enabled: z.boolean().nullish(),
       })
       .nullish(),
   })

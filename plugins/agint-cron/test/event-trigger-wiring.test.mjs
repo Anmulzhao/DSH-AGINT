@@ -160,3 +160,13 @@ test('dispose 收回两条订阅与挂起 timer，不留野订阅', () => {
   const s = provided.get('agint.cron').eventTrigger.status();
   assert.equal(s.attached, false);
 });
+
+test('config schema 不剥离 eventTrigger：patch.yml 里的开关真能到 apply', async () => {
+  // ⛔ 为什么要这条：上面 5 条用例走 apply(ctx, cfg)，绕过了 cordis 的 zod 解析。
+  //   zod object 默认 strip 未声明键 ⇒ 漏声明 schema 时，patch.yml 里写了
+  //   eventTrigger.enabled: true 也会在 apply 里变成 undefined，桥永远不挂，
+  //   而「接线代码在、用例全绿」看起来一切正常。2026-12-01 实测确认过这个洞。
+  const { Config } = await import('../lib/index.js');
+  const parsed = Config.parse({ eventTrigger: { enabled: true } });
+  assert.equal(parsed.eventTrigger?.enabled, true, 'eventTrigger 必须声明在 Config 里');
+});
