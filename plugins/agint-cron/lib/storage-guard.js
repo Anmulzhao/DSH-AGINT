@@ -48,6 +48,33 @@ export const MAX_PARSE_BYTES = 64 * 1024 * 1024;
 export const TOPIC_TOP_N = 5;
 
 /**
+ * 盘上块大小。NTFS / ext4 默认 4096。
+ *
+ * 为什么需要它（提案 d6994da2，2026-11-14）：per-record 布局是**一条事件一个文件**，
+ * 一个 200 字节的记录在盘上占满一个 4KB 块。按逻辑字节求和会系统性少报 5–20 倍，
+ * 于是"存储只长了 3MB"和"盘快满了"可以同时为真。
+ */
+export const BLOCK_SIZE = 4096;
+
+/**
+ * 计量口径版本。
+ *
+ * v1（≤2026-11-13）：纯逻辑字节，冻结的 legacy 单文件与活跃 per-record 目录重复计入。
+ * v2（本版）：块占用口径 + legacy 单文件单独归口 + 快照自带版本号。
+ *
+ * ⛔ 口径变了必须升版本。否则新旧快照相减出来的 delta 里混着口径差，
+ *   会被当成"今天长了 40MB"这种假读数。
+ */
+export const MEASUREMENT_VERSION = 2;
+
+/** 把逻辑字节换算成盘上块占用。0 字节不算块（空文件不占数据块）。 */
+export function allocatedOf(size) {
+  const n = Number(size);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.ceil(n / BLOCK_SIZE) * BLOCK_SIZE;
+}
+
+/**
  * 定位 DSH_HOME。
  * 优先 $DSH_HOME（宿主进程里有，见 AGENTS.local.md 的实测），退回 ~/.dsh。
  */
@@ -76,6 +103,24 @@ function isHiddenTmp(name) {
 }
 
 /**
+ * 读一个 legacy 单文件的表行数。读不到或过大返回 -1（不可知，不冒充 0）。
+ * legacy 文件的唯一用途是"与活跃行数对照"，所以行数必须尽量读出来。
+ */
+function countRowsOfFile(path, size, maxParseBytes) {
+  if (size > maxParseBytes) return -1;
+  try {
+    const doc = JSON.parse(readFileSync(path, 'utf8'));
+    let rows = 0;
+    for (const rec of Object.values(doc?.tables ?? {})) {
+      rows += rec && typeof rec === 'object' ? Object.keys(rec).length : 0;
+    }
+    return rows;
+  } catch {
+    return -1;
+  }
+}
+
+/**
  * 扫存储根：域字节 / 表行数 / 备份占用 / 事件 topic 分布。
  * 只读。任何单文件失败都记进 errors，不中断整体扫描。
  */
@@ -84,10 +129,12 @@ function isHiddenTmp(name) {
  *
  * 深度固定两层（目录 → 表目录 → 记录文件），不无限递归。
  * @param {string} dirPath
- * @returns {{bytes:number, files:number, rows:number, tables:Array<{table:string,rows:number}>}}
+ * @returns {{bytes:number, allocatedBytes:number, files:number, rows:number, tables:Array<{table:string,rows:number}>}}
+ *   bytes = 逻辑字节（口径保留，便于与历史数字对照）；
+ *   allocatedBytes = 按 BLOCK_SIZE 对齐后的盘上占用（同一文件多算也不重复，逐文件取整）。
  */
 export function scanPerRecordDir(dirPath) {
-  const out = { bytes: 0, files: 0, rows: 0, tables: [] };
+  const out = { bytes: 0, allocatedBytes: 0, files: 0, rows: 0, tables: [] };
   let tableDirs;
   try {
     tableDirs = readdirSync(dirPath, { withFileTypes: true }).filter((e) => e.isDirectory());
@@ -100,10 +147,16 @@ export function scanPerRecordDir(dirPath) {
     try { files = readdirSync(tablePath, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.json')); }
     catch { continue; }
     let bytes = 0;
+    let allocated = 0;
     for (const f of files) {
-      try { bytes += statSync(join(tablePath, f.name)).size; } catch { /* ignore */ }
+      try {
+        const size = statSync(join(tablePath, f.name)).size;
+        bytes += size;
+        allocated += allocatedOf(size);
+      } catch { /* ignore */ }
     }
     out.bytes += bytes;
+    out.allocatedBytes += allocated;
     out.files += files.length;
     out.rows += files.length;
     out.tables.push({ table: td.name, rows: files.length });
@@ -148,8 +201,17 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     dirs: [],
     topicsSampled: false,
     totalBytes: 0,
+    /**
+     * per-record 目录的盘上块占用合计。
+     * ⚠️ 口径只管目录布局（一条记录一个文件的场景），单文件域仍用 bytes 读。
+     *   per-record 才会出现"小记录吃满一块"的放大，单文件域没有这个问题。
+     */
+    allocatedBytes: 0,
     domainBytes: 0,
     totalRows: 0,
+    /** 冻结的 legacy 单文件（同域已有非空 per-record 目录时归到这里） */
+    legacy: [],
+    legacyBytes: 0,
     backupBytes: 0,
     backups: [],
     tmpFiles: [],
@@ -165,35 +227,48 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     return out;
   }
 
+  // ── 第一遍：目录（per-record 布局）──────────────────────────────────────
+  //
+  // ⛔ 为什么必须先扫目录再扫文件：只有知道哪个域有非空的 per-record 目录，
+  //   才能判出同名的 `*.json` 单文件是"冻结的回滚备份"还是"当前活跃域"。
+  //   单循环（边扫边判）会因 readdir 顺序不定而给出两种结果。
+  //
+  // ⛔ 为什么必须扫目录本身：event bus 已切到 per-record 布局，数据在
+  //   `<storages>/agint_event_bus/events/<id>.json` 这样的**目录树**里。
+  //   只扫 *.json 文件 ⇒ 新布局的数据完全不被度量 ⇒ 日增恒为 0 ⇒
+  //   监控对新布局失明（最坏的一类：看起来「存储没长」，实际数据在别处疯长）。
+  const activeDirDomains = new Set();
   for (const entry of entries) {
-    // ── 目录 = per-record 布局的存储单元（2026-11-12 补）────────────────────
-    //
-    // ⛔ 为什么必须扫目录：event bus 已切到 per-record 布局，数据在
-    // `<storages>/agint_event_bus/events/<id>.json` 这样的**目录树**里。
-    // 只扫 *.json 文件 ⇒ 新布局的数据完全不被度量 ⇒ 旧的 single 文件不再增长
-    // ⇒ 日增恒为 0 ⇒ **监控对新布局失明**（最坏的一类：看起来「存储没长」，
-    // 实际数据在另一个地方疯长）。
-    if (entry.isDirectory()) {
-      const dirName = entry.name;
-      const stat = scanPerRecordDir(join(root, dirName));
-      if (stat.files === 0 && stat.bytes === 0) continue;
-      out.totalBytes += stat.bytes;
-      out.domainBytes += stat.bytes;
-      out.totalRows += stat.rows;
-      out.dirs.push({
-        domain: dirName, dir: dirName, layout: 'per-record',
-        bytes: stat.bytes, files: stat.files, rows: stat.rows, tables: stat.tables,
-      });
-      // 事件表 topic 分布：per-record 下每条记录一个文件，全读太慢 ⇒ 抽样
-      // （上限 TOPIC_SAMPLE_FILES），并在结果里标明抽样口径，不假装是全量。
-      if (dirName === 'agint_event_bus' && out.topics.length === 0) {
-        const sample = sampleTopics(join(root, dirName, 'events'), TOPIC_SAMPLE_FILES);
-        out.eventsTotal = sample.total;
-        out.topics = sample.topics;
-        out.topicsSampled = sample.sampled;
-      }
-      continue;
+    if (!entry.isDirectory()) continue;
+    const dirName = entry.name;
+    const stat = scanPerRecordDir(join(root, dirName));
+    if (stat.files === 0 && stat.bytes === 0) continue;
+    activeDirDomains.add(dirName);
+
+    out.totalBytes += stat.bytes;
+    out.allocatedBytes += stat.allocatedBytes;
+    out.domainBytes += stat.bytes;
+    out.totalRows += stat.rows;
+    out.dirs.push({
+      domain: dirName, dir: dirName, layout: 'per-record',
+      bytes: stat.bytes, allocatedBytes: stat.allocatedBytes,
+      blockAmplification: stat.bytes > 0
+        ? Math.round((stat.allocatedBytes / stat.bytes) * 1000) / 1000
+        : 0,
+      files: stat.files, rows: stat.rows, tables: stat.tables,
+    });
+    // 事件表 topic 分布：per-record 下每条记录一个文件，全读太慢 ⇒ 抽样
+    // （上限 TOPIC_SAMPLE_FILES），并在结果里标明抽样口径，不假装是全量。
+    if (dirName === 'agint_event_bus' && out.topics.length === 0) {
+      const sample = sampleTopics(join(root, dirName, 'events'), TOPIC_SAMPLE_FILES);
+      out.eventsTotal = sample.total;
+      out.topics = sample.topics;
+      out.topicsSampled = sample.sampled;
     }
+  }
+
+  // ── 第二遍：文件 ────────────────────────────────────────────────────────
+  for (const entry of entries) {
     if (!entry.isFile()) continue;
     const name = entry.name;
     const path = join(root, name);
@@ -220,8 +295,24 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     out.totalBytes += st.size;
     if (!name.endsWith('.json')) continue;
 
-    out.domainBytes += st.size;
     const domain = name.slice(0, -'.json'.length);
+
+    // 同名非空 per-record 目录存在 ⇒ 本文件是切换布局时冻结的回滚备份。
+    // 它仍占盘（totalBytes 已计），但**不再冒充运行态**：否则同一批数据
+    // 会被算两次（目录一次、文件一次），行数跟着翻倍，日增也失真。
+    if (activeDirDomains.has(domain)) {
+      out.legacyBytes += st.size;
+      out.legacy.push({
+        domain,
+        file: name,
+        bytes: st.size,
+        allocatedBytes: allocatedOf(st.size),
+        rows: countRowsOfFile(path, st.size, maxParseBytes),
+      });
+      continue;
+    }
+
+    out.domainBytes += st.size;
     if (st.size > maxParseBytes) {
       out.domains.push({ domain, file: name, bytes: st.size, rows: -1, tables: [], parseSkipped: 'too-large' });
       out.errors.push({ file: name, error: `size ${st.size} > maxParseBytes ${maxParseBytes}（行数不可知，记 -1）` });
@@ -323,10 +414,22 @@ export function buildGuardMetrics({ scan, previous = null, today = null }) {
   const windowDays = previous && previous.date && today
     ? Math.max(1, Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(previous.date + 'T00:00:00Z')) / 86_400_000))
     : 0;
+  const prevVersion = Number(previous?.measurementVersion ?? 1);
+  // 口径变了，delta 就不能当真实增长读（v1 逻辑字节 → v2 块占用 + legacy 单列）。
+  // 只标注、不改数：改数会让历史序列断掉，标注能让读的人自己判断。
+  const accountingSwitched = !baseline && prevVersion !== MEASUREMENT_VERSION;
   const deltaMeta = {
     baseline,
     windowDays,
     previousDate: previous?.date ?? null,
+    measurementVersion: MEASUREMENT_VERSION,
+    previousMeasurementVersion: baseline ? null : prevVersion,
+    accountingNote: baseline
+      ? `首次运行：本版口径 v${MEASUREMENT_VERSION}（块占用 + legacy 单列），只落基线`
+      : accountingSwitched
+        ? `口径切换：上一份快照 v${prevVersion}，本次 v${MEASUREMENT_VERSION}`
+          + ' ⇒ 本日 delta 含口径差，不得当作真实增长'
+        : `口径一致（v${MEASUREMENT_VERSION}）`,
     note: baseline
       ? '首次运行：只落基线，昨日快照不存在 ⇒ delta 恒为 0（预期状态，不是故障）'
       : '今日快照 − 昨日快照',
@@ -361,6 +464,26 @@ export function buildGuardMetrics({ scan, previous = null, today = null }) {
       label: `per-record 目录 ${d.domain} 体积`,
       meta: { dir: d.dir, layout: 'per-record', files: d.files, rows: d.rows },
     });
+    // 块口径（提案 d6994da2）：一条 200 字节的事件在盘上占满一块。
+    // 逻辑字节与盘上占用分开报，不互相替代 —— 一个回答"数据多少"，
+    // 一个回答"盘还剩多少"，混用会让两边都读错。
+    metrics.push({
+      key: `storage.bytes.perrecord.${d.domain}.allocatedBytes`,
+      value: d.allocatedBytes ?? 0,
+      unit: 'bytes',
+      label: `per-record 目录 ${d.domain} 盘上块占用`,
+      meta: {
+        dir: d.dir, blockSize: BLOCK_SIZE, files: d.files,
+        note: '按 4KB 逐文件向上取整；0 字节文件不算块',
+      },
+    });
+    metrics.push({
+      key: `storage.bytes.perrecord.${d.domain}.blockAmplification`,
+      value: d.blockAmplification ?? 0,
+      unit: 'ratio',
+      label: `per-record 目录 ${d.domain} 块放大倍数（盘上占用 ÷ 逻辑字节）`,
+      meta: { dir: d.dir, bytes: d.bytes, allocatedBytes: d.allocatedBytes ?? 0 },
+    });
     for (const t of d.tables ?? []) {
       metrics.push({
         key: `storage.rows.perrecord.${d.domain}.${t.table}`,
@@ -370,6 +493,21 @@ export function buildGuardMetrics({ scan, previous = null, today = null }) {
         meta: { dir: d.dir, layout: 'per-record' },
       });
     }
+  }
+
+  // 冻结的 legacy 单文件：单独归口，不进运行态体积 / 行数。
+  // 但仍要有指标 —— 它占着盘，也需要被看见（B2/B3）。
+  for (const l of scan.legacy ?? []) {
+    metrics.push({
+      key: `storage.legacy.bytes.${l.domain}`,
+      value: l.bytes,
+      unit: 'bytes',
+      label: `冻结回滚备份 ${l.domain} 体积（不计入运行态）`,
+      meta: {
+        file: l.file, rows: l.rows, allocatedBytes: l.allocatedBytes ?? 0,
+        note: '同域已有非空 per-record 目录 ⇒ 本文件不再增长，只占盘',
+      },
+    });
   }
   // 事件表的**活跃**行数：per-record 目录里的文件数才是当前布局的真实行数
   // （旧的 single 文件是回滚备份，不再增长 —— 拿它算行数会高估且不再变化）。
@@ -449,7 +587,12 @@ export function toSnapshot(scan, { now = Date.now() } = {}) {
   return {
     date: dayKey(now),
     takenAt: new Date(now).toISOString(),
+    // 口径版本必须进快照：下次算 delta 时要靠它判"上一份是不是同一把尺子"。
+    // 缺这个字段的旧快照一律按 v1 处理（B5）。
+    measurementVersion: MEASUREMENT_VERSION,
     totalBytes: scan.totalBytes ?? 0,
+    allocatedBytes: scan.allocatedBytes ?? 0,
+    legacyBytes: scan.legacyBytes ?? 0,
     domainBytes: scan.domainBytes ?? 0,
     totalRows: scan.totalRows ?? 0,
     backupBytes: scan.backupBytes ?? 0,
