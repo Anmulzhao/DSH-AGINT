@@ -708,6 +708,29 @@ export const defaultJobs = [
         warningCount: warnings.length,
         criticalCount: criticals.length,
       };
+      // ── 观测出口（2026-12-01 补）────────────────────────────────────────
+      // console.warn 只写宿主 stdout，面板与外部都读不到（K113：logger 不是出口）。
+      // 2026-11-07 起五条采集线陆续饿死，watchdog 每天 06:00 照常跑、照常喊，
+      // 但喊声止步于日志 ⇒ 23 天无人察觉。有结论就必须发事件，不能只打印。
+      // topic 固定、severity 区分等级：面板订阅一个 topic 就能出告警条。
+      const publish = services['agint.eventBus.publish'];
+      if ((criticals.length || warnings.length) && typeof publish === 'function') {
+        try {
+          await publish({
+            topic: 'agint.inputGateway.stale',
+            version: 1,
+            source: 'agint-cron',
+            payload: {
+              at: new Date(now).toISOString(),
+              severity: criticals.length ? 'critical' : 'warning',
+              criticals,
+              warnings,
+              summary,
+            },
+          });
+        } catch { /* best-effort：发不出去不改变 failed 语义 */ }
+      }
+
       if (warnings.length) {
         // WARN 只记不抛（与 diagnosis-watchdog 同策略，2026-10-05 老板裁定）：
         // 纯观测任务的提示不该被调度层记成 failed，否则真正的 CRITICAL 会被淹没。

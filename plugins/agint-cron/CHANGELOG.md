@@ -26,6 +26,14 @@
 - `test/prop-watch.test.mjs` 8/8；schedule-layout 全约束绿（11:20 与相邻 job ≥15min，无同分钟冲突）；
   services-map R1 绿（jobs.js 引用的服务键都在 index.js 快照表里）；smoke 绿（29 个默认 job）。
 
+### 观测出口
+- **`input-gateway-watchdog` 的结论改为发事件**（topic `agint.inputGateway.stale`，
+  `severity: critical | warning`，载荷带 `criticals / warnings / summary`）。
+  原实现只 `console.warn` + `throw` —— 告警止步于宿主 stdout，面板与外部都读不到（K113）。
+  实证代价：2026-11-07 起五条采集线陆续饿死，watchdog 每天 06:00 照常跑、照常喊，
+  **23 天无人察觉**。有结论就必须发事件。
+  发事件是 best-effort，失败不改变原 `throw` 的 failed 语义。
+
 ## [0.5.1] — outcome-measure 摘要带知识桶计数（2026-11-19 · 测量可信度 B 包）
 
 ### Changed
