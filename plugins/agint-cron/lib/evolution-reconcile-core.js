@@ -66,25 +66,95 @@ function tableOf(store, name) {
   if (!store?.tables) return [];
   return rowsOf(store.tables[name]);
 }
+/** per-record 事件目录（event bus v2 布局）：`<storages>/agint_event_bus/events/*.json`。 */
+export function perRecordEventsDir(storageDir) {
+  return join(storageDir, 'agint_event_bus', 'events');
+}
+
+/** 把一条事件的 envelope 归一成 committed 读数；非 committed topic 返回 null。 */
+function committedOfEnvelope(env) {
+  if (!env || env.topic !== 'evolution.mutation.committed') return null;
+  const pl = env.payload ?? {};
+  return {
+    proposalId: pl.proposalId ?? null,
+    candidateId: pl.candidateId ?? null,
+    path: pl.path ?? null,
+    preimagePath: pl.preimagePath ?? null,
+    occurredAt: env.occurredAt ?? null,
+  };
+}
+
+/**
+ * 第 1 源（新介质）：per-record 目录。
+ *
+ * 2026-11-14 提案 b8f5123c 把 event bus 切到 per-record 布局后，旧判据只读冻结的
+ * 单文件 ⇒ 新数据一条都看不见。测试先行落盘、实现迟迟没跟，于是稳定红。
+ *
+ * 形状兼容两种：`{record:{envelope}}`（生产落盘）与顶层 `{envelope}`（早期导出）。
+ *
+ * @returns {{present:boolean, files:number, committed:object[], malformed:number}}
+ *   present 只表示目录存在；文件数为 0 时调用方不得当成"可读"。
+ *   malformed 只统计 JSON 解析失败的文件 —— 非 committed topic 不算坏记录。
+ */
+export function readPerRecordCommitted(storageDir) {
+  const dir = perRecordEventsDir(storageDir);
+  const out = { present: false, files: 0, committed: [], malformed: 0 };
+  if (!existsSync(dir)) return out;
+  out.present = true;
+
+  let names = [];
+  try { names = readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { return out; }
+  out.files = names.length;
+
+  for (const f of names) {
+    let doc = null;
+    try { doc = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { out.malformed += 1; continue; }
+    const env = doc?.record?.envelope ?? doc?.envelope;
+    const c = committedOfEnvelope(env);
+    if (c) out.committed.push(c);
+  }
+  return out;
+}
+
 function readCommitted(dir) {
   const store = readJson(dir, 'agint_event_bus.json');
   const out = [];
   if (!store?.tables) return out;
   for (const key of Object.keys(store.tables)) {
     for (const row of rowsOf(store.tables[key])) {
-      const env = row?.envelope ?? row;
-      if (!env || env.topic !== 'evolution.mutation.committed') continue;
-      const pl = env.payload ?? {};
-      out.push({
-        proposalId: pl.proposalId ?? null,
-        candidateId: pl.candidateId ?? null,
-        path: pl.path ?? null,
-        preimagePath: pl.preimagePath ?? null,
-        occurredAt: env.occurredAt ?? null,
-      });
+      const c = committedOfEnvelope(row?.envelope ?? row);
+      if (c) out.push(c);
     }
   }
   return out;
+}
+
+/**
+ * 双介质合并去重。
+ *
+ * **legacy 优先**：同一 proposalId 两边都有时保留 legacy 版。理由是冻结文件早于切换、
+ * 字段更完整（P2 测试用它锁住：per-record 版 preimagePath 指向缺失备份，若被覆盖
+ * 就会凭空多报一条 R2「不可回滚」硬差异）。
+ *
+ * 匿名事件（proposalId 为 null）不去重 —— 没有 id 就没有"同一条"的依据，
+ * 按序号保留，宁可多算也不能把两条真实事件并成一条。
+ *
+ * @returns {{merged:object[], duplicates:number}}
+ */
+export function mergeCommitted(legacy, perRecord) {
+  const byId = new Map();
+  const anon = [];
+  let duplicates = 0;
+
+  const take = (c) => {
+    if (!c.proposalId) { anon.push(c); return; }
+    if (byId.has(c.proposalId)) { duplicates += 1; return; }
+    byId.set(c.proposalId, c);
+  };
+  for (const c of legacy) take(c);
+  for (const c of perRecord) take(c);
+
+  return { merged: [...byId.values(), ...anon], duplicates };
 }
 function readPopulation(dir) {
   const store = readJson(dir, 'agint_population.json');
@@ -139,20 +209,30 @@ export function reconcileEvolutionStats(opts = {}) {
   const storageDir = resolve(opts.storageDir || defaultStorageDir());
   const repoRoot = opts.repoRoot ? resolve(opts.repoRoot) : null;
 
-  // 诚实守卫：存储里既无 event_bus 也无 population = 读不到数据源，绝不 fallthrough 成 0-diff 假 PASS。
-  const busReadable = existsSync(join(storageDir, 'agint_event_bus.json'));
+  // 诚实守卫：三个数据源（legacy 单文件 / per-record 目录 / population）全读不到，
+  // 才算 unavailable，绝不 fallthrough 成 0-diff 假 PASS。
+  const legacyReadable = existsSync(join(storageDir, 'agint_event_bus.json'));
+  const perRecord = readPerRecordCommitted(storageDir);
+  // ⚠️ 目录存在但 0 个 json 不算可读 —— 空目录是"还没写过"，不是"写了 0 条"。
+  const perRecordReadable = perRecord.present && perRecord.files > 0;
   const popReadable = existsSync(join(storageDir, 'agint_population.json'));
-  if (!busReadable && !popReadable) {
+  if (!legacyReadable && !perRecordReadable && !popReadable) {
     return {
       status: 'unavailable',
-      reason: `STORAGE_UNREADABLE: ${storageDir} 下无 agint_event_bus.json / agint_population.json`,
+      reason: `STORAGE_UNREADABLE: ${storageDir} 下无 agint_event_bus.json、` +
+        '无 agint_event_bus/events/*.json、无 agint_population.json',
       counts: null, structural: null, diffs: null, notes: [],
       sources: { storageDir, repoRoot },
       verdict: { hardDiffs: 0, softDiffs: 0, pass: false },
     };
   }
 
-  const committed = readCommitted(storageDir);
+  const legacyCommitted = readCommitted(storageDir);
+  const { merged: committed, duplicates } = mergeCommitted(legacyCommitted, perRecord.committed);
+  const eventBusLayout = legacyReadable && perRecordReadable
+    ? 'both'
+    : perRecordReadable ? 'per-record'
+      : legacyReadable ? 'legacy' : 'none';
   const population = readPopulation(storageDir);
   const preimage = readPreimageDir(repoRoot);
   const mutator = readMutator(storageDir);
@@ -163,6 +243,12 @@ export function reconcileEvolutionStats(opts = {}) {
   const popCommitIds = new Set(population.map((p) => p.commitId));
 
   const notes = [];
+  if (perRecord.malformed > 0) {
+    notes.push(
+      `EVENT_BUS_PER_RECORD_MALFORMED: ${perRecord.malformed} 个 per-record 文件 JSON 解析失败，` +
+      '未计入 committed（坏记录不等于零差异）',
+    );
+  }
   const R1 = [];
   const R2 = [];
   const preimageCheckable = preimage.present;
@@ -198,9 +284,23 @@ export function reconcileEvolutionStats(opts = {}) {
   return {
     status: hardDiffs > 0 ? 'diff' : 'ok',
     generatedAt: new Date().toISOString(),
-    sources: { storageDir, repoRoot, preimageDir: preimage.dir, preimageDirPresent: preimage.present, preimageCheckable },
+    sources: {
+      storageDir, repoRoot,
+      preimageDir: preimage.dir, preimageDirPresent: preimage.present, preimageCheckable,
+      // 双介质可观测（b8f5123c）：读完必须能回答"这批数是哪个布局里读出来的"，
+      // 否则 event bus 再换布局时只会看到数字突然变小，查不到原因。
+      eventBusLayout,
+      eventBusPerRecordPresent: perRecord.present,
+      eventBusPerRecordDir: perRecordEventsDir(storageDir),
+    },
     counts: {
+      // 合并去重后的总数 —— 与原字段同义，但不再是"只 legacy"的口径。
       eventBusCommitted: committed.length,
+      eventBusCommittedLegacy: legacyCommitted.length,
+      eventBusCommittedPerRecord: perRecord.committed.length,
+      eventBusPerRecordFiles: perRecord.files,
+      eventBusDuplicatesMerged: duplicates,
+      eventBusMalformedRecords: perRecord.malformed,
       populationVariants: population.length,
       diskPreimages: preimage.present ? preimage.files.size : 0,
       mutatorCommits: mutator.count,
