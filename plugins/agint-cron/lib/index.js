@@ -28,6 +28,7 @@ import { classifyInactivity } from './staleness.js';
 import { compileJobs } from './jobs.js';
 import { defineDomain } from '@deepseek-ai/dsh-storage-domain';
 import { createHostBridge } from './host-schedule.js';
+import { createEventTriggerBridge } from './event-trigger.js';
 
 const name = 'agint-cron';
 const inject = ['timer', 'storageDomain'];
@@ -199,9 +200,19 @@ function apply(ctx, config) {
   let domain = null;
   let domainError = null;
   let disposed = false;
+  // 事件触发桥（2026-11-12 评估报告 §七 步骤 1）。默认不挂 —— 见下方 enabled 守卫。
+  let eventBridge = null;
+  const detachEventBridge = () => {
+    if (!eventBridge) return;
+    try { eventBridge.dispose(); } catch { /* 卸载互不连坐 */ }
+    eventBridge = null;
+  };
   ctx.effect(() => {
     return () => {
       disposed = true;
+      // ⛔ 桥上挂着两条订阅和可能待发的去抖 timer。不收回就是野订阅：
+      //   进程里还在收事件、还会去 runNow 一个已经不存在的 job。
+      detachEventBridge();
       if (domain) return domain.close();
     };
   });
@@ -644,6 +655,41 @@ function apply(ctx, config) {
     return write;
   }
 
+  // ── 事件触发桥（默认关闭）──────────────────────────────────────────────
+  //
+  // 为什么默认关：事件快路径是**行为变更**（策展 / 复盘可能被更频繁唤起）。
+  // 开之前必须满足「cron 兜底照常」—— 桥只加一条更快的触发路径，**永不删 cron job**
+  // （桥的 status.cronRetained 恒 true，这是契约，不是开关）。
+  //
+  // 为什么必须显式 enabled===true：`config.eventTrigger` 缺失、空对象、key 写错
+  // 一律按「关」处理。少挂一条订阅的成本是零，误开的成本是跑飞一轮全量策展。
+  const eventTriggerCfg = config?.eventTrigger ?? {};
+  if (eventTriggerCfg.enabled === true) {
+    const get = (k) => (typeof ctx.get === 'function' ? ctx.get(k) : null);
+    const subscribe = get('agint.eventBus.subscribe');
+    const publish = get('agint.eventBus.publish');
+    const inspect = get('agint.eventBus.inspect');
+    eventBridge = createEventTriggerBridge({
+      runNow: (id) => {
+        const job = jobById.get(id);
+        if (!job) return Promise.resolve({ skipped: true, reason: `no job '${id}'` });
+        if (job.running) return Promise.resolve({ skipped: true, reason: 'running' });
+        return runOne(job);
+      },
+      subscribe: typeof subscribe === 'function' ? subscribe : null,
+      publish: typeof publish === 'function' ? publish : null,
+      inspect: typeof inspect === 'function' ? inspect : null,
+      // 降级必须出声：订阅失败不该静默变成「事件触发好像开着」。
+      log: (event, extra) => {
+        console.warn('[agint-cron:event-trigger] ' + event + ' ' + JSON.stringify(extra ?? {}));
+      },
+    });
+    const attached = eventBridge.attach();
+    if (!attached.attached) {
+      console.warn('[agint-cron:event-trigger] 事件快路径未挂上 ⇒ cron 兜底照常');
+    }
+  }
+
   ctx.provide('agint.cron', {
     list() {
       const now = Date.now();
@@ -750,6 +796,32 @@ function apply(ctx, config) {
     // useful for the boot-level diagnostic.
     _tickNow() { return tick(); },
     _jobs() { return jobById; },
+
+    // 事件快路径的观测面。未启用时也要能回答「为什么没挂」——
+    // 一个只有 attached:false 的 status 会让人去查订阅代码，而原因其实是开关没开。
+    eventTrigger: {
+      status() {
+        if (!eventBridge) {
+          return {
+            generatedAt: new Date().toISOString(),
+            attached: false,
+            subscribed: 0,
+            cronRetained: true,
+            triggers: [],
+            reason: 'eventTrigger.enabled !== true ⇒ 事件快路径未启用，cron 兜底照常',
+          };
+        }
+        const s = eventBridge.status();
+        if (s.attached) return s;
+        return {
+          ...s,
+          reason: 'agint.eventBus.subscribe 不可用或订阅失败 ⇒ 事件快路径关闭，cron 兜底照常',
+        };
+      },
+      triggers() {
+        return eventBridge ? eventBridge.status().triggers : [];
+      },
+    },
     // 分层策略的运行时诊断面。不是 preset 工具，宿主内可查（含 kill-switch 实况）。
     _tickPolicy() {
       return {

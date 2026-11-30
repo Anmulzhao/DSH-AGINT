@@ -5,6 +5,12 @@
 ## [Unreleased]
 
 ### Added
+- **事件触发桥接进入口**（评估报告 §七 步骤 1，2026-12-01 补齐）：`lib/event-trigger.js`
+  与 `test/event-trigger-wiring.test.mjs` 早已存在，但 `lib/index.js` 从未调用
+  `createEventTriggerBridge` ⇒ 五条接线用例稳定红，`svc.eventTrigger` 恒为 undefined。
+  现在 `config.eventTrigger.enabled === true` 才挂桥（默认关）；未挂时 `status()` 也带
+  `reason`，能回答「为什么没挂」而不只是「没挂」。`ctx.effect` 的 disposer 收回两条订阅
+  与挂起的去抖 timer，不留野订阅。
 - **`prop-watch`** job（daily 11:20）：命题自动跟踪重判。委托 `lib/prop-watch.js` 跑决策系统的
   `prop_watch.py`（轮询已登记源 → 发现新公告 → 抽指标 → 写证据 → 算状态评估 → 重判 → 追加判定行）。
   背景：`17` 号 7.6.4 要求「同一命题在证据截止时点变化后必须重算，并追加新日志行」，系统里原先
@@ -33,6 +39,24 @@
   实证代价：2026-11-07 起五条采集线陆续饿死，watchdog 每天 06:00 照常跑、照常喊，
   **23 天无人察觉**。有结论就必须发事件。
   发事件是 best-effort，失败不改变原 `throw` 的 failed 语义。
+
+### Fixed
+- **`evolution-reconcile` 双介质读取**（提案 b8f5123c）：event bus 切到 per-record 布局后，
+  判据只读冻结的单文件 ⇒ 新数据一条都看不见。`test/evolution-reconcile-per-record.test.mjs`
+  先写了 5 条断言、实现没跟，稳定红。现在新增 `readPerRecordCommitted` /
+  `mergeCommitted`：读 `agint_event_bus/events/*.json`，与 legacy 合并**去重（legacy 优先）**。
+  匿名事件（无 proposalId）不去重 —— 没有 id 就没有「同一条」的依据。
+  `counts` 新增 `eventBusCommittedLegacy / PerRecord / PerRecordFiles / DuplicatesMerged /
+  MalformedRecords`，`sources` 新增 `eventBusLayout / eventBusPerRecordPresent`。
+  unavailable 判据同步扩到三个源；解析失败单独计数进 `notes`，不冒充「零差异通过」。
+- **`storage-guard` 块占用口径**（提案 d6994da2）：per-record 布局一条事件一个文件，
+  200 字节的记录在盘上占满 4KB。按逻辑字节求和会系统性少报 5–20 倍 ⇒ 「只长了 3MB」
+  和「盘快满了」可以同时为真。现在导出 `BLOCK_SIZE` / `MEASUREMENT_VERSION`，
+  `scanPerRecordDir` 增 `allocatedBytes`，`scanStorage` 增 `allocatedBytes / legacy /
+  legacyBytes`，指标增 `.allocatedBytes` / `.blockAmplification` / `storage.legacy.bytes.*`。
+  **同名非空 per-record 目录存在时，同名 `*.json` 单文件归入 legacy**，不再冒充运行态
+  （否则同一批数据算两次、行数翻倍）。快照带 `measurementVersion`；口径不一致时
+  delta 的 `meta.accountingNote` 标注「口径切换」，不静默给出可被误读的增长数。
 
 ## [0.5.1] — outcome-measure 摘要带知识桶计数（2026-11-19 · 测量可信度 B 包）
 
