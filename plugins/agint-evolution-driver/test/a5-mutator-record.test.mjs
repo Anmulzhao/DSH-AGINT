@@ -75,7 +75,11 @@ async function runCommitPath({ recordMode = 'ok' } = {}) {
     mutator.recordExternalCommit = async (input) => {
       recordedInputs.push(input);
       if (recordMode === 'throw') throw new Error('commits table full (cap 50)');
-      return { ok: true, commitId: input.commitId, recorded: true };
+      // 2026-12-01：mutator 0.7.1 起把「推进到什么状态」当字段返回，driver 据此发 rejected。
+      return {
+        ok: true, commitId: input.commitId, recorded: true,
+        ...(recordMode === 'rejected' ? { proposalStatus: 'REJECTED' } : { proposalStatus: 'COMMITTED' }),
+      };
     };
   }
 
@@ -204,11 +208,10 @@ test('commitId 复用 committed 事件的 envelopeId（记账与事件一一对�
 test('status() 带出记账计数器（成功路径唯一结构化出口）', async () => {
   const r = await runCommitPath({ recordMode: 'ok' });
   try {
-    // ⚠️ 口径：`evolution.cycle.summary` **只在跳过/降级路径发**
-    //   （driver/lib/index.js 里 emitSummary 只有 5 个调用点，全是 skipped 出口），
-    //   成功路径不发 ⇒ 记账计数器必须从 status() 读。
-    //   第一版误挂在 cycle.summary 上，断言 10 条里 2 条红 —— 那不是 mock 问题，
-    //   是我把计数器挂在了成功路径永远读不到的通道上（已在 status() 补齐）。
+    // ⚠️ 口径（2026-12-01 更新）：成功路径**现在也发** `evolution.cycle.summary`
+    //   （此前只有跳过/降级出口，成功轮次在总线上不可见，按 summary 当分母时被漏掉）。
+    //   但 summary 是**事件**：常驻进程里本轮还没发之前读不到，且它是快照不是查询接口。
+    //   ⇒ 记账计数器的权威读口仍然是 status()；summary 只是把它同步广播一次。
     const st = r.status?.() ?? {};
     assert.equal(st.mutatorRecorded, 1, 'status() 必须带出 mutatorRecorded');
     assert.equal(st.mutatorRecordFailed, 0);
@@ -272,4 +275,28 @@ test('导出契约: apply 可直接调用', () => {
 
 test('常量纪律：EXPECTED_EFFECT_CODE 与 driver 内部声明一致（防文档漂移）', () => {
   assert.match(EXPECTED_EFFECT_CODE, /场景集通过率/);
+});
+
+// ── ④ 提案被判 REJECTED 时总线必须留痕（2026-12-01）─────────────────
+// 生产 05d2cddd：表里 REJECTED、总线 0 条 evolution.mutation.rejected。
+// 原因是「只有 validate 不通过才发 rejected」，policy 拒绝走的是记账这条路。
+
+test('记账把提案推进到 REJECTED ⇒ 必须发 evolution.mutation.rejected', async () => {
+  const r = await runCommitPath({ recordMode: 'rejected' });
+  try {
+    const topics = r.bus.published.map((e) => e.topic).join(',');
+    const rej = r.bus.published.filter((e) => e.topic === 'evolution.mutation.rejected');
+    assert.equal(rej.length, 1, '应发 1 条 rejected；实际发布序列 = ' + topics);
+    assert.equal(rej[0].payload.proposalId, 'p1');
+    assert.equal(rej[0].payload.source, 'recordExternalCommit');
+    assert.equal(rej[0].payload.path, 'lib/service.js');
+  } finally { await r.cleanup(); }
+});
+
+test('记账推进到 COMMITTED ⇒ 不许发 rejected（防「每次记账都报被拒」的假信号）', async () => {
+  const r = await runCommitPath({ recordMode: 'ok' });
+  try {
+    const rej = r.bus.published.filter((e) => e.topic === 'evolution.mutation.rejected');
+    assert.equal(rej.length, 0);
+  } finally { await r.cleanup(); }
 });

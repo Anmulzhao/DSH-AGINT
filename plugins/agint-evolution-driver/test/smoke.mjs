@@ -261,9 +261,16 @@ test('T8: 全流程通 —— propose → validate → ingest → 发 proposed �
   assert.equal(out.skipped, false, JSON.stringify(out));
   assert.equal(out.skill, 'plugin-preflight');
   assert.equal(out.variantId, 'v_1');
-  assert.equal(events.length, 1);
+  assert.equal(events.length, 2);
   assert.equal(events[0].topic, 'evolution.mutation.proposed');
   assert.equal(events[0].payload.commitEnabled, true); // 2026-09-27 起默认 commit（老板拍板）；本用例无 repoRoot ⇒ 不落盘只发事件
+  // 2026-12-01：成功路径也必发 cycle.summary。此前这里只发 proposed，
+  // 于是「有产出」的轮次在总线上不可见 —— 按 summary 当分母时被系统性漏掉。
+  const summary = events.filter((e) => e.topic === 'evolution.cycle.summary');
+  assert.equal(summary.length, 1);
+  assert.equal(summary[0].payload.exitReason, 'resolved-without-commit'); // 无 repoRoot ⇒ 没走 commit
+  assert.equal(summary[0].payload.lastError, null);
+  assert.equal(summary[0].payload.proposalId, 'mp_1'); // fakeMutator 生成的提案 id
   const st = d.status();
   assert.equal(st.proposed, 1);
   assert.equal(st.ingested, 1);

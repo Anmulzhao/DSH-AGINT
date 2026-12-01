@@ -68,6 +68,62 @@
 - 78cada8c 已结案 wontfix：复活按存储 note 的口径「状态改回 proposed 并重新批准」，
   走家族面板 decision API，由老板操作。
 - 修复要生效需部署两槽 + 重启（运行进程仍是 0.11.0）。
+## v0.13.1 — 2026-12-01 — 闭环口径可判 + 拒绝留痕（两件事一批）
+
+触发：两份证据。① `AGINT-闭环连续验证4周汇总-20261201.md` 查明路线图把
+`evolution.cycle.summary` 当 L1/L2 的唯一分母，但**成功轮次根本不发这条事件** ⇒
+成功率被系统性算低、P8 前置不可判；② 复核 `05d2cddd`（2026-11-17）发现「表里
+REJECTED、总线 0 条 `evolution.mutation.rejected`」—— L2 漏斗里那些提案是
+**状态变了、无痕消失**的。两件事共用一条判据：状态变过的事，总线上必须有痕。
+
+### ① 成功路径补发 summary
+
+- `runOnce` 末尾「挑中提案 → 改完 → 验过 → 落盘」的分支此前是**裸 return**，
+  总线上完全不可见。生产实证：`2026-11-30T23:02Z` 有 `evolution.mutation.proposed`
+  与 `mutation.committed`、cron `lastResult=ok`，但 0 条 `cycle.summary`。
+- 新增两条出口：`exitReason='committed'`（commit.ok）与 `'resolved-without-commit'`
+  （提案跑完但没落盘，如无 repoRoot / 只发事件不写盘）。带 proposalId / candidateId /
+  path / policyDecision / scopeComplete / unitsApplied / unitsTotal / remainingUnits。
+- 事务路径（`runProposalTransaction`）本来就有 `proposal-transaction-committed`，
+  但字段与 `emitSummary` 不同构：补 `lastError` / `lastErrorSticky`，并把
+  `skipped: txn.skipped`（数组塞进布尔字段）改名 `skippedUnits` + `skipped:false`。
+
+### ② 本轮错误与粘性错误分离
+
+- `state.lastError` 是**粘性**的（进程内最后一次失败，从不自动清空），旧 `emitSummary`
+  直接报它 ⇒ 任何一次历史失败之后，之后每一轮（含成功轮）都被读成失败。
+- 新增 `state.runError`：每轮开头清空、失败即写，`summary.lastError` 改报它；
+  粘性值改名 `lastErrorSticky` 保留给排障。
+- 新增 `setRunError()` 作为唯一失败写入口，13 处直接赋值已全部改走它（漏写一处
+  就会让 summary 报「本轮没失败」）。`status().lastError` 语义不变。
+
+### ③ policy 拒绝也要发 rejected
+
+- 旧逻辑只有 `mutator.validate` 返回 `ok:false` 才发 `evolution.mutation.rejected`。
+- driver 走的是「自写盘 + 自己的 policy + `recordExternalCommit` 记账」这条路，
+  policy 判 REJECT/ABSTAIN 时状态被记账改成 REJECTED，但**没有任何事件**。
+- 现在读 `recorded.proposalStatus === 'REJECTED'`（mutator 0.7.1 新增的结构化字段，
+  ⛔ 不匹配错误文本）→ 发 `evolution.mutation.rejected`，带 policyDecision / reason /
+  path，`source: 'recordExternalCommit'`。
+
+### ④ PENDING 过期回收要广播
+
+- mutator 0.7.1 起 `propose` 会回收超过 TTL（默认 24h）的同 scope PENDING，
+  回收结果放在返回值的 `reclaimedPending`。
+- driver 收到后为每条发 `evolution.mutation.rejected`
+  （`reason: 'expired-pending-ttl'`、带 ageHours）。
+- 这是「改别人状态」的动作，最需要留痕 —— 否则和 `05d2cddd` 是同一类事故。
+
+### 验证
+
+- smoke 82/82（T8 由「只发 proposed」改为断言 proposed + 1 条 summary，并断言
+  `exitReason=resolved-without-commit` / `lastError=null`）；driver 其余 16 个 test 文件全绿。
+- `test/a5-mutator-record.test.mjs` 12/12，其中新增 2 条：记账推进到 REJECTED ⇒ 必须发
+  1 条 rejected（带 proposalId / path / source）；推进到 COMMITTED ⇒ 必须 0 条
+  （防「每次记账都报被拒」的假信号）。
+- mutator 侧用例覆盖了产生这两个字段的源头（propose 20/20、v2-patch 10/10）。
+- 上线后判据：总线出现 `exitReason∈{committed,resolved-without-commit}` 且成功轮
+  `lastError=null`；policy 拒绝时 rejected 事件与表内 proposalId 一致。
 
 ## v0.11.0 — 2026-11-07 — 全组事务 + 新建文件：提案级执行补齐两块天花板
 

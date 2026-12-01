@@ -670,12 +670,27 @@ export function apply(ctx, config = {}) {
     auditChecked: 0,
     auditTampered: 0,
     lastRunAt: null,
+    // lastError 是**粘性**的（进程内最后一次失败，从不自动清空，status() 靠它回答
+    // 「上一次坏在哪」）。⚠️ 2026-12-01：它因此不能当「本轮是否失败」的判据 ——
+    // 长驻进程里任何一次历史失败都会让之后每一轮看起来都失败（实测 L1 分母里
+    // 有 38/50 条 lastError 非空，其中相当一部分是同一进程早先留下的）。
+    // runError 才是本轮的：每次 runOnce 开头清空，失败即写，summary 报它。
     lastError: null,
+    runError: null,
     lastProposalId: null,
     seen: new Set(),
     // 2026-10-28 v0.9.0：部分覆盖计数。非 0 = 有提案只落地了一部分就被按成功处理
     // （见 lib/scope.js）—— 这是**待办的欠账**，不是统计噪声，面板与 cron 都要看得见。
     partialScope: 0,
+  };
+  // 失败写入的唯一入口：同时更新「粘性 lastError」与「本轮 runError」。
+  // ⛔ 不要再直接写 `state.lastError = ...` —— 漏写 runError 会让 summary 报「本轮没失败」，
+  // 而这正是 2026-12-01 之前 L1 不可判的原因之一（成功路径干脆不发 summary，失败路径
+  // 报的是粘性值）。
+  const setRunError = (value) => {
+    const msg = String(value);
+    state.lastError = msg;
+    state.runError = msg;
   };
   // 仓库根（patch config 静态部分）；env 优先级在 resolveRepoRoot 里
   const cfgRepoRoot = String(config?.repoRoot ?? '').trim() || null;
@@ -962,12 +977,20 @@ export function apply(ctx, config = {}) {
         // A5：mutator 记账结果同理外部可读。
         mutatorRecorded: state.mutatorRecorded,
         mutatorRecordFailed: state.mutatorRecordFailed,
-        lastError: state.lastError,
+        // ⚠️ 口径变更（2026-12-01）：这里的 lastError 是**本轮**错误（state.runError），
+        // 不是进程粘性值。旧口径报 state.lastError，导致任何一次历史失败之后，
+        // 之后每一轮（含成功轮）都被读成失败 —— L1 因此长期不可判。
+        // 需要追「历史上最后坏在哪」的读方请看 lastErrorSticky。
+        lastError: state.runError,
+        lastErrorSticky: state.lastError,
         failures: [],
         failuresTotal: 0,
         commitEnabled: isCommitEnabled(opts.env ?? process.env),
         ...extra,
       });
+
+    // 每轮重置「本轮错误」。放在 paused 判断之前：paused 也是「这一轮没出错」。
+    state.runError = null;
 
     if (isDisabled(opts.env ?? process.env)) {
       await emitSummary('paused');
@@ -993,14 +1016,14 @@ export function apply(ctx, config = {}) {
 
     if (!evolve || typeof evolve.listProposals !== 'function') {
       state.degraded += 1;
-      state.lastError = 'agint.evolve unavailable';
+      setRunError('agint.evolve unavailable');
       warn('runOnce skipped', { reason: state.lastError, hasEvolve: Boolean(evolve) });
       await emitSummary('evolve-unavailable');
       return { skipped: true, reason: 'agint.evolve unavailable' };
     }
     if (!mutator || typeof mutator.propose !== 'function') {
       state.degraded += 1;
-      state.lastError = 'agint.mutator unavailable';
+      setRunError('agint.mutator unavailable');
       warn('runOnce skipped', { reason: state.lastError, hasMutator: Boolean(mutator) });
       await emitSummary('mutator-unavailable');
       return { skipped: true, reason: 'agint.mutator unavailable' };
@@ -1032,7 +1055,7 @@ export function apply(ctx, config = {}) {
       }
     } catch (error) {
       state.degraded += 1;
-      state.lastError = `listProposals failed: ${error?.message ?? String(error)}`;
+      setRunError(`listProposals failed: ${error?.message ?? String(error)}`);
       warn('runOnce skipped', { reason: state.lastError });
       await emitSummary('listProposals-failed');
       return { skipped: true, reason: state.lastError };
@@ -1184,7 +1207,7 @@ export function apply(ctx, config = {}) {
         if (built.llmFailure) {
           // 无降级：LLM 通路失败就不再往下试（继续试只会重复失败且可能重复计费）。
           // 发 summary + 抛错，让 cron 的 lastError 亮起来。
-          state.lastError = `llm unavailable: ${built.reason ?? 'unknown'}`;
+          setRunError(`llm unavailable: ${built.reason ?? 'unknown'}`);
           failures.push(`${candidate.id}: ${state.lastError}`);
           await emitSummary('llm-unavailable', {
             poolSize: pool.length,
@@ -1284,7 +1307,7 @@ export function apply(ctx, config = {}) {
           },
         });
       } catch (error) {
-        state.lastError = `propose failed: ${error?.message ?? String(error)}`;
+        setRunError(`propose failed: ${error?.message ?? String(error)}`);
         warn('candidate skipped: mutator.propose threw', {
           candidateId: candidate.id,
           targetId,
@@ -1295,6 +1318,21 @@ export function apply(ctx, config = {}) {
       }
       state.proposed += 1;
       state.lastProposalId = proposal?.id ?? null;
+
+      // 2026-12-01：mutator 在 propose 时可能回收了**过期未处理**的 PENDING（TTL 默认 24h），
+      // 否则唯一索引会把整个 atomicScope 永久锁死（05d2cddd 连挡 4 次 ≥2h）。
+      // 回收会改别人的状态 ⇒ 必须在总线上留痕，否则又是一次「状态变了、无痕消失」。
+      if (Array.isArray(proposal?.reclaimedPending) && proposal.reclaimedPending.length) {
+        for (const rp of proposal.reclaimedPending) {
+          await publish('evolution.mutation.rejected', {
+            proposalId: rp.id,
+            atomicScope: rp.atomicScope,
+            ageHours: rp.ageHours,
+            reason: 'expired-pending-ttl',
+            source: 'propose.reclaim',
+          });
+        }
+      }
 
       // validate 是"不通过不抛错"的形态：写 findings + 返回 {ok, findings}
       // 2026-09-27 v0.2.3：mutator.validate 入参是 { proposal }（整个对象），
@@ -1323,7 +1361,7 @@ export function apply(ctx, config = {}) {
           variant = await population.ingest({ proposal, generation: 0 });
           state.ingested += 1;
         } catch (error) {
-          state.lastError = `ingest failed: ${error?.message ?? String(error)}`;
+          setRunError(`ingest failed: ${error?.message ?? String(error)}`);
         }
       }
 
@@ -1374,7 +1412,7 @@ export function apply(ctx, config = {}) {
         if (typeof policy?.decide !== 'function' || sandboxMissing) {
           // 不可用即不写：留痕但不落盘，避免出现「无验证的仓库改动」。
           const reason = `verify-unavailable (sandbox=${sandboxMissing ? 'missing' : 'ok'}, policy=${typeof policy?.decide})`;
-          state.lastError = `commit skipped: ${reason}`;
+          setRunError(`commit skipped: ${reason}`);
           warn('commit skipped (fail-closed)', { proposalId: proposal.id, path: commitPath, reason });
           await recordFailure({
             evolve: evolutionLog,
@@ -1491,7 +1529,7 @@ export function apply(ctx, config = {}) {
                   sandboxOk: Boolean(sandboxResult?.ok),
                   reason: `policy=${decision}${restored.ok ? '' : ` (回滚失败: ${restored.reason})`}`,
                 };
-                state.lastError = `commit rejected: ${commit.reason}`;
+                setRunError(`commit rejected: ${commit.reason}`);
                 warn('commit rejected', {
                   proposalId: proposal.id, path: commit.path,
                   decision, reverted: restored.ok, sandboxOk: sandboxResult?.ok,
@@ -1600,18 +1638,31 @@ export function apply(ctx, config = {}) {
                     },
                   });
                   state.mutatorRecorded += (recorded?.recorded === true ? 1 : 0);
+                  // 2026-12-01：记账把提案推进到 REJECTED 时必须在总线上留痕。
+                  // 此前只有「validate 不通过」才发 rejected，而 policy 拒绝走的是记账这条路
+                  // ⇒ 表里 REJECTED、总线 0 条，L2 漏斗里那些提案是**状态变了、无痕消失**的。
+                  if (recorded?.proposalStatus === 'REJECTED') {
+                    await publish('evolution.mutation.rejected', {
+                      proposalId: proposal.id,
+                      candidateId: candidate.id,
+                      path: commit.path,
+                      policyDecision: decision,
+                      reason: commit.reason ?? null,
+                      source: 'recordExternalCommit',
+                    });
+                  }
                   if (!outcomeEventId) {
                     // 事件没发出去但账记上了 —— 记账成功、观测失败。
                     // 必须留痕：否则事后「commits 表里有这条、事件总线里查不到」看着像数据不一致。
                     state.mutatorRecordFailed += 1;
-                    state.lastError = 'committed event not published (accounting recorded without envelopeId)';
+                    setRunError('committed event not published (accounting recorded without envelopeId)');
                     warn('committed event missing', {
                       proposalId: proposal.id, path: commit.path, commitId,
                     });
                   }
                 } catch (recErr) {
                   state.mutatorRecordFailed += 1;
-                  state.lastError = `mutator record failed: ${recErr?.message ?? String(recErr)}`;
+                  setRunError(`mutator record failed: ${recErr?.message ?? String(recErr)}`);
                   warn('mutator record failed', {
                     proposalId: proposal.id, path: commit.path, reason: state.lastError,
                   });
@@ -1660,7 +1711,7 @@ export function apply(ctx, config = {}) {
                 state.ledgerWritten += 1;
               } else {
                 state.ledgerFailed += 1;
-                state.lastError = `ledger write failed: ${ledgerRes.status}`;
+                setRunError(`ledger write failed: ${ledgerRes.status}`);
                 // 纪律 3：写入失败必须外部可读。warn 只到 stdout（常驻进程读不到），
                 // 所以再落一条 failure_pattern —— 这是 cron / 周报查得动的通道。
                 await recordFailure({
@@ -1686,7 +1737,7 @@ export function apply(ctx, config = {}) {
               });
               revertNote = restored.ok ? 'reverted' : `revert-failed: ${restored.reason}`;
             }
-            state.lastError = `commit failed: ${error?.message ?? String(error)}`;
+            setRunError(`commit failed: ${error?.message ?? String(error)}`);
             warn('commit threw', {
               proposalId: proposal.id, path: commitPath, reason: state.lastError, revert: revertNote,
             });
@@ -1700,6 +1751,25 @@ export function apply(ctx, config = {}) {
           }
         }
       }
+
+      // ⭐ 2026-12-01：成功路径也必发 summary —— 这条以前是**直接 return**，
+      // 于是「提案挑中了、改了、验过了、落盘了」的轮次在总线上完全不可见。
+      // 后果不是少一条日志，是口径坏掉：路线图把 cycle.summary 当 L1/L2 的分母，
+      // 而分母只含跳过/降级轮 ⇒ 成功率被系统性算低（生产实证：2026-11-30T23:02Z
+      // 有 evolution.mutation.proposed/committed、cron lastResult=ok，但总线 0 条
+      // summary）。事务路径（runProposalTransaction）一直有发，只有普通 runOnce
+      // 路径漏了 —— 两者必须同构，否则「有没有产出」取决于走哪条分支。
+      await emitSummary(commit?.ok === true ? 'committed' : 'resolved-without-commit', {
+        proposalId: proposal.id,
+        candidateId: candidate.id,
+        target: { type: target.type, id: targetId },
+        path: commit?.ok === true ? commit.path : (commit?.path ?? null),
+        policyDecision: commitAudit?.policyDecision ?? commit?.policyDecision ?? null,
+        scopeComplete: scope?.complete ?? null,
+        unitsApplied: scope?.unitsApplied ?? null,
+        unitsTotal: scope?.unitsTotal ?? null,
+        remainingUnits: Array.isArray(scope?.remainingUnits) ? scope.remainingUnits.length : null,
+      });
 
       return {
         skipped: false,
@@ -1814,7 +1884,7 @@ export function apply(ctx, config = {}) {
     const commitOn = isCommitEnabled(env);
 
     const failOut = (reason, extra = {}) => {
-      state.lastError = reason;
+      setRunError(reason);
       warn('proposal transaction failed', { proposalId, reason });
       // K113：唯一外部可读出口。失败也必须发 summary，否则静默失败。
       void publish('evolution.cycle.summary', {
@@ -2011,8 +2081,15 @@ export function apply(ctx, config = {}) {
     const complete = true; // 事务成功 = 所有适用单元都落地了
     await publish('evolution.cycle.summary', {
       exitReason: 'proposal-transaction-committed', proposalId,
-      unitsApplied: commits.length, skipped: txn.skipped,
+      unitsApplied: commits.length, skipped: false,
       failures: [], failuresTotal: 0, runs: state.runs,
+      // 2026-12-01：与 runOnce 的 emitSummary 保持同一套字段，否则「按 lastError 判成败」
+      // 的口径在这类事件上缺字段（旧版根本没有 lastError 字段，读方按 null 兜底才不出错）。
+      lastError: state.runError,
+      lastErrorSticky: state.lastError,
+      // 旧版把 txn.skipped（数组）塞进 skipped，与其他 summary 的 boolean 语义冲突。
+      // 改名保留原值；0 条生产事件，无历史读方受影响。
+      skippedUnits: txn.skipped,
     });
     return {
       skipped: false,
@@ -2098,9 +2175,11 @@ export function apply(ctx, config = {}) {
       degraded: state.degraded,
       ledgerWritten: state.ledgerWritten,
       ledgerFailed: state.ledgerFailed,
-      // A5：记账计数器与 ledger 计数器同处status()（成功路径唯一的结构化出口）。
-      // cycle.summary 只在跳过/降级路径发（见下方 emitSummary 的 5 个调用点），
-      // 所以成功路径的记账结果**只能**从 status() 读到 —— 挂在 summary 上是读不到的。
+      // A5：记账计数器与 ledger 计数器同处 status()（成功路径唯一的结构化出口）。
+      // ⚠️ 2026-12-01 更正：旧注释写「cycle.summary 只在跳过/降级路径发」，那是当时的
+      // 实况（也是 L1 分母缺口的根因之一）；成功路径现在也发 summary 了（见 runOnce
+      // 末尾的 'committed' / 'resolved-without-commit' 两条出口）。但 summary 仍是**事件**
+      // ——本轮发出去之前读不到，且不能按需查询 ⇒ 权威读口仍然是这里。
       mutatorRecorded: state.mutatorRecorded,
       mutatorRecordFailed: state.mutatorRecordFailed,
       predictionLocked: state.predictionLocked,
