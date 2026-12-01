@@ -430,6 +430,61 @@ function apply(ctx, config) {
   }
 
   /**
+   * backfillFailureRootCause — 把「显式给定的 pattern → rootCause」补写到**已有**行上。
+   *
+   * 为什么需要一条独立的原语（2026-12-01，提案 13f175ba 的收尾）：
+   *   rootCause 是 12-01 才加的字段。在此之前积起来的环境类失败行没有它，
+   *   于是 self-model 的「排除环境噪音」过滤器对存量数据永远命中 0 行 ——
+   *   修复看起来上线了，读数一动不动。addFailure 的去重分支只能补「下次复现」
+   *   的那一条，那不是回填。
+   *
+   * 纪律（三条，都有代价）：
+   *   1. 只补空位。已有 rootCause 的行不动 —— 分歧说明写入方写错了，
+   *      覆盖等于静默改写历史。
+   *   2. ⛔ 不碰 occurrences / updatedAt / evidence。回填是「补一个当时没记的字段」，
+   *      不是「又失败了一次」；动 occurrences 会把频次统计做假，周报与衰减
+   *      （decay.js 按 lastRecall/updatedAt 算）都会跟着错。
+   *   3. 只认 pattern **精确**匹配，判据由调用方以白名单给出。不做前缀、不做
+   *      evidence 文本匹配 —— 那会让「尺子」变成被测量对象。
+   *
+   * @param {{rules?: Array<{pattern:string, rootCause:string}>, dryRun?: boolean}} opts
+   * @returns {Promise<{scanned:number, updated:number, unchanged:number, missing:string[], details:object[], dryRun:boolean}>}
+   */
+  async function backfillFailureRootCause({ rules, dryRun = false } = {}) {
+    const list = Array.isArray(rules) ? rules : [];
+    const map = new Map();
+    for (const r of list) {
+      const pattern = typeof r?.pattern === 'string' ? r.pattern : '';
+      const rc = r?.rootCause;
+      if (!pattern || !FAILURE_ROOT_CAUSES.includes(rc)) {
+        console.warn(`[agint-evolution-memory] backfill 忽略非法规则 pattern=${String(pattern).slice(0, 80)} rootCause=${String(rc)}`);
+        continue;
+      }
+      map.set(pattern, rc);
+    }
+    const t = await t_fail();
+    const out = { scanned: 0, updated: 0, unchanged: 0, missing: [], details: [], dryRun: !!dryRun };
+    const seenPatterns = new Set();
+    for (const [id, rec] of t.entries()) {
+      out.scanned += 1;
+      const pattern = typeof rec?.pattern === 'string' ? rec.pattern : '';
+      if (map.has(pattern)) seenPatterns.add(pattern);
+      const rc = map.get(pattern);
+      if (!rc) continue;
+      if (rec.rootCause !== undefined) { out.unchanged += 1; continue; }
+      // 走 schema：补一个字段也要过校验，别让回填变成绕过校验的后门。
+      const updated = failurePatternSchema.parse({ ...rec, rootCause: rc });
+      out.updated += 1;
+      out.details.push({ id, pattern, rootCause: rc });
+      if (!dryRun) await t.put(id, updated);
+    }
+    // 声明了但表里没有的 pattern：不算错（可能从没发生过），但要说出来 ——
+    // 否则「回填了 0 条」会被读成「回填失败」。
+    for (const pattern of map.keys()) if (!seenPatterns.has(pattern)) out.missing.push(pattern);
+    return out;
+  }
+
+  /**
    * Add a success template. No dedup — distinct templates are kept distinct.
    * Returns the stored record.
    */
@@ -774,6 +829,7 @@ function apply(ctx, config) {
     readLogRangeMerged,   // Sprint 10 v0.6.4 #8 读时合并视图
     flushLogBufferNow,    // Sprint 10 v0.6.4 #7 强制 flush
     addFailure,
+    backfillFailureRootCause,  // 2026-12-01：存量行补根因（只补空位，不动 occurrences）
     addSuccess,
     queryFailures,
     queryTemplates,

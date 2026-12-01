@@ -166,3 +166,121 @@ test('R6 词表 parity：FAILURE_ROOT_CAUSES 与 agint-diagnosis 的 ROOT_CAUSE_
   assert.equal(own.ENV_ROOT_CAUSE, 'ENVIRONMENT_SHIFT');
   assert.ok(diag.ROOT_CAUSE_KINDS.includes(own.ENV_ROOT_CAUSE));
 });
+
+// ── 存量回填（backfillFailureRootCause，2026-12-01）──────────────────────────
+//
+// 为什么单独一组：R3 只覆盖「同 pattern 再犯一次」的那条捷径，那不是回填。
+// 生产实测积了 57 次环境故障（env-unavailable 29 / env-breaker 21 / reaped-orphan 4
+// / verdict-env-blocked 2 / interrupted 1）而**没有一条**会自己去补字段 ——
+// 不修的话「环境噪音不算域能力失败」这件事对存量读数永远不生效。
+
+const RULES = [
+  { pattern: 'executor-env-unavailable', rootCause: 'ENVIRONMENT_SHIFT' },
+  { pattern: 'executor-env-breaker', rootCause: 'ENVIRONMENT_SHIFT' },
+];
+
+test('B1 存量行补上 rootCause，且 occurrences / updatedAt / evidence 一律不动', async () => {
+  const env = makeCtx();
+  try {
+    const s = await svc(env);
+    // 模拟修复前写入的历史行（29 次、跨了好几天、有证据文本）
+    const old = await s.addFailure({
+      pattern: 'executor-env-unavailable',
+      category: 'integration',
+      severity: 'high',
+      evidence: 'proposalId=409d571f attempts=1 transaction construct: llm unavailable',
+    });
+    for (let i = 0; i < 28; i += 1) await s.addFailure({ pattern: 'executor-env-unavailable', category: 'integration', severity: 'high' });
+    assert.equal(failRows(env)[0].occurrences, 29);
+    const before = failRows(env)[0];
+    assert.equal('rootCause' in before, false, '前提：存量行没有该字段');
+
+    const out = await s.backfillFailureRootCause({ rules: RULES });
+    assert.equal(out.scanned, 1);
+    assert.equal(out.updated, 1, `应补 1 行，实际 ${JSON.stringify(out)}`);
+    assert.deepEqual(out.missing, ['executor-env-breaker'], '表里没有的 pattern 要报出来，不能静默略过');
+
+    const after = failRows(env)[0];
+    assert.equal(after.rootCause, 'ENVIRONMENT_SHIFT');
+    assert.equal(after.id, before.id, '回填不许换主键');
+    assert.equal(after.occurrences, 29, '⛔ 回填不是「又失败了一次」，动 occurrences 会把频次统计做假');
+    assert.equal(after.updatedAt, before.updatedAt, '⛔ 也不许刷 updatedAt：7 天窗口与 decay 都按它算');
+    assert.equal(after.evidence, before.evidence, '回填只补一个字段，不许改证据原文');
+    // 注意：addFailure 的返回值是**当时**的快照（第一次调用那一刻 occurrences=1），
+    // 不是引用。别拿它校验累计值 —— 会测成一个假的 29。
+    assert.equal(old.occurrences, 1, '返回快照语义：addFailure 返回的是当次写入的值');
+  } finally {
+    env.restore();
+  }
+});
+
+test('B2 dryRun 只报不改（先看清楚再动手）', async () => {
+  const env = makeCtx();
+  try {
+    const s = await svc(env);
+    await s.addFailure({ pattern: 'executor-env-breaker', category: 'integration', severity: 'high' });
+    const out = await s.backfillFailureRootCause({ rules: RULES, dryRun: true });
+    assert.equal(out.updated, 1);
+    assert.equal(out.dryRun, true);
+    assert.equal('rootCause' in failRows(env)[0], false, 'dryRun 写盘了就是 bug');
+  } finally {
+    env.restore();
+  }
+});
+
+test('B3 已有 rootCause 的行不覆盖（unchanged 计数），重复跑是幂等的', async () => {
+  const env = makeCtx();
+  try {
+    const s = await svc(env);
+    await s.addFailure({ pattern: 'executor-env-unavailable', category: 'integration', severity: 'high', rootCause: 'TOOL_GAP' });
+    const out = await s.backfillFailureRootCause({ rules: RULES });
+    assert.equal(out.updated, 0);
+    assert.equal(out.unchanged, 1);
+    assert.equal(failRows(env)[0].rootCause, 'TOOL_GAP', '历史值不许被回填静默改写');
+
+    // 再跑一次仍 0 改（幂等）
+    const again = await s.backfillFailureRootCause({ rules: RULES });
+    assert.equal(again.updated, 0);
+  } finally {
+    env.restore();
+  }
+});
+
+test('B4 非法规则（词表外 rootCause / 缺 pattern）被忽略并留 warn，绝不错标', async () => {
+  const env = makeCtx();
+  try {
+    const s = await svc(env);
+    await s.addFailure({ pattern: 'executor-env-unavailable', category: 'integration', severity: 'high' });
+    const out = await s.backfillFailureRootCause({
+      rules: [
+        { pattern: 'executor-env-unavailable', rootCause: 'environment_shift' }, // 拼错
+        { pattern: '', rootCause: 'ENVIRONMENT_SHIFT' },
+        null,
+      ],
+    });
+    assert.equal(out.updated, 0, '词表外的值不许落库');
+    assert.equal('rootCause' in failRows(env)[0], false);
+    assert.ok(
+      env.consoleWarns.some((w) => w.includes('backfill') && w.includes('environment_shift')),
+      `应留可查的 warn，实际：${JSON.stringify(env.consoleWarns)}`,
+    );
+  } finally {
+    env.restore();
+  }
+});
+
+test('B5 规则为空 / 非数组 ⇒ 零改动（不是清库，也不是抛错）', async () => {
+  const env = makeCtx();
+  try {
+    const s = await svc(env);
+    await s.addFailure({ pattern: 'executor-env-unavailable', category: 'integration', severity: 'high' });
+    for (const arg of [{}, { rules: null }, undefined]) {
+      const out = await s.backfillFailureRootCause(arg);
+      assert.equal(out.updated, 0);
+    }
+    assert.equal('rootCause' in failRows(env)[0], false);
+    assert.equal(failRows(env).length, 1, '回填绝不能删行');
+  } finally {
+    env.restore();
+  }
+});
