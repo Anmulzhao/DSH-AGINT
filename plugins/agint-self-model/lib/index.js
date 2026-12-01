@@ -74,6 +74,25 @@ function buildDeps(ctx) {
   };
 }
 
+// ── 根因分流（2026-12-01，提案 13f175ba）─────────────────────────────────────
+
+/** 环境类根因（取值同 agint-diagnosis ROOT_CAUSE_KINDS；由**写入方**显式填）。 */
+const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
+
+/**
+ * 这条 failure_pattern 是否属于「执行器/宿主环境故障」，而不是「某个域做不到」。
+ *
+ * ⛔ 只认显式 `rootCause` 字段。绝不按 pattern / evidence 文本匹配 ——
+ *    文本匹配等于尺子自己坏了，会制造第二类假读数（把真失败洗白）。
+ *    没有该字段的行一律**照常算作真实失败**：宁严不漏，真实能力退化不能被吞掉。
+ *
+ * 两处消费口共用本函数（能力图谱聚合 + 校准实测），否则同一个病只修一半：
+ * 能力图谱不再被环境噪音钉死，校准误差却还在拿环境噪音当「实际成功率」。
+ */
+function isEnvFailureRow(rec) {
+  return rec?.rootCause === ENV_ROOT_CAUSE;
+}
+
 // ── 聚合：能力图谱证据（从 evolution + diagnosis 按 domain 聚合）──────────────
 
 async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosisEvent = false, diagnosisDistribution = null, evidence = null } = {}) {
@@ -86,6 +105,23 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
     }
   }
   catch { failures = []; }
+
+  // ── 环境类失败行不计入能力不足（2026-11-24 提案：根因分流）────────────────
+  // 背景：执行器把基础设施故障（llm unavailable / verdict 耗尽或中断 / 宿主重启
+  // 遗留的 running 执行）也记成 category='integration' 的 failure_pattern，于是
+  // self-model 把「执行器环境坏」读成「integration 域做不了」——2026-11-24 复核实测：
+  // 同一 7 天窗口里 6 条 pass 都在，域却被钉死 CANNOT / confidence=0.5。
+  // 判据见 isEnvFailureRow（只认显式 rootCause，由 evolution-memory 侧写入时填）。
+  const allFailures = Array.isArray(failures) ? failures : [];
+  const envFailureRows = allFailures.filter(isEnvFailureRow);
+  const envFailureNote = envFailureRows.length > 0
+    ? `排除 ${envFailureRows.length} 条环境类失败行（执行器基础设施故障，非能力不足）：`
+      + envFailureRows.map((f) => f?.pattern ?? '?').join('、')
+    : null;
+  if (envFailureRows.length > 0) {
+    failures = allFailures.filter((f) => !isEnvFailureRow(f));
+  }
+
   try {
     if (evo && typeof evo.queryTemplates === 'function') {
       templates = (await evo.queryTemplates({ days: windowDays })) ?? [];
@@ -118,10 +154,12 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
   // ⛔ 只认 invalidated===true 这个显式字段，绝不按 reason 文本匹配 ——
   //    文本匹配等于「尺子又坏了」，会制造第二类假读数。default false 的行照常计入。
   const invalidatedAttempts = curriculumAttempts.filter((a) => a?.invalidated === true);
-  const excludedNote = invalidatedAttempts.length > 0
+  const attemptNote = invalidatedAttempts.length > 0
     ? `排除 ${invalidatedAttempts.length} 条失效 attempt（判定基础设施故障）：`
       + invalidatedAttempts.map((a) => a?.challengeId ?? a?.id ?? '?').join('、')
     : null;
+  // 两类「不是能力不足」的排除合并成一条可审计说明（进 evidence.invalidationNote + 控制台）。
+  const excludedNote = [envFailureNote, attemptNote].filter(Boolean).join('；') || null;
 
   // 只认窗口内的 attempt；实测生产 6 条的完成时刻字段均为 verifiedAt
   const attemptCutoff = Date.now() - windowDays * 86_400_000;
@@ -285,7 +323,11 @@ async function buildCalibrationDomains(deps, { windowDays }) {
     if (!byDomain.has(d)) byDomain.set(d, { ok: 0, fail: 0 });
     byDomain.get(d)[kind] += 1;
   };
-  for (const f of (Array.isArray(failures) ? failures : [])) if (inWindow(f)) push(domainOf(f), 'fail');
+  for (const f of (Array.isArray(failures) ? failures : [])) {
+    // 与能力图谱聚合同口径：环境类失败行不是该域的失败（见 isEnvFailureRow）。
+    if (isEnvFailureRow(f)) continue;
+    if (inWindow(f)) push(domainOf(f), 'fail');
+  }
   for (const t of (Array.isArray(templates) ? templates : [])) if (inWindow(t)) push(domainOf(t), 'ok');
   return [...byDomain.entries()].map(([domain, info]) => {
     const total = info.ok + info.fail;
