@@ -437,6 +437,7 @@
 | D4 | `agint-mascot` / `agint-search-tools` 未挂载 | A 挂载 · B 归档 · C 保持未挂载并登记 | **C**（老板 2026-10-21 拍板「保持」）⇒ 状态不变，仅登记 |
 | D5 | `agint-cron` 自写 5 字段 cron 解析 | A 复用 dsh 调度原语 · B 保留（解析器已稳定） | **A**（老板 2026-10-21 拍板「复用 dsh ctx.schedule」）⇒ **✅ 已完成**：时刻计算改走上游 `dsh-schedule` 规则引擎（`canonicalizeCronExpression` + `createCronScheduleRecord` + `resolveCronOccurrence`），自研实现降为回落层 |
 | D6 | `agint-mount` 取 `ctx.get('dshHome')`（F6） | A 改走 `process.env.DSH_HOME` · B 保留 | **A**（改动 1 行，无行为变化）⇒ **✅ 已完成**（代码 2026-10-21；门禁 2026-10-26）：`lib/index.js` 与 `src/index.ts` 均已改为 `process.env.DSH_HOME`（profile 名仍走真实存在的 `profileContext`），注释留证说明为什么那两个键不存在；并新增边界门禁规则 `host-service-key-selfinvent`（`bin/check-boundary.mjs`）—— 谁把 `ctx.get('dshHome'\|'profilesDir')` 写回来就 exit 1（阴性对照实测：注入旧写法 ⇒ 红，还原 ⇒ 绿） |
+| D7 | 提案批准后由 **dsh 自动化任务**执行（2026-11-17 拍板接 `ctx.schedule`） | A 保留并让 dsh 任务当执行器 · B 保留为兜底触发器 · C 删桥，执行权归 `agint-executor` | **C**（2026-12-01 老板拍板「删桥」）⇒ **✅ 已完成**：删除 `agint-evolve/lib/schedule-bridge.js`、配置项 `scheduleBridge`、`cordis.patch.yml` 对应块与 2 个测试文件。**推翻 A/B 的实测依据**：① 那条任务到点只是拉起一个 agent 会话再调回 `executor.runNow()` → `tick({force:true})`，`force` 会**穿透环境熔断**（`lib/index.js` tick 开头那条 `opts.force !== true` 判据）；② 一次点火 = 一个完整会话（提案 `13f175ba` 实测：拿到 already-running 后又查 21 次工具、约 7.3 万输入 token、11 分钟）；③ 它按「一条提案一个定时器」建模，够不到 tick 的前四段队列不变量（收敛悬案 / 回收孤儿 / 补排队 / 根因回填），**问错了对象**而非慢；④ 「在 dsh 面板暂停任务」不阻止执行（`e1abc14c` 任务 paused、投递 0 次，执行行仍于 13:16:15Z 起跑并失败）——一个照做无效的按钮比没有按钮更伤。执行权收归 executor 15s 轮询（唯一时钟），可见性归 family-panel。`dsh-schedule` 的投递语义仍见 F7 |
 
 ---
 

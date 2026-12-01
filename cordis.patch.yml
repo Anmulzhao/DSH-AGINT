@@ -369,19 +369,13 @@
             #   ⛔ 只能写成 !!js 标量；反引号模板字面量让整份 patch 解析失败（2026-10-20 根因）。
             #   （`!!js` 后加反引号会把字符串变成 " … " 拼接，js-yaml 认不出 js 标签。）
             evalAttributionPath: !!js "(process.env.AGINT_REPO_ROOT || (process.env.HOME + '/projects/DSH/DSH-AGINT')) + '/eval/attribution/fail-attribution.json'"
-            # 2026-11-17 老板拍板「接 dsh 原生 schedule」：批准提案时真建一条 dsh 自动化任务
-            #   （title=agint-proposal:<id>，new_once target，prompt 驱动 agent 调既有执行工具跑六道闸）。
-            #   ⛔ 推翻 2026-10-21 D5「不调用 ctx.schedule.create()」决策：语义从无人值守直调
-            #      变为 agent 在环投递；原 execution 表 + executor 轮询路径保留作兜底/去重，
-            #      dsh 任务在执行落地/撤销时自动 cancel。
-            #   默认关；此处显式打开（agent 在环是高风险语义变更，须留显式开关键）。
-            scheduleBridge:
-              enabled: true
-              # 兜底触发器的触发点（秒），不是执行延迟：执行由 executor 的 wake()
-              #   在几十毫秒内接走。2026-12-01 实测 10 秒档：任务投递时执行已跑 13 秒，
-              #   agent 拿到 already-running 后又查了 21 次工具、11 分钟去「确认进度」。
-              #   90 秒 = 让轮询先有机会失败/接手，再叫兜底；explicit 写死防默认值漂移。
-              immediateDelaySeconds: 90
+            # 2026-12-01 删桥：原 scheduleBridge 块（批准后建 agint-proposal:<id> 的 dsh
+            #   自动化任务）已移除。实测该任务只是到点拉起一个 agent 会话再调回 executor
+            #   的 tick(force:true)：① 每次点火烧一个会话（实测 21 次工具调用 / 11 分钟）；
+            #   ② force 穿透环境熔断；③ 只覆盖「单条提案」，「收敛悬案 / 回收孤儿 /
+            #   补排队 / 根因回填」这四个队列不变量它够不到。执行权归 agint-executor 的
+            #   15s 轮询（唯一时钟），可见性归 family-panel。
+            #   ⚠ 残留的旧任务不会被自动删除（删除能力已随桥移除），需在 dsh 自动化面板手工清。
 
 
         # agint-evolution-driver: 闭环引擎的驱动源 v0.2.0（2026-09-27 挂载，同日两次升级）。

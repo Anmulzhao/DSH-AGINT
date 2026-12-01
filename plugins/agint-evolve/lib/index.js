@@ -51,7 +51,6 @@ import {
   ticketStage as stageOf,
   TICKET_STAGES,
 } from './execution.js';
-import { createBridge } from './schedule-bridge.js';
 
 const name = 'agint-evolve';
 const inject = ['storageDomain'];
@@ -74,22 +73,10 @@ const Config = z.object({
   //    execMode 字段，normalizeExec() 仍把缺字段归一成 manual，升级不会让存量
   //    提案突然开始改代码。两个默认值服务两个不同目的，不冲突。
   defaultExecMode: z.enum(EXEC_MODES).default('immediate'),
-  // 2026-11-17：提案批准后是否同步登记为 **dsh 原生自动化任务**（ctx.schedule）。
-  // ⛔ 默认 false —— 这是推翻 2026-10-21 D5「不调用 schedule.create()」决策的语义变更
-  //    （无人值守直调 → agent 在环投递），必须显式开启；关闭时桥接零副作用，
-  //    execution 表 + executor 轮询路径完全不变。
-  //    开法：cordis.patch.yml 的 agint-evolve 块写 scheduleBridge: { enabled: true }。
-  scheduleBridge: z.object({
-    enabled: z.boolean().default(false),
-    // 定时立即档的 dsh 投递延迟（秒）；一次性延迟可短于一分钟。
-    // 默认 90（原 10）：这是兜底触发器的触发点，不是执行延迟 —— 执行由 executor
-    // 的 wake() 在几十毫秒内接走。10 秒太早（轮询还没来得及失败），实测一次提醒
-    // 能烧掉 21 次工具调用 / 11 分钟去确认「已经在跑」。见 schedule-bridge.js 顶部。
-    immediateDelaySeconds: z.number().int().nonnegative().default(90),
-    // 新 Session 用的 agent preset 与工作目录；缺省 preset=agint、cwd 由 apply 推导仓库根。
-    agentPreset: z.string().min(1).default('agint'),
-    cwd: z.string().min(1).optional(),
-  }).default({}),
+  // ⛔ 2026-12-01 删桥：原 scheduleBridge 配置项（批准后建 dsh 原生自动化任务）已移除。
+  //    原因见 docs：那条任务到点只是拉起一个 agent 会话再调回 executor 的 tick
+  //    （且 force 穿透环境熔断），成本高、不替代轮询、还够不到队列不变量。
+  //    残留配置写在这里不会报错（zod 默认剥离未知键），但已无任何行为。
 });
 
 /**
@@ -438,22 +425,6 @@ function apply(ctx, config) {
     : 'immediate';
   // 2026-10-30：partial 之后自动续跑的次数上限（0 = 关掉续跑）。
   const MAX_AUTO_CONTINUATIONS = Math.max(0, Number(config.maxAutoContinuations ?? 5) || 0);
-  // 2026-11-17：dsh 原生自动化任务桥（默认关）。软依赖 ctx.schedule，取不到注解。
-  // cwd 缺省用本插件所在仓库根（与 root 一致），不写死绝对路径。
-  const scheduleBridge = createBridge({
-    enabled: config.scheduleBridge?.enabled === true,
-    getScheduleService: () => (typeof ctx.get === 'function' ? ctx.get('schedule') : null),
-    createOpts: {
-      cwd: config.scheduleBridge?.cwd ?? root,
-      agentPreset: config.scheduleBridge?.agentPreset ?? 'agint',
-      immediateDelaySeconds: config.scheduleBridge?.immediateDelaySeconds ?? 90,
-    },
-    log: (level, msg, meta) => {
-      const logger = ctx.logger;
-      if (level === 'warn') logger?.warn?.(msg, meta);
-      else logger?.info?.(msg, meta);
-    },
-  });
   // A4：归因 JSON 路径。两级来源，优先级 config > 自动探测。
   // 不依赖 cwd / 环境变量（cron 的 cwd 不保证是仓库根，宿主环境变量也没约定）。
   //
@@ -596,13 +567,6 @@ function apply(ctx, config) {
     // 同一提案若还排着别的执行，一并撤掉（已结案 ⇒ 不该再排）。
     const others = await activeJobsFor(proposalId);
     if (others.length) await cancelJobs(others, `提案已结案（判决 ${v}）`);
-    // 2026-12-01：机器结案也要删 dsh 自动化任务。
-    // ⛔ settleOne 走的是 markProposal（直写存储），绕过了 applyStatus 里那条
-    //    「prevStatus==='approved' ⇒ scheduleBridge.cancel」的钩子 ⇒ 判决结案的提案
-    //    会留下一条**仍会到点投递**的 dsh 任务。实测（e1abc14c，2026-12-01 21:24）：
-    //    status=wontfix / verdict=exhausted，schedule-afb114df 仍赖在 schedule.json 里。
-    //    软依赖：删失败只告警，不影响结案事实。
-    if (status !== 'approved') void scheduleBridge.cancel(proposalId).catch(() => {});
     return updated;
   };
 
@@ -622,10 +586,6 @@ function apply(ctx, config) {
       });
       await et.put(job.id, next);
       done.push(next);
-    }
-    // 2026-11-17：撤销执行时一并删除 dsh 自动化任务（幂等；软依赖）。
-    for (const pid of new Set(done.map((j) => j.proposalId).filter(Boolean))) {
-      void scheduleBridge.cancel(pid).catch(() => {});
     }
     return done;
   };
@@ -662,10 +622,6 @@ function apply(ctx, config) {
     });
     await et.put(job.id, job);
     await markProposal(rec.id, { execState: 'queued', execError: '', execFinishedAt: '' });
-    // 2026-11-17：同步登记为 dsh 原生自动化任务（软依赖，失败不影响入队事实）。
-    // ⛔ fire-and-forget：dsh create() 是 IO，不阻塞入队；提案已在 execution 表，
-    //    即便 dsh 侧没建成，executor 轮询照旧兜底执行。
-    void scheduleBridge.sync(rec).catch(() => {});
     return { enqueued: true, job };
   }
 
@@ -1139,10 +1095,6 @@ function apply(ctx, config) {
     // 否则审计链会被同一状态的重复写冲成噪声。发布失败不影响返回值（红线同 propose）。
     if (prevStatus !== status) {
       await publishStatusChanged(updated, prevStatus);
-      // 2026-11-17：提案离开 approved（落地 applied / 撤销 / 改判）⇒ 删除 dsh
-      // 自动化任务（幂等；软依赖）。挂在这里覆盖人工与机器两条写入路径，
-      // 避免已落地的提案还留着一条会投递的 dsh 任务。
-      if (prevStatus === 'approved') void scheduleBridge.cancel(id).catch(() => {});
     }
     return updated;
   }
