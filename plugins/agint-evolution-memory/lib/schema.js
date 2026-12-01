@@ -89,6 +89,27 @@ export const FAILURE_CATEGORY_MAP = Object.freeze({
 /** severity 越界值映射（mount/health-probe 历史上写 'critical'） */
 export const FAILURE_SEVERITY_MAP = Object.freeze({ critical: 'high' });
 
+/**
+ * 根因词表（2026-12-01）—— 与 `agint-diagnosis/lib/schema.js:ROOT_CAUSE_KINDS`
+ * **逐字一致**，一致性由 `test/root-cause-parity.test.mjs` 钉死（两边漂移立刻红）。
+ *
+ * ⛔ 为什么不直接 import：本插件是数据层，diagnosis 是消费层。反向依赖会把数据层
+ *    钉在某个诊断实现上（插件之间只允许走 `ctx.get()` 的 service，不做 lib 互引，
+ *    全仓 lib/*.js 无一例外）。这跟 family-panel 里 ticketStage 双份 parity-pin 同一种做法。
+ */
+export const FAILURE_ROOT_CAUSES = Object.freeze([
+  'PROMPT_DEFICIENCY',
+  'TOOL_GAP',
+  'KNOWLEDGE_GAP',
+  'REASONING_ERROR',
+  'PLANNING_FAILURE',
+  'ENVIRONMENT_SHIFT',
+  'UNCERTAIN',
+]);
+
+/** 环境类根因：发生于宿主/执行器自身，与「某个域做不到」无关。 */
+export const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
+
 export const failurePatternSchema = z.object({
   ...baseFields,
   kind: z.literal('failure-pattern'),
@@ -98,6 +119,12 @@ export const failurePatternSchema = z.object({
   // v0.6.14：归一化留痕（越界原值）。optional ⇒ 旧记录照读（CountersSchema 事故教训）。
   coercedFrom: z.string().optional(),
   occurrences: z.number().int().min(1).default(1),  // 累计出现次数
+  // 根因分流（2026-12-01，提案 13f175ba）：执行器把基础设施故障也写成
+  // category='integration'，于是 self-model 把「执行器环境坏」读成
+  // 「integration 域做不到」。根因必须由**写入方显式填**，判定方只读字段、
+  // 绝不按 pattern/evidence 文本猜 —— 文本猜等于尺子自己坏了。
+  // optional：存量行没有这个字段，强制 default 会把旧记录读崩。
+  rootCause: z.enum(FAILURE_ROOT_CAUSES).optional(),
   // 自动去重：同 pattern 第二次 add 时 occurrences++ 而非新建条目
 });
 

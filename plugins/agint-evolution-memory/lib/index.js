@@ -33,6 +33,7 @@ import {
   FAILURE_SEVERITIES,
   FAILURE_CATEGORY_MAP,
   FAILURE_SEVERITY_MAP,
+  FAILURE_ROOT_CAUSES,
   successTemplateSchema,
   contractLockEntrySchema,
   predictionOutcomeEntrySchema,
@@ -363,13 +364,26 @@ function apply(ctx, config) {
    * increment its occurrences instead of creating a duplicate. Returns the
    * stored record.
    */
-  async function addFailure({ pattern, category = 'other', severity = 'medium', evidence = '' }) {
+  async function addFailure({ pattern, category = 'other', severity = 'medium', evidence = '', rootCause }) {
     if (!pattern) throw new Error('addFailure: pattern is required');
+    // 根因值域（2026-12-01）：词表外的一律丢弃并 warn，不静默落库。
+    // 脏 rootCause 会让下游「排除环境行」的过滤器时灵时不灵，比没有 rootCause 更难查。
+    let rc;
+    if (rootCause !== undefined && rootCause !== null && rootCause !== '') {
+      if (FAILURE_ROOT_CAUSES.includes(rootCause)) rc = rootCause;
+      else console.warn(`[agint-evolution-memory] addFailure 丢弃非法 rootCause=${String(rootCause)} (pattern=${String(pattern).slice(0, 80)})`);
+    }
     const t = await t_fail();
     // 查找重复
     for (const [id, rec] of t.entries()) {
       if (rec.pattern === pattern) {
         const updated = { ...rec, occurrences: (rec.occurrences ?? 1) + 1, updatedAt: nowIso(), lastRecall: nowIso() };
+        // 2026-12-01：存量升级。去重分支**绕过 schema.parse**，老行（没有 rootCause）
+        // 不在这里补写的话，修复对已经积起来的行永远不生效 —— 每条环境故障在
+        // 第一次写入那一刻就定型了，之后每次都是走这条捷径。
+        // ⛔ 只补空位，不覆盖已有值：同一 pattern 的根因由写入方固定，出现分歧
+        //    说明写入方写错了，覆盖只会静默改写历史。
+        if (rc && updated.rootCause === undefined) updated.rootCause = rc;
         await t.put(id, updated);
         return { ...updated, _deduped: true };
       }
@@ -402,6 +416,7 @@ function apply(ctx, config) {
       category: cat,
       severity: sev,
       evidence,
+      ...(rc ? { rootCause: rc } : {}),
       ...(coerced.length ? { coercedFrom: coerced.join('; ') } : {}),
     });
     await t.put(entry.id, entry);
