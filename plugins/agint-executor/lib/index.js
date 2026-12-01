@@ -80,6 +80,12 @@ const inject = ['timer'];
 const KILL_ENV = 'AGINT_EXECUTOR';
 
 /**
+ * 环境类根因（取值同 agint-diagnosis ROOT_CAUSE_KINDS / evolution-memory
+ * FAILURE_ROOT_CAUSES）。只有「宿主或执行器自身坏了」才用它，见 recordFailure 注释。
+ */
+const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
+
+/**
  * 配置读取 —— 刻意不用 zod。
  *
  * 本插件零第三方依赖：只用 6 个标量配置，为它拉一份 zod 进 node_modules
@@ -217,12 +223,29 @@ function apply(ctx, config) {
     try { ctx.logger?.warn?.(msg, data); } catch { /* noop */ }
   };
 
-  /** 失败落到 evolution.failure_pattern（周报查得动的通道），不只是一条 stdout。 */
-  const recordFailure = async (pattern, evidence) => {
+  /**
+   * 失败落到 evolution.failure_pattern（周报查得动的通道），不只是一条 stdout。
+   *
+   * `rootCause`（2026-12-01，提案 13f175ba）—— 为什么必须是显式入参：
+   *   本函数原先一律写 `category:'integration'` 且没有根因，于是 agint-self-model
+   *   把「执行器环境坏」读成「integration 域做不到」。实测同一 7 天窗口里 6 条 pass
+   *   都在，域却被钉死 CANNOT / confidence=0.5。
+   *   ⇒ 执行器**自己知道**这条失败是环境还是提案本身：环境顺延/熔断/回收孤儿那几处
+   *     调用点传 ENV_ROOT_CAUSE，其余（真的跑失败、被判否）不传。
+   *   ⛔ 绝不按 pattern 文本回溯归类：那会让「尺子」本身变成被测量的对象
+   *     （新增调用点忘记传就静默算成域失败，且没有任何东西会报警）。
+   */
+  const recordFailure = async (pattern, evidence, rootCause) => {
     try {
       const evo = dep('agint.evolution');
       if (evo && typeof evo.addFailure === 'function') {
-        await evo.addFailure({ pattern, category: 'integration', severity: 'high', evidence: oneLine(evidence, 400) });
+        await evo.addFailure({
+          pattern,
+          category: 'integration',
+          severity: 'high',
+          evidence: oneLine(evidence, 400),
+          ...(rootCause ? { rootCause } : {}),
+        });
       }
     } catch { /* 记账失败不改变执行结果 */ }
   };
@@ -252,7 +275,7 @@ function apply(ctx, config) {
       } catch (error) {
         state.lastError = `settleExecution failed: ${error?.message ?? error}`;
         warn('executor: 结案失败', { proposalId, verdict, error: state.lastError });
-        await recordFailure('executor-settle-verdict-failed', state.lastError);
+        await recordFailure('executor-settle-verdict-failed', state.lastError, ENV_ROOT_CAUSE);
         return false;
       }
     }
@@ -488,7 +511,7 @@ function apply(ctx, config) {
       }
       state.envDeferred += 1;
       state.envStreak += 1;
-      await recordFailure('executor-env-unavailable', `proposalId=${job.proposalId} attempts=${attempts} ${verdict.reason}`);
+      await recordFailure('executor-env-unavailable', `proposalId=${job.proposalId} attempts=${attempts} ${verdict.reason}`, ENV_ROOT_CAUSE);
       warn('executor: 环境不可用，顺延且不消耗提案额度', {
         proposalId: job.proposalId, attempts, nextDueAt: dueAt, reason: err,
       });
@@ -606,14 +629,14 @@ function apply(ctx, config) {
       // 回收失败也不许吞：吞了就是下一次又卡在 running。
       state.lastError = `reapOrphans failed: ${error?.message ?? error}`;
       warn('executor: 回收孤儿执行失败', { error: state.lastError });
-      await recordFailure('executor-reap-orphans-failed', state.lastError);
+      await recordFailure('executor-reap-orphans-failed', state.lastError, ENV_ROOT_CAUSE);
       return { reaped: [], count: 0 };
     }
     const count = Number(out?.count) || 0;
     if (count > 0) {
       state.reaped += count;
       warn('executor: 回收了孤儿执行（宿主重启遗留的 running 行）', { count, jobs: out.reaped });
-      await recordFailure('executor-reaped-orphan-execution', `count=${count} ${JSON.stringify(out.reaped).slice(0, 300)}`);
+      await recordFailure('executor-reaped-orphan-execution', `count=${count} ${JSON.stringify(out.reaped).slice(0, 300)}`, ENV_ROOT_CAUSE);
     }
     return out ?? { reaped: [], count: 0 };
   }
@@ -724,7 +747,7 @@ function apply(ctx, config) {
             const msg = `结算失败（执行行 ${job.id} 仍停在 running）：${settleError?.message ?? settleError}`;
             state.lastError = msg;
             warn('executor: 结算失败，执行行会停在 running', { jobId: job.id, error: msg });
-            await recordFailure('executor-settle-failed', msg);
+            await recordFailure('executor-settle-failed', msg, ENV_ROOT_CAUSE);
           }
           results.push({ proposalId: job.proposalId, action: 'fail', error: oneLine(state.lastError) });
         } finally {
@@ -744,7 +767,7 @@ function apply(ctx, config) {
             remaining: jobs.length - results.length,
             reason: last.reason,
           });
-          await recordFailure('executor-env-breaker', `streak=${state.envStreak} ${last.reason}`);
+          await recordFailure('executor-env-breaker', `streak=${state.envStreak} ${last.reason}`, ENV_ROOT_CAUSE);
           break;
         }
       }

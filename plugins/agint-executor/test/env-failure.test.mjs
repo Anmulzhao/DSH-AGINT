@@ -49,9 +49,12 @@ function makeFakeEvolve({ proposal, jobs = [] } = {}) {
   };
 }
 
-async function withExecutor({ evolve, driver, config = {}, force = true }, fn) {
+async function withExecutor({ evolve, driver, config = {}, force = true, extra = {} }, fn) {
   const ctx = makeCtx();
   ctx.provide('agint.evolve', evolve);
+  // 额外 service（如 'agint.evolution' = evolution-memory，addFailure 的真实去处）。
+  // ⛔ 别把 evolve 假件同时塞进 'agint.evolution'：生产里这是两个不同插件。
+  for (const [k, v] of Object.entries(extra)) ctx.provide(k, v);
   if (driver !== undefined && driver !== null) ctx.provide('agint.evolutionDriver', driver);
   apply(ctx, { enabled: false, ...config });
   process.env.AGINT_EXECUTOR = 'on';
@@ -240,6 +243,70 @@ const llmBroken = () => ({
     assert.equal(calls.length, 1, '每轮 tick 必须补排一次');
     assert.ok(calls[0].minAgeMs > 0, '⛔ 必须带年龄闸，否则会和正在入队的批准路径抢排');
     assert.equal(svc.status().reconciled, 1, '补排次数要计数');
+  });
+}
+
+// ── ⑧ 记账要带根因：环境故障标 ENVIRONMENT_SHIFT，提案失败不标 ──────────
+//
+// 病根（提案 13f175ba）：recordFailure 一律写 category='integration' 且不带根因，
+// 于是 agint-self-model 把「执行器环境坏」读成「integration 域做不到」——
+// 11-24 实测同一 7 天窗口 6 条 pass 都在，域却被钉死 CANNOT。
+// 这里钉的是**源头**：执行器自己知道这条是不是环境故障，必须当场标出来。
+{
+  const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
+  const rows = [];
+  const evolution = { addFailure: async (rec) => { rows.push(rec); return { id: `f-${rows.length}`, ...rec }; } };
+  await withExecutor({
+    evolve,
+    extra: { 'agint.evolution': evolution },
+    driver: llmBroken(),
+    config: { maxAttempts: 2, retryDelayMs: 300_000 },
+  }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    const envRow = rows.find((r) => r.pattern === 'executor-env-unavailable');
+    assert.ok(envRow, '环境顺延要落失败模式（周报/面板查得动）');
+    assert.equal(envRow.rootCause, 'ENVIRONMENT_SHIFT',
+      '⛔ 环境故障不标根因 ⇒ self-model 只能把它当域能力失败');
+  });
+}
+
+// ⑧ 反向：非环境失败（LLM 产出不合格）不带 rootCause ⇒ 照常计入能力证据
+{
+  const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
+  const rows = [];
+  const evolution = { addFailure: async (rec) => { rows.push(rec); return { id: `f-${rows.length}`, ...rec }; } };
+  await withExecutor({
+    evolve,
+    extra: { 'agint.evolution': evolution },
+    driver: { runForProposal: async () => ({ skipped: true, failures: ['p-env: oldText not found in target file (hallucination guard)'] }) },
+    config: { maxAttempts: 1, retryDelayMs: 1000 },
+  }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    const runRow = rows.find((r) => r.pattern === 'executor-run-failed');
+    assert.ok(runRow, '真失败也要落账');
+    assert.equal('rootCause' in runRow, false,
+      '⛔ 不许给真失败乱标根因 —— 那等于把真实退化洗白成环境问题');
+  });
+}
+
+// ⑧ 熔断那条也要带根因（它是最容易被当成「域做不到」的一条：连续 N 次全挂）
+{
+  const evolve = makeFakeEvolve({
+    proposal: approved(),
+    jobs: [job({ id: 'exec-a' }), job({ id: 'exec-b' })],
+  });
+  const rows = [];
+  const evolution = { addFailure: async (rec) => { rows.push(rec); return { id: `f-${rows.length}`, ...rec }; } };
+  await withExecutor({
+    evolve,
+    extra: { 'agint.evolution': evolution },
+    driver: llmBroken(),
+    config: { enabled: true, envBreakerThreshold: 2, envBreakerCooldownMs: 600_000 },
+  }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    const breakerRow = rows.find((r) => r.pattern === 'executor-env-breaker');
+    assert.ok(breakerRow, '熔断要落账');
+    assert.equal(breakerRow.rootCause, 'ENVIRONMENT_SHIFT', '熔断是环境故障');
   });
 }
 
