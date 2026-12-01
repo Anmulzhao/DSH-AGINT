@@ -53,8 +53,24 @@ test('prompt 带提案 id 与幂等/护栏，不让 agent 自由改仓库', () =
   assert.match(p, /已落地/);
 });
 
+// 2026-12-01：本任务的身份是**兜底触发器**，不是监工。
+// 实测（提案 13f175ba）：不写这段止损，agent 拿到 already-running 后会为了
+// 「确认进度」继续查 storages / 日志 / 事件总线 —— 21 次工具调用、11 分钟、7.3 万输入 token。
+test('prompt 明确「已在跑就立刻结束」，不许跟踪/调查/重试', () => {
+  const p = executionPrompt(rec());
+  assert.match(p, /兜底触发器/);
+  assert.match(p, /already-running/);
+  assert.match(p, /立即结束/);
+  assert.match(p, /不要为了「确认进度」/);
+});
+
 test('timing: immediate → after；manual / scheduled 分支正确', () => {
-  assert.deepEqual(buildTiming(rec(), NOW), { ok: true, timing: { kind: 'after', after_seconds: 10 } });
+  // 默认 90 秒（原 10）：兜底触发点必须晚到「轮询有机会失败」之后。
+  assert.deepEqual(buildTiming(rec(), NOW), { ok: true, timing: { kind: 'after', after_seconds: 90 } });
+  // ⛔ 0 不许被 `||` 静默改写成默认值：schema 允许 0，配的人会以为「0 = 不延迟」。
+  assert.deepEqual(buildTiming(rec(), NOW, 0), { ok: true, timing: { kind: 'after', after_seconds: 1 } });
+  assert.deepEqual(buildTiming(rec(), NOW, 5), { ok: true, timing: { kind: 'after', after_seconds: 5 } });
+  assert.deepEqual(buildTiming(rec(), NOW, Number.NaN), { ok: true, timing: { kind: 'after', after_seconds: 90 } });
   assert.equal(buildTiming(rec({ execMode: 'manual' }), NOW).ok, false);
   assert.deepEqual(
     buildTiming(rec({ execMode: 'scheduled', execAt: '2026-11-17T12:00:00.000Z' }), NOW),

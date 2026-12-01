@@ -377,6 +377,11 @@
             #   默认关；此处显式打开（agent 在环是高风险语义变更，须留显式开关键）。
             scheduleBridge:
               enabled: true
+              # 兜底触发器的触发点（秒），不是执行延迟：执行由 executor 的 wake()
+              #   在几十毫秒内接走。2026-12-01 实测 10 秒档：任务投递时执行已跑 13 秒，
+              #   agent 拿到 already-running 后又查了 21 次工具、11 分钟去「确认进度」。
+              #   90 秒 = 让轮询先有机会失败/接手，再叫兜底；explicit 写死防默认值漂移。
+              immediateDelaySeconds: 90
 
 
         # agint-evolution-driver: 闭环引擎的驱动源 v0.2.0（2026-09-27 挂载，同日两次升级）。

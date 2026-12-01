@@ -82,7 +82,10 @@ const Config = z.object({
   scheduleBridge: z.object({
     enabled: z.boolean().default(false),
     // 定时立即档的 dsh 投递延迟（秒）；一次性延迟可短于一分钟。
-    immediateDelaySeconds: z.number().int().nonnegative().default(10),
+    // 默认 90（原 10）：这是兜底触发器的触发点，不是执行延迟 —— 执行由 executor
+    // 的 wake() 在几十毫秒内接走。10 秒太早（轮询还没来得及失败），实测一次提醒
+    // 能烧掉 21 次工具调用 / 11 分钟去确认「已经在跑」。见 schedule-bridge.js 顶部。
+    immediateDelaySeconds: z.number().int().nonnegative().default(90),
     // 新 Session 用的 agent preset 与工作目录；缺省 preset=agint、cwd 由 apply 推导仓库根。
     agentPreset: z.string().min(1).default('agint'),
     cwd: z.string().min(1).optional(),
@@ -443,7 +446,7 @@ function apply(ctx, config) {
     createOpts: {
       cwd: config.scheduleBridge?.cwd ?? root,
       agentPreset: config.scheduleBridge?.agentPreset ?? 'agint',
-      immediateDelaySeconds: config.scheduleBridge?.immediateDelaySeconds ?? 10,
+      immediateDelaySeconds: config.scheduleBridge?.immediateDelaySeconds ?? 90,
     },
     log: (level, msg, meta) => {
       const logger = ctx.logger;
