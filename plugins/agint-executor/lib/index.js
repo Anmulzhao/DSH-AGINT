@@ -86,6 +86,15 @@ const KILL_ENV = 'AGINT_EXECUTOR';
 const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
 
 /**
+ * 按定义就「不是提案的错」的终局判决（判据取自 verdict.js 的判定优先级注释）：
+ *   env-blocked ⇒ ③ 环境故障顺延到上限
+ *   interrupted ⇒ ② 被重启打断（原文「不是提案的错，但这次执行已终结」）
+ * 其余终局判决（not-actionable / exhausted）是提案侧结论，照常计入能力证据。
+ * ⛔ 用判决名而不是 reason 文本 —— 判决是结构化事实，文本不是。
+ */
+const ENV_VERDICTS = new Set(['env-blocked', 'interrupted']);
+
+/**
  * 配置读取 —— 刻意不用 zod。
  *
  * 本插件零第三方依赖：只用 6 个标量配置，为它拉一份 zod 进 node_modules
@@ -270,7 +279,12 @@ function apply(ctx, config) {
         const rec = await evolve.settleExecution(proposalId, { verdict, reason: settledReason });
         state.settled += 1;
         // 审计出口：每次结案落一条失败模式，周报/面板查得动（K113 纪律）。
-        await recordFailure(`executor-verdict-${verdict}`, `proposalId=${proposalId} ${oneLine(reason, 300)}`);
+        // 判决名本身决定根因：env-blocked / interrupted 不是提案的错（见 ENV_VERDICTS）。
+        await recordFailure(
+          `executor-verdict-${verdict}`,
+          `proposalId=${proposalId} ${oneLine(reason, 300)}`,
+          ENV_VERDICTS.has(verdict) ? ENV_ROOT_CAUSE : undefined,
+        );
         return rec !== null && rec !== undefined;
       } catch (error) {
         state.lastError = `settleExecution failed: ${error?.message ?? error}`;

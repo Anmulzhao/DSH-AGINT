@@ -310,4 +310,68 @@ const llmBroken = () => ({
   });
 }
 
+// ── ⑨ 结案记账也按**判决名**标根因（env-blocked / interrupted 不是提案的错）──
+//
+// 这条口容易漏：settle() 里的 pattern 是动态拼的 `executor-verdict-<verdict>`，
+// 生产实测已有 `executor-verdict-env-blocked`×2 / `executor-verdict-interrupted`×2
+// 被记成 integration，等于把「通道挂了我被打断」写成「integration 域做不到」。
+{
+  const rows = [];
+  const evolution = { addFailure: async (rec) => { rows.push(rec); return { id: `f-${rows.length}`, ...rec }; } };
+  const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
+  evolve.settleExecution = async (id, patch) => ({ id, ...patch });
+  await withExecutor({
+    evolve,
+    extra: { 'agint.evolution': evolution },
+    driver: llmBroken(),
+    // envMaxDeferrals=1：同一实例里第二次 tick 就走到上限 ⇒ env-blocked
+    config: { maxAttempts: 5, retryDelayMs: 1000, envMaxDeferrals: 1, envBackoffMs: 1 },
+  }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    await svc.tick({ force: true });
+    const row = rows.find((r) => r.pattern === 'executor-verdict-env-blocked');
+    assert.ok(row, 'env-blocked 结案要落账');
+    assert.equal(row.rootCause, 'ENVIRONMENT_SHIFT', 'env-blocked = 环境故障顺延到上限，不是提案的错');
+  });
+}
+
+// ⑨ interrupted（宿主重启打断）：同样标环境类；exhausted 则**不标**（提案侧结论）
+{
+  const rows = [];
+  const evolution = { addFailure: async (rec) => { rows.push(rec); return { id: `f-${rows.length}`, ...rec }; } };
+
+  // interrupted：走 converge 历史悬案那条路（错误原文带「宿主重启」）
+  const evolveA = makeFakeEvolve({ proposal: null, jobs: [] });
+  evolveA.settleExecution = async (id, patch) => ({ id, ...patch });
+  evolveA.listUnsettledProposals = async () => [{
+    id: 'p-interrupted',
+    execState: 'failed',
+    error: '孤儿执行（宿主重启遗留的 running 行）已回收',
+    updatedAt: new Date(Date.now() - 3600_000).toISOString(),
+  }];
+  await withExecutor({ evolve: evolveA, extra: { 'agint.evolution': evolution }, driver: llmBroken() },
+    async ({ svc }) => {
+      await svc.settleUnsettled();
+      const row = rows.find((r) => r.pattern === 'executor-verdict-interrupted');
+      assert.ok(row, 'interrupted 结案要落账');
+      assert.equal(row.rootCause, 'ENVIRONMENT_SHIFT', '被重启打断不是域能力不足');
+    });
+
+  // exhausted：真失败到额度上限 ⇒ 不许标根因（否则等于把真实退化洗白）
+  rows.length = 0;
+  const evolveB = makeFakeEvolve({ proposal: approved(), jobs: [job({ id: 'exec-x' })] });
+  evolveB.settleExecution = async (id, patch) => ({ id, ...patch });
+  await withExecutor({
+    evolve: evolveB,
+    extra: { 'agint.evolution': evolution },
+    driver: { runForProposal: async () => ({ skipped: true, failures: ['p-env: oldText not found in target file (hallucination guard)'] }) },
+    config: { maxAttempts: 1, retryDelayMs: 1000 },
+  }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    const row = rows.find((r) => r.pattern === 'executor-verdict-exhausted');
+    assert.ok(row, 'exhausted 结案要落账');
+    assert.equal('rootCause' in row, false, 'exhausted 是提案侧结论，照常计入能力证据');
+  });
+}
+
 console.log('env-failure.test.mjs: all cases passed');
