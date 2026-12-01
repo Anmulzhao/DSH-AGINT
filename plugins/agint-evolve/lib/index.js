@@ -596,6 +596,13 @@ function apply(ctx, config) {
     // 同一提案若还排着别的执行，一并撤掉（已结案 ⇒ 不该再排）。
     const others = await activeJobsFor(proposalId);
     if (others.length) await cancelJobs(others, `提案已结案（判决 ${v}）`);
+    // 2026-12-01：机器结案也要删 dsh 自动化任务。
+    // ⛔ settleOne 走的是 markProposal（直写存储），绕过了 applyStatus 里那条
+    //    「prevStatus==='approved' ⇒ scheduleBridge.cancel」的钩子 ⇒ 判决结案的提案
+    //    会留下一条**仍会到点投递**的 dsh 任务。实测（e1abc14c，2026-12-01 21:24）：
+    //    status=wontfix / verdict=exhausted，schedule-afb114df 仍赖在 schedule.json 里。
+    //    软依赖：删失败只告警，不影响结案事实。
+    if (status !== 'approved') void scheduleBridge.cancel(proposalId).catch(() => {});
     return updated;
   };
 

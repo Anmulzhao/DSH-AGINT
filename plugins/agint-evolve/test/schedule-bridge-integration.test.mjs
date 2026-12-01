@@ -88,6 +88,34 @@ test('批准 → execution 入队 + dsh 自动化任务创建（真 apply）', a
   });
 });
 
+// 2026-12-01（实测 e1abc14c）：settleOne 走 markProposal 直写存储，绕过了
+// applyStatus 里那条「离开 approved ⇒ cancel」的钩子 ⇒ 被判 exhausted 结案的提案
+// 会留下一条仍会到点投递的 dsh 任务（schedule-afb114df 当时赖在 schedule.json 里）。
+//
+// ⛔ 必须先把执行行结算成 failed 再结案：若还留着活跃 job，settleOne 会走
+//    cancelJobs() —— 那条路自己也会删 dsh 任务，会把这里的判据遮住（假绿）。
+//    真实形状就是「最后一次尝试已经 failed，才轮到 sweep 出判决」。
+test('机器判决结案（settleExecution）→ dsh 自动化任务同样被删除', async () => {
+  const sched = fakeSchedule();
+  await withApp(sched, async ({ evo, ctx }) => {
+    const rec = await evo.propose({ title: '判死', body: 'C', execMode: 'immediate' });
+    await evo.setStatus(rec.id, 'approved');
+    await flush();
+    assert.equal(sched._rows.size, 1, '批准先建一条');
+
+    const job = [...(ctx._tables.get('execution')?.values() ?? [])].find((j) => j.proposalId === rec.id);
+    assert.ok(job, '批准应产生一条执行行');
+    await evo.finishExecution(job.id, { ok: false, error: 'transaction construct: oldText not found' });
+    await flush();
+    assert.equal(sched._rows.size, 1, '此时还没有判决，任务应先在册');
+
+    const settled = await evo.settleExecution(rec.id, { verdict: 'exhausted', reason: '重试额度用尽（2/2）' });
+    assert.equal(settled.status, 'wontfix');
+    await flush();
+    assert.equal(sched._rows.size, 0, '⛔ 机器结案也必须删任务，否则会给已结案的提案投递');
+  });
+});
+
 test('撤销批准 → dsh 自动化任务被删除（真 apply）', async () => {
   const sched = fakeSchedule();
   await withApp(sched, async ({ evo }) => {
