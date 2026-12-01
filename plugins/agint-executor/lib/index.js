@@ -95,6 +95,28 @@ const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
 const ENV_VERDICTS = new Set(['env-blocked', 'interrupted']);
 
 /**
+ * 本插件的**环境类**失败模式全表（2026-12-01）。
+ *
+ * 两个用途，必须是同一份清单：
+ *   1. 写入时 recordFailure 的判据（各调用点直接传 ENV_ROOT_CAUSE）；
+ *   2. 启动时把**存量**同 pattern 的行补上 rootCause（backfillHistoricalRootCause）。
+ * 两边各写一份就会出现「新数据有根因、老数据没有」的半修状态，读数时灵时不灵。
+ *
+ * ⛔ 只写 pattern 字面量。不要改成 startsWith('executor-env') 这类前缀匹配 ——
+ *    `executor-verdict-*` 里只有 env-blocked / interrupted 是环境类，
+ *    前缀匹配会把 not-actionable / exhausted 一起洗白。
+ */
+const ENV_FAILURE_PATTERNS = Object.freeze([
+  'executor-env-unavailable',
+  'executor-env-breaker',
+  'executor-reaped-orphan-execution',
+  'executor-reap-orphans-failed',
+  'executor-settle-failed',
+  'executor-settle-verdict-failed',
+  ...[...ENV_VERDICTS].map((v) => `executor-verdict-${v}`),
+]);
+
+/**
  * 配置读取 —— 刻意不用 zod。
  *
  * 本插件零第三方依赖：只用 6 个标量配置，为它拉一份 zod 进 node_modules
@@ -213,6 +235,9 @@ function apply(ctx, config) {
     // 2026-12-01：补排队计数（批准了但队列里没有执行 ⇒ 重新入队）。
     reconciled: 0,
     lastReconcile: null,
+    // 2026-12-01：存量根因回填（每进程一次）。null = 还没跑过。
+    rootCauseBackfilled: false,
+    lastRootCauseBackfill: null,
   };
   /** 单条提案累计环境顺延次数（进程内，见 envMaxDeferrals 的边界说明）。 */
   const envDeferralsByProposal = new Map();
@@ -693,6 +718,45 @@ function apply(ctx, config) {
   }
 
   /**
+   * backfillHistoricalRootCause — 每个进程**一次**：把存量环境类失败行补上 rootCause。
+   *
+   * 为什么不能只靠「下次复现时 addFailure 顺手补」：
+   *   rootCause 是 12-01 才加的字段。存量行（实测 executor-env-unavailable ×29、
+   *   env-breaker ×21、reaped-orphan ×4、verdict-env-blocked ×2、interrupted ×2）
+   *   要等同样的 pattern 再犯一次才会被补上。而「环境故障不再算域能力不足」这件事
+   *   恰恰最需要在**没再犯**的时候就把历史读数纠正过来。
+   *
+   * 放在 tick 而不是 apply()：apply 返回时 `agint.evolution` 未必已 provide
+   * （domain 是异步 open 的），tick 里 dep 才稳定。
+   * 失败只 warn 一次、不重试：这不是执行路径，每 15s 重试只会把日志刷满；
+   * 下一进程启动会再试一遍（回填是幂等的，重试没有副作用）。
+   */
+  async function backfillHistoricalRootCause() {
+    if (state.rootCauseBackfilled) return { skipped: true };
+    state.rootCauseBackfilled = true;
+    const evo = dep('agint.evolution');
+    if (!evo || typeof evo.backfillFailureRootCause !== 'function') {
+      return { skipped: true, reason: 'evolution 无回填能力（版本过旧）' };
+    }
+    try {
+      const out = await evo.backfillFailureRootCause({
+        rules: ENV_FAILURE_PATTERNS.map((pattern) => ({ pattern, rootCause: ENV_ROOT_CAUSE })),
+      });
+      state.lastRootCauseBackfill = out ?? null;
+      if (Number(out?.updated) > 0) {
+        warn('executor: 存量环境类失败行已补 rootCause（此前的读数把它们算成了域能力失败）', {
+          updated: out.updated, rows: out.details,
+        });
+      }
+      return out ?? {};
+    } catch (error) {
+      state.lastError = `backfillFailureRootCause failed: ${error?.message ?? error}`;
+      warn('executor: 存量根因回填失败', { error: state.lastError });
+      return { failed: true, reason: state.lastError };
+    }
+  }
+
+  /**
    * 跑一轮。可重入保护：inFlight 期间直接返回，不排队 ——
    * 排队的语义会让一次慢执行之后连着放好几条，把「每 tick 一条」变成「一次爆发」。
    */
@@ -737,6 +801,9 @@ function apply(ctx, config) {
       // 2026-12-01：再补排队 —— 回收只解决「卡在 running」，不解决「压根没排队」。
       // 顺序在 claim 之前：这一轮补进去的，同一轮就能被捡起来跑。
       await reconcileStalled(evolve, now);
+      // 2026-12-01：存量根因回填（每进程一次，写一次就够）。放在 claim 之前 ——
+      // 让这一轮之后的任何读数（周报/能力图谱）都已经是纠正后的口径。
+      await backfillHistoricalRootCause();
       const jobs = await evolve.claimDueExecutions({ now, limit: cfg.maxPerTick });
       if (!Array.isArray(jobs) || jobs.length === 0) {
         return { ran: 0, cleared: true };
