@@ -62,6 +62,25 @@ export const DEFAULT_EPISODE_GAP_SEC = 1800;
 
 const DAY_MS = 86_400_000;
 
+/**
+ * 闸门命中口径（从 `cycle.summary.failures` 的**原文**里数）。
+ *
+ * 为什么只能数原文：driver 不为此发事件（`check-wiring` 会把「有人发、没人订」判成
+ * NO_SUBSCRIBER 硬缺口，见 driver/lib/index.js 的 partialScope 注释），闸门拒绝只落
+ * 在 summary.failures 数组里。所以要回答路线图那句「实体存在性门 N=3」到底咬过几次，
+ * 只能扫这里。
+ *
+ * ⚠️ 这些 needle 是 driver 的 reason 文案，**改文案就会归零且不报错**。
+ * 故报告同时打印「未归类失败行」，文案漂移会以未归类增多的形式显形，而不是静默 0。
+ */
+export const GATE_PATTERNS = Object.freeze([
+  { key: 'entity-gate', needle: 'fabricated entities in newText' },
+  { key: 'hallucination', needle: 'oldText not found' },
+  { key: 'scope-pending', needle: '已有 PENDING proposal' },
+  { key: 'no-target', needle: 'no target asset resolved' },
+  { key: 'validate', needle: 'validate rejected' },
+]);
+
 /** 一条 summary 的成败：只看 lastError 是否为空。空串按成功算（历史里有这种写法）。 */
 export function tickOutcome(payload) {
   const v = payload?.lastError;
@@ -135,6 +154,27 @@ function topReasons(reasons, limit = 3) {  const c = new Map();
     c.set(key, (c.get(key) ?? 0) + 1);
   }
   return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+/** 数闸门命中：扫 summary.failures 原文，按 GATE_PATTERNS 归类；未归类的单独计数。 */
+export function countGateHits(ticks) {
+  const lines = (ticks ?? []).flatMap((t) => (
+    Array.isArray(t?.payload?.failures) ? t.payload.failures.map(String) : []
+  ));
+  const hits = GATE_PATTERNS.map((g) => ({ key: g.key, count: 0 }));
+  const unmatched = [];
+  for (const line of lines) {
+    const hit = GATE_PATTERNS.find((g) => line.includes(g.needle));
+    if (hit) hits.find((h) => h.key === hit.key).count += 1;
+    else unmatched.push(line);
+  }
+  return {
+    failureLines: lines.length,
+    hits,
+    unmatchedCount: unmatched.length,
+    // 未归类 Top：文案漂移会在这里显形（而不是让某个闸门静默归零）
+    unmatchedTop: topReasons(unmatched, 3),
+  };
 }
 
 /**
@@ -261,6 +301,8 @@ export function summarize(events, { gapSec = DEFAULT_EPISODE_GAP_SEC, sinceTs = 
     topFailureReasons: topReasons(
       ticks.flatMap((t) => (tickOutcome(t.payload).failed ? [tickOutcome(t.payload).lastError] : [])),
     ),
+    // 闸门命中：这是路线图「实体存在性门 N=3」唯一的可证伪口径（见 GATE_PATTERNS 注释）
+    gates: countGateHits(ticks),
   };
 }
 
@@ -324,6 +366,18 @@ export function renderMarkdown(r) {
     for (const [reason, n] of r.topFailureReasons) L.push(`- ×${n} ${reason}`);
     L.push('');
   }
+  L.push('## 闸门命中（扫 cycle.summary.failures 原文）\n');
+  L.push('| 闸门 | 命中 |');
+  L.push('|---|---:|');
+  for (const h of r.gates.hits) L.push(`| ${h.key} | ${h.count} |`);
+  L.push('');
+  L.push(`- 失败行总数：${r.gates.failureLines}`);
+  L.push(`- 未归类：${r.gates.unmatchedCount}`);
+  for (const [reason, n] of r.gates.unmatchedTop) L.push(`  - ×${n} ${reason}`);
+  L.push('');
+  L.push('> ⚠️ entity-gate=0 只说明「窗口内没有一次实体门拒绝」，不说明门不存在 ——');
+  L.push('> 门有单测（smoke.mjs 的 fabricated 用例）能证明它会咬；要证明它在生产咬过 N 次，只能看这张表。');
+  L.push('');
   L.push('---\n');
   L.push('⚠️ 口径边界：v0.11.1 之前的 `lastError` 是进程粘性值（一次历史失败污染之后所有轮次），');
   L.push('所以历史段的 per-event 成功率只能当下界读；per-episode 口径不受粘性影响（它只关心连续性）。');

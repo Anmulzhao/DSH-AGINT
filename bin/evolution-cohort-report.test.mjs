@@ -11,7 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  tickOutcome, buildEpisodes, isoWeekKey, mondayOf, summarize,
+  tickOutcome, buildEpisodes, isoWeekKey, mondayOf, summarize, countGateHits,
   SUMMARY_TOPIC, TOPIC_MUT_COMMITTED, TOPIC_MUT_PROPOSED, TOPIC_PROPOSED,
 } from './evolution-cohort-report.mjs';
 
@@ -101,6 +101,21 @@ test('summarize: 重试放大在两种口径下给出不同分母，且两者都
   assert.ok(r.perEpisode.denominator < r.perEvent.denominator);
   assert.equal(r.perEpisode.ok, 1);
   assert.ok(r.perEpisode.largestEpisodeTicks >= 2);
+});
+
+test('countGateHits: 按 driver 的 reason 原文归类，未归类必须显形（防文案漂移后静默归零）', () => {
+  const ticks = [
+    { payload: { failures: ['a: fabricated entities in newText: agint-nope (entity gate)'] } },
+    { payload: { failures: ['b: oldText not found in target file', 'c: something totally new'] } },
+    { payload: { lastError: 'x' } }, // 没有 failures 数组 ⇒ 不参与
+  ];
+  const g = countGateHits(ticks);
+  assert.equal(g.failureLines, 3);
+  assert.equal(g.hits.find((h) => h.key === 'entity-gate').count, 1);
+  assert.equal(g.hits.find((h) => h.key === 'hallucination').count, 1);
+  assert.equal(g.hits.find((h) => h.key === 'no-target').count, 0);
+  assert.equal(g.unmatchedCount, 1);
+  assert.equal(g.unmatchedTop[0][0], 'c: something totally new');
 });
 
 test('summarize: L2 漏斗按 proposalId 配对，未配对的 committed 要数出来', () => {
