@@ -198,4 +198,49 @@ const llmBroken = () => ({
   });
 }
 
+// ── ⑥ 顺延时刻不能用「tick 起始的 now」────────────────────────────────
+//
+// 2026-12-01 实机（提案 13f175ba）：一次 driver 调用跑满 LLM 超时 600s 才结算，
+// 而 `now` 是 10 分钟前 claim 那一刻的 ⇒ `now + 300s` 落在**过去** ⇒
+// 12:50:48 顺延、12:50:52 第 2 次执行就起跑（dueAt 写的是 12:45:32）。
+// 「顺延」退化成「自旋」，每轮白付一次 10 分钟的 LLM 超时。
+{
+  const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
+  await withExecutor({
+    evolve,
+    driver: llmBroken(),
+    config: { maxAttempts: 2, retryDelayMs: 300_000 },
+  }, async ({ svc }) => {
+    // 模拟「这条 job 是 12 分钟前 claim 的，现在才结算」
+    const staleNow = Date.now() - 12 * 60_000;
+    const out = await svc.tick({ force: true, now: staleNow });
+    assert.equal(out.results[0].deferred, true, '仍然要判成环境顺延');
+    const dueAt = evolve.calls.requeue[0].opts.dueAt;
+    assert.ok(
+      Date.parse(dueAt) > Date.now(),
+      `⛔ 顺延时刻必须相对**结算时刻**，落在过去就等于立刻重试（自旋）：${dueAt}`,
+    );
+  });
+}
+
+// ── ⑦ 每轮 tick 都要补排「批准了但队列里没有执行」的提案 ───────────────
+//
+// 入队只发生在 setStatus() 那一次 syncExecutionQueue()，它抛错只留一条 warn。
+// 面板把这种形态判成 stalled /「应入队未入队（缺陷）」、side=system ——
+// 修法就在这里：每轮问一次 evolve，把它补回队列（dsh 自动化任务也才会被建出来）。
+{
+  const evolve = makeFakeEvolve({ proposal: approved(), jobs: [] });
+  const calls = [];
+  evolve.reconcileStalledQueue = async (opts) => {
+    calls.push(opts);
+    return { enqueued: 1, skipped: 0, details: [{ id: 'p-env' }] };
+  };
+  await withExecutor({ evolve, driver: llmBroken() }, async ({ svc }) => {
+    await svc.tick({ force: true });
+    assert.equal(calls.length, 1, '每轮 tick 必须补排一次');
+    assert.ok(calls[0].minAgeMs > 0, '⛔ 必须带年龄闸，否则会和正在入队的批准路径抢排');
+    assert.equal(svc.status().reconciled, 1, '补排次数要计数');
+  });
+}
+
 console.log('env-failure.test.mjs: all cases passed');

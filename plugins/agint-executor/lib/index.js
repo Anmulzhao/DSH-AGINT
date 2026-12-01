@@ -131,7 +131,35 @@ function readConfig(raw = {}) {
     settleIntervalMs: Math.max(0, num(raw.settleIntervalMs, 5 * 60_000)),
     /** 执行行失败后多久才允许被 sweep 结案（毫秒）。默认 10 分钟，给重试留窗口。 */
     settleAfterMs: Math.max(0, num(raw.settleAfterMs, 10 * 60_000)),
+    /**
+     * 每轮 tick 最多补排几条「已批准但队列里没有执行」的提案。默认 3，0 = 关闭补排。
+     *
+     * 2026-12-01（提案 13f175ba 实证）：批准 → 入队是**一次同步调用**，
+     * 它被面板聚合快照的冷构建拖了 72.6s；这段时间面板显示「已批准·应入队未入队（缺陷）」。
+     * 更糟的是 `setStatus()` 把入队异常 catch 掉只留一条 warn ⇒ 一旦真的抛错，
+     * 提案就永久停在 approved+idle，没有任何东西会来重排。
+     */
+    reconcilePerTick: Math.max(0, Math.trunc(num(raw.reconcilePerTick, 3))),
+    /** 补排的年龄闸（毫秒）。比这更新的不动 —— 批准路径自己正在入队，抢排会排出两条。 */
+    reconcileMinAgeMs: Math.max(0, num(raw.reconcileMinAgeMs, 120_000)),
   };
+}
+
+/**
+ * 顺延 / 重试的到期时刻。
+ *
+ * ⛔ 基线不能用 tick 起始的 `now`：一次 driver 调用可能跑满 LLM 超时（默认 600s），
+ *    结算时那个 `now` 已经比真实时间早十分钟 ⇒ `now + 退避` 落在**过去** ⇒ 下一轮
+ *    tick 立刻又把它捡起来。实机（2026-12-01 提案 13f175ba）：12:50:48.820 顺延，
+ *    写出的 dueAt 是 12:45:32.030（比顺延时刻还早 5 分钟），12:50:52 第 2 次执行就
+ *    起跑了 —— 「顺延」退化成「自旋」，每轮白付一次 10 分钟的 LLM 超时。
+ *
+ * 取 `max(基线, 真实时钟)`：测试注入的未来时刻仍然生效，过期基线被时钟顶掉。
+ */
+function deferDueAt(baseNow, waitMs, clock = Date.now()) {
+  const base = Number.isFinite(Number(baseNow)) ? Number(baseNow) : clock;
+  const wait = Math.max(0, Number(waitMs) || 0);
+  return new Date(Math.max(base, clock) + wait).toISOString();
 }
 
 function apply(ctx, config) {
@@ -167,6 +195,9 @@ function apply(ctx, config) {
     settled: 0,
     lastSettle: null,
     lastSettleAt: 0,
+    // 2026-12-01：补排队计数（批准了但队列里没有执行 ⇒ 重新入队）。
+    reconciled: 0,
+    lastReconcile: null,
   };
   /** 单条提案累计环境顺延次数（进程内，见 envMaxDeferrals 的边界说明）。 */
   const envDeferralsByProposal = new Map();
@@ -436,7 +467,7 @@ function apply(ctx, config) {
       }
       envDeferralsByProposal.set(job.proposalId, prior + 1);
       const wait = envBackoffMs(attempts, cfg.retryDelayMs, cfg.envMaxBackoffMs);
-      const dueAt = new Date(now + wait).toISOString();
+      const dueAt = deferDueAt(now, wait);
       const err = oneLine(verdict.reason, 400);
       const reason = `环境不可用（${oneLine(verdict.reason, 160)}）；${Math.round(wait / 1000)}s 后再试，不计入提案失败次数`;
       try {
@@ -468,7 +499,7 @@ function apply(ctx, config) {
     // 走到这里 = 非环境故障。连续环境故障计数归零（熔断只认「连续」）。
     state.envStreak = 0;
     if (canRetry(attempts, cfg.maxAttempts)) {
-      const dueAt = new Date(now + cfg.retryDelayMs).toISOString();
+      const dueAt = deferDueAt(now, cfg.retryDelayMs);
       await evolve.requeueExecution(job.id, { dueAt, error: oneLine(verdict.reason, 400), reason: `第 ${attempts} 次失败，${Math.round(cfg.retryDelayMs / 1000)}s 后重试` });
       warn('executor: 执行失败，已排重试', { proposalId: job.proposalId, attempts, reason: oneLine(verdict.reason) });
       return { proposalId: job.proposalId, action: 'retry', attempts, reason: oneLine(verdict.reason) };
@@ -588,6 +619,43 @@ function apply(ctx, config) {
   }
 
   /**
+   * 补排队（2026-12-01）：把「已批准、计划就绪、队列里却没有执行」的提案重新排进去。
+   *
+   * 这一档在面板上的名字是 `stalled` /「已批准·应入队未入队（缺陷）」，side=system ——
+   * 意思是「没人在等，这是系统该修的」。但在此之前**没有任何东西会去修**：
+   * 入队只发生在 `setStatus()` 里那唯一一次 `syncExecutionQueue()`，它抛错就被
+   * catch 成一条 warn，提案从此永久停在 approved+idle。
+   *
+   * ⛔ 不判断「该不该跑」：判据与限流都在 evolve 的 `reconcileStalledQueue()`（单一事实源），
+   *    这里只负责「每轮问一次」+ 计数 + 留痕。
+   */
+  async function reconcileStalled(evolve, now = Date.now()) {
+    if (!cfg.reconcilePerTick) return { enqueued: 0, skipped: 0, details: [], reason: 'disabled' };
+    if (!evolve || typeof evolve.reconcileStalledQueue !== 'function') {
+      return { enqueued: 0, skipped: 0, details: [], reason: 'evolve 无补排能力' };
+    }
+    let out;
+    try {
+      out = await evolve.reconcileStalledQueue({
+        now, limit: cfg.reconcilePerTick, minAgeMs: cfg.reconcileMinAgeMs,
+      });
+    } catch (error) {
+      // 吞掉的代价：那一档会一直停在缺陷态，而日志里只剩「一切正常」。
+      state.lastError = `reconcileStalledQueue failed: ${error?.message ?? error}`;
+      warn('executor: 补排队失败', { error: state.lastError });
+      return { enqueued: 0, skipped: 0, details: [], reason: state.lastError };
+    }
+    state.lastReconcile = out ?? null;
+    if (Number(out?.enqueued) > 0) {
+      state.reconciled += Number(out.enqueued);
+      warn('executor: 补排队（已批准但队列里没有执行）', {
+        count: out.enqueued, jobs: out.details,
+      });
+    }
+    return out ?? { enqueued: 0, skipped: 0, details: [] };
+  }
+
+  /**
    * 跑一轮。可重入保护：inFlight 期间直接返回，不排队 ——
    * 排队的语义会让一次慢执行之后连着放好几条，把「每 tick 一条」变成「一次爆发」。
    */
@@ -629,6 +697,9 @@ function apply(ctx, config) {
       // 回收在前、claim 在后：先把上一进程遗留的 running 行结算掉，
       // 否则它们会占着「活跃 job」的名额，让真正该跑的提案排不进去。
       await reapOrphans(evolve, now);
+      // 2026-12-01：再补排队 —— 回收只解决「卡在 running」，不解决「压根没排队」。
+      // 顺序在 claim 之前：这一轮补进去的，同一轮就能被捡起来跑。
+      await reconcileStalled(evolve, now);
       const jobs = await evolve.claimDueExecutions({ now, limit: cfg.maxPerTick });
       if (!Array.isArray(jobs) || jobs.length === 0) {
         return { ran: 0, cleared: true };
