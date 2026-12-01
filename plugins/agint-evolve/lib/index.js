@@ -1446,6 +1446,66 @@ function apply(ctx, config) {
       return out;
     },
 
+    /**
+     * 补排队（2026-12-01）：把 **approved + 计划就绪 + 队列里没有执行** 的提案重新入队。
+     *
+     * ## 补的是哪个洞
+     *
+     * 入队只发生在 `setStatus()` 里那唯一一次 `syncExecutionQueue()`。它抛错会被
+     * 就地 catch 成一条 warn（「状态是事实，队列是可重试的」—— 但**没人重试**），
+     * 提案从此永久停在 `approved + execState=idle`。
+     *
+     * 面板把这种形态判成 `stalled` /「已批准·应入队未入队（缺陷）」，side=**system**，
+     * 语义是「没人在等，这是系统该修的缺陷」—— 于是这个判据从被写下的那天起就在
+     * 报一个没有修法的警报。本方法就是它的修法。
+     *
+     * 实机（2026-12-01 提案 13f175ba）：批准接口同步等入队，被面板聚合快照的冷构建
+     * 拖了 72.6s（12:39:18.998 → 12:40:31.628）。那 72.6s 里面板已经把它渲染成缺陷；
+     * 如果那次 `enqueueOne` 抛错，它会永远停在缺陷态，dsh 自动化任务也不会被建出来。
+     *
+     * ## 四条边界（缺一条就会造成新的伤害）
+     *
+     *   ① **只补「该跑而没排」**：判据复用 `autoEnqueueBlocker()`（单一事实源）——
+     *      manual / scheduled 没填时刻 / 有 blocker / 已有活跃 job 一律不动。
+     *   ② **只捡静息态**：failed / partial 有人要处理，deferred / queued / running 本来就在队列里。
+     *   ③ **年龄闸**：`updatedAt` 比 minAgeMs 新的不碰。批准路径此刻正在入队，
+     *      两边同时 `enqueueOne()` 会各写一行（都判定「没有活跃 job」）。
+     *   ④ **每轮限流**：一次只补 limit 条，存储抖动后不会一口气把队列灌满。
+     *
+     * @param {{now?:number, limit?:number, minAgeMs?:number}} [opts]
+     * @returns {Promise<{scanned:number, enqueued:number, skipped:number, details:object[]}>}
+     */
+    async reconcileStalledQueue(opts = {}) {
+      const now = Number.isFinite(Number(opts.now)) ? Number(opts.now) : Date.now();
+      const limit = Number.isFinite(Number(opts.limit)) ? Math.max(1, Number(opts.limit)) : 3;
+      const minAgeMs = Number.isFinite(Number(opts.minAgeMs)) ? Math.max(0, Number(opts.minAgeMs)) : 120_000;
+      const t = await table();
+      const out = { scanned: 0, enqueued: 0, skipped: 0, details: [] };
+      for (const [id, rec] of t.entries()) {
+        if (!rec || rec.status !== 'approved') continue;
+        out.scanned += 1;
+        if (out.enqueued >= limit) break;
+        // ② 只捡静息态
+        const n = normalizeExec(rec) ?? {};
+        if (!['idle', 'cancelled', 'succeeded'].includes(n.execState)) continue;
+        // ③ 年龄闸：批准路径自己可能正在入队
+        const stamp = Date.parse(String(rec.updatedAt ?? ''));
+        if (Number.isFinite(stamp) && now - stamp < minAgeMs) continue;
+        const jobs = await activeJobsFor(id);
+        // ① 判据只有一份
+        if (autoEnqueueBlocker(rec, jobs) !== null) { out.skipped += 1; continue; }
+        const r = await enqueueOne(rec, { by: 'reconcile' });
+        if (r.enqueued) {
+          out.enqueued += 1;
+          out.details.push({ id, execId: r.job?.id ?? '' });
+        } else {
+          out.details.push({ id, reason: r.reason ?? '' });
+        }
+      }
+      if (out.enqueued > 0) execWake();
+      return out;
+    },
+
     async markNotActionable(id, reason) {
       const t = await table();
       const rec = t.get(id);
