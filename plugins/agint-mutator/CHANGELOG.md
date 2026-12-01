@@ -4,6 +4,52 @@
 
 ---
 
+## 0.7.1 (2026-12-01) — PENDING 不再永久占位：TTL 回收 + 状态推进结果外送
+
+**修的是死锁，不是性能。零 FROZEN schema 变更，零默认行为变更（TTL 24h，置 0 即回旧行为）。**
+
+### 背景：唯一索引 + 无过期 = 一个 scope 被一条烂提案锁死
+
+`propose` 的第 8.5 步是唯一索引校验（设计稿 §二.6 v2：同 `atomicScope` 只允许 1 条
+`status='PENDING'`）。这条规则本身没问题，问题是它**没有出口**：PENDING 只会被
+commit/recordExternalCommit 推进成 COMMITTED/REJECTED，而一条没人处理的 PENDING
+既不会过期也不会被清理。
+
+生产实证（2026-11-17）：`05d2cddd` 于 15:11:23.818Z 自建，0.6s 后同一轮的第二次
+`propose` 就被它挡住；此后 15:24 / 16:30 / 16:39 / 17:05 连续 4 次尝试全部撞同一条，
+持续 ≥2 小时。期间 curriculum 与 self-model 的 prompt 类提案一条都提不出来，而
+`evolution.cycle.summary` 里只留下「gate: 已有 PENDING proposal」——
+被挡的一方看不出它挂了 5 分钟还是 5 天，`agint-executor` 据此判 `not-actionable`
+永久放弃。
+
+### ① TTL 回收（`lib/storage.js: selectStalePending`）
+
+- `propose` 撞到唯一索引时，先把同 scope 下**超过 TTL** 的 PENDING 置 `REJECTED`，
+  再判一次。没超时的一条都不动。
+- TTL 由 `AGINT_MUTATOR_PENDING_TTL_H` 控制，默认 **24h**；`0` 或负数 = 关闭回收（旧行为）。
+- ⛔ `createdAt` 解析不出来 ⇒ **不回收**（宁可继续挡住，也不冒「回收了正在执行的提案」的险）。
+- 回收写一条 `pending-ttl-reclaimed` finding（`severity: warn`）到自有 findings 表：
+  状态改了却没人记得为什么改，就是第二次 `05d2cddd`。
+
+### ② 错误串带年龄 + 结构化字段
+
+- 现在的串：`已有 PENDING proposal（id=…，已挂 12.4h，TTL=24h）`——旧串只有 id，
+  被挡方无法判断这是瞬态还是死锁。
+- 抛出的错误带 `pendingConflict` / `expiredProposals` 两个字段，调用方**不必**匹配文本。
+- 成功回收时，返回对象带 `reclaimedPending`（只在真回收过时出现），由 driver 广播。
+
+### ③ 状态推进结果外送
+
+`recordExternalCommit` 此前只改表不回报。现在返回 `proposalStatus`（推进到的状态，
+查不到提案时不带该字段）——driver 据此发 `evolution.mutation.rejected`。
+生产 `05d2cddd` 表里 REJECTED、总线 0 条，就是缺这一根线。
+
+### 验证
+
+- `test/propose.test.mjs` 20/20（新增 2 条：过期回收 + 未过期仍挡住且带年龄）
+- `test/v2-patch.test.mjs` 10/10（新增 2 条：只挑同 scope 超 TTL、TTL=0/时间不可解析不回收）
+- 其余 10 个 test 文件 + smoke 14/14 全绿
+
 ## 0.7.0 (2026-11-03) — W6：把 postimage 的「落地」和「验证」拆开，主工作区不再有未验证窗口
 
 **纯新增 + 一个默认关闭的 config key，零 FROZEN schema 破坏（`AuditSchema` 只加可选字段）。**

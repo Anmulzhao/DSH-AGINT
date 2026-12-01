@@ -136,3 +136,68 @@ test('Case: _proposeStrategyRewrite 独立 happy + missing', () => {
   assert.equal(_proposeStrategyRewrite(FIX.strategy, DIAG).ordering, 'replace');
   assert.throws(() => _proposeStrategyRewrite(FIX.strategy, null), /不可用/);
 });
+// ── PENDING 过期回收（2026-12-01）─────────────────────────────────────
+// 唯一索引「同 atomicScope 只允许 1 条 PENDING」+ 没有过期机制 ⇒ 一条卡死的 PENDING
+// 会把整个 scope 永久锁死。生产实证 05d2cddd：自建 0.6s 后开始挡自己，连挡 4 次 ≥2h。
+
+/** 按表名分桶的假存储：proposals 与 findings 必须分开，否则回收写 finding 会污染提案表。 */
+function makeTablesCtx(seed = {}) {
+  const tables = new Map();
+  const ensure = (n) => { if (!tables.has(n)) tables.set(n, new Map()); return tables.get(n); };
+  for (const [name, rows] of Object.entries(seed)) for (const r of rows) ensure(name).set(r.id, r);
+  const services = {};
+  plugin.apply({
+    storageDomain: {
+      open: async () => ({
+        table: (n) => {
+          const m = ensure(n);
+          return {
+            get size() { return m.size; },
+            entries: () => [...m.entries()][Symbol.iterator](),
+            put: async (id, v) => { m.set(id, v); },
+          };
+        },
+        close: async () => {},
+      }),
+    },
+    get: (n) => (n === 'agint.diagnosis' ? DIAG : n === 'agint.evolution' ? EVO : null),
+    provide: (n, f) => { services[n] = f; },
+    effect: () => () => {},
+  });
+  return { services, tables };
+}
+
+const pendingRow = (id, hoursAgo) => ({
+  id, kind: 'PROMPT_MUTATION', source: 'attribution-driven', atomicScope: 'prompt',
+  status: 'PENDING', failureId: 'f-old', rootCause: 'PROMPT_DEFICIENCY', payload: {},
+  expectedEffect: 'baseline ≥95% in 7d', rollbackCondition: 'regression → rollback',
+  preimageHash: 'h', createdAt: new Date(Date.now() - hoursAgo * 3600_000).toISOString(),
+});
+
+test('propose: 过期的同 scope PENDING 被回收为 REJECTED，并把结果带出', async () => {
+  const { services, tables } = makeTablesCtx({ proposals: [pendingRow('stale-1', 36)] });
+  const out = await services['agint.mutator.propose'](clone(FIX.prompt));
+  assert.equal(out.id !== 'stale-1', true);
+  assert.deepEqual(out.reclaimedPending.map((r) => r.id), ['stale-1']);
+  assert.equal(tables.get('proposals').get('stale-1').status, 'REJECTED');
+  // 回收必须在自有域留痕（findings），否则状态变了没人记得为什么
+  const findings = [...tables.get('findings').values()];
+  assert.equal(findings.length, 1);
+  assert.match(findings[0].message, /pending-ttl-reclaimed/);
+  assert.equal(findings[0].proposalId, 'stale-1');
+});
+
+test('propose: 未过期的 PENDING 照旧挡住，错误串带出「挂了多久」', async () => {
+  const { services } = makeTablesCtx({ proposals: [pendingRow('fresh-1', 1)] });
+  await assert.rejects(
+    () => services['agint.mutator.propose'](clone(FIX.prompt)),
+    (err) => {
+      assert.match(err.message, /已有 PENDING proposal/);
+      assert.match(err.message, /已挂 1/); // 旧串没有年龄，被挡方看不出是 5 分钟还是 5 天
+      assert.equal(err.pendingConflict.existingId, 'fresh-1');
+      assert.ok(err.pendingConflict.ageHours >= 0.9 && err.pendingConflict.ageHours <= 1.1);
+      assert.deepEqual(err.expiredProposals, []);
+      return true;
+    },
+  );
+});

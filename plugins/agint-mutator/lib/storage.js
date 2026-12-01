@@ -176,6 +176,39 @@ function checkPendingUnique(entries, business) {
   return null;
 }
 
+/**
+ * 选出同 scope 下「挂得太久」的 PENDING（供 propose 回收）。
+ *
+ * 为什么需要：唯一索引（同 atomicScope 只允许 1 条 PENDING）+ **没有任何过期机制**
+ * ⇒ 一条卡住的 PENDING 会永久占位，之后该 scope 的每一次 propose 都被它自己挡住。
+ * 生产实证（2026-11-17）：`05d2cddd` 15:11:23.818Z 自建，15:11:24 起连挡 4 次
+ * 后续尝试（15:24 / 16:30 / 16:39 / 17:05），持续 ≥2h；期间 curriculum 与
+ * self-model 的 prompt 类提案全部无法提出，而总线只看到「gate: 已有 PENDING」。
+ *
+ * ⛔ 只回收**超过 TTL** 的；没超时的一条都不动（唯一索引语义不变）。
+ * ⛔ `createdAt` 解析不出来 ⇒ **不回收**（宁可继续挡住，也不冒「回收了正在被执行的提案」的险）。
+ */
+function selectStalePending(entries, { atomicScope, nowMs, ttlHours }) {
+  const ttlMs = Number(ttlHours) * 3600_000;
+  if (!Number.isFinite(ttlMs) || ttlMs <= 0) return [];
+  const stale = [];
+  for (const e of entries ?? []) {
+    if (!e || e.atomicScope !== atomicScope || e.status !== 'PENDING') continue;
+    const created = Date.parse(e.createdAt ?? '');
+    if (!Number.isFinite(created)) continue;
+    const ageMs = nowMs - created;
+    if (ageMs > ttlMs) {
+      stale.push({
+        id: e.id,
+        atomicScope: e.atomicScope,
+        createdAt: e.createdAt,
+        ageHours: Number((ageMs / 3600_000).toFixed(2)),
+      });
+    }
+  }
+  return stale;
+}
+
 // Sprint 8 #4：内部读 _targetPlugin / _failureContext（commit 落点推导用，不暴露给 caller）
 function getInternalField(entry, field) {
   if (!entry || typeof entry !== 'object') return undefined;
@@ -187,6 +220,7 @@ export {
   packProposal, packCommit, packFinding, packMetricsLog,
   unpackProposal, unpackCommit, unpackFinding, unpackMetricsLog,
   checkPendingUnique,
+  selectStalePending,
   getInternalField,
   proposalEntrySchema, commitEntrySchema, findingEntrySchema, metricsLogEntrySchema,
 };

@@ -25,7 +25,7 @@ import {
   spec, checkLimit, packProposal, packCommit, packFinding,
   unpackProposal, unpackCommit, unpackFinding,
   packMetricsLog, unpackMetricsLog,
-  checkPendingUnique, getInternalField,
+  checkPendingUnique, selectStalePending, getInternalField,
   randomId, nowIso, contentHash, contentByteLength,
 } from './storage.js';
 import * as nodeFs from 'node:fs/promises';
@@ -49,6 +49,18 @@ import {
 import { z } from 'zod';
 
 const name = 'agint-mutator';
+
+// ── PENDING 回收 TTL（2026-12-01）───────────────────────────────────────
+// 唯一索引「同 atomicScope 只允许 1 条 PENDING」+ 无过期 ⇒ 一条卡死的 PENDING
+// 会永久锁死该 scope（生产实证 05d2cddd）。TTL 默认 24h；置 0 或负数 = 关闭回收。
+const PENDING_TTL_ENV = 'AGINT_MUTATOR_PENDING_TTL_H';
+const DEFAULT_PENDING_TTL_H = 24;
+function pendingTtlHours() {
+  const raw = process.env?.[PENDING_TTL_ENV];
+  if (raw === undefined || raw === null || String(raw).trim() === '') return DEFAULT_PENDING_TTL_H;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : DEFAULT_PENDING_TTL_H;
+}
 
 // 硬依赖：storageDomain + agint.eventBus.subscribe。
 //   eventBus.subscribe 原为软依赖（ctx.get 一次性读取），但 loader 各行并行
@@ -406,15 +418,60 @@ function apply(ctx, config = {}) {
     };
 
     // ── 8.5) 唯一索引校验（设计稿 §二.6 v2：atomicScope + status='PENDING' 不允许重复）
-    const existing = rowsOf(t); // entries() 是 [key,value] 元组迭代器，必须解包（见 rowsOf 注）
-    const conflict = checkPendingUnique(existing, business);
+    let existing = rowsOf(t); // entries() 是 [key,value] 元组迭代器，必须解包（见 rowsOf 注）
+    let conflict = checkPendingUnique(existing, business);
+    let expiredProposals = [];
     if (conflict) {
-      throw new Error(`propose: atomicScope='${business.atomicScope}' 已有 PENDING proposal（id=${conflict.conflict.existingId}）；同 scope 只允许 1 条 PENDING`);
+      // ⚠️ 2026-12-01：唯一索引原来是**永久**的 —— 一条卡住的 PENDING 会把整个 scope 锁死
+      // （生产实证 05d2cddd：自建 0.6s 后开始挡自己，连挡 4 次 ≥2h）。这里先回收**过期**的
+      // PENDING，再判一次；没超时的一条都不动。TTL 置 0 可关掉回收（回到旧行为）。
+      const ttlHours = pendingTtlHours();
+      const stale = selectStalePending(existing, {
+        atomicScope: business.atomicScope, nowMs: Date.now(), ttlHours,
+      });
+      for (const s of stale) {
+        const row = existing.find((e) => e?.id === s.id);
+        if (!row) continue;
+        await t.put(row.id, { ...row, status: 'REJECTED' });
+        // 回收必须在自有域留痕：状态改了却没人记得为什么改，就是第二次 05d2cddd。
+        const f = packFinding({
+          proposalId: row.id,
+          severity: 'warn',
+          message: `pending-ttl-reclaimed: atomicScope=${row.atomicScope} 已挂 ${s.ageHours}h`
+            + `（TTL=${ttlHours}h），为确保同 scope 只能有 1 条 PENDING 而被置 REJECTED`,
+        });
+        await (await t_findings()).put(f.id, f);
+        expiredProposals.push(s);
+      }
+      if (expiredProposals.length) {
+        existing = rowsOf(t);
+        conflict = checkPendingUnique(existing, business);
+      }
+      if (conflict) {
+        const blocker = existing.find((e) => e?.id === conflict.conflict.existingId);
+        const createdMs = Date.parse(blocker?.createdAt ?? '');
+        const ageHours = Number.isFinite(createdMs)
+          ? Number(((Date.now() - createdMs) / 3600_000).toFixed(2))
+          : null;
+        // ⛔ 年龄进错误串：旧串只有 id，被挡的调用方看不出「它挂了 5 分钟还是 5 天」，
+        // 于是只能把它归成 not-actionable 永久放弃（agint-executor 正是这么判的）。
+        const err = new Error(
+          `propose: atomicScope='${business.atomicScope}' 已有 PENDING proposal`
+          + `（id=${conflict.conflict.existingId}，已挂 ${ageHours ?? '?'}h，TTL=${ttlHours}h）；同 scope 只允许 1 条 PENDING`,
+        );
+        err.pendingConflict = { ...conflict.conflict, ageHours, ttlHours };
+        err.expiredProposals = expiredProposals;
+        throw err;
+      }
     }
 
     const entry = packProposal(business);
     await t.put(entry.id, entry);
-    return unpackProposal(entry);
+    const view = unpackProposal(entry);
+    // 回收结果随返回带出（只在真的回收过时才带）：driver 负责把它广播到总线，
+    // mutator 自己不发布事件（它的 manifest events 为空，加发布会触发接线门禁复核）。
+    if (expiredProposals.length) view.reclaimedPending = expiredProposals;
+    return view;
   }
 
   // ── Sprint 8 #4：validate / commit / rollback ─────────────────────
@@ -856,7 +913,15 @@ function apply(ctx, config = {}) {
       reason: `policyDecision=${decision}${policyDecisionRaw.reason ? ':' + policyDecisionRaw.reason : ''}`,
       policyDecision: decision,
     });
-    throw new Error(`commit: policyDecision=${decision}（proposal.status=REJECTED，preimage 已恢复）— ${policyDecisionRaw.reason || ''}`);
+    // 结构化出口（2026-12-01）：调用方**不得**靠匹配错误文本判断「这是 policy 拒绝」。
+    // 文本是给人看的，字段才是给机器看的 —— 生产 05d2cddd 被置 REJECTED 后总线 0 条
+    // evolution.mutation.rejected，正是因为 driver 只能从字符串里猜。
+    const rejectError = new Error(`commit: policyDecision=${decision}（proposal.status=REJECTED，preimage 已恢复）— ${policyDecisionRaw.reason || ''}`);
+    rejectError.proposalStatus = 'REJECTED';
+    rejectError.proposalId = proposalId;
+    rejectError.policyDecision = decision;
+    rejectError.policyReason = policyDecisionRaw.reason ?? null;
+    throw rejectError;
   }
 
   /**
@@ -949,6 +1014,10 @@ function apply(ctx, config = {}) {
     //   `evolve.listProposals`），mutator 不强求 proposals 表一定有对应行。
     //   但状态推不动这件事必须让调用方知道 ⇒ 记进 reason。
     let proposalNote = null;
+    // 2026-12-01：把「推进到了什么状态」当**字段**回给调用方。此前只改表不回报，
+    // 于是 driver / 执行器这一侧无从知道提案已被判 REJECTED（生产 05d2cddd 就是这样：
+    // 表里 REJECTED，总线 0 条 evolution.mutation.rejected，事后只能靠翻存储发现）。
+    let proposalStatus = null;
     try {
       const tP = await t_proposals();
       const pe = rowsOf(tP).find((e) => e.id === input.proposalId);
@@ -957,6 +1026,7 @@ function apply(ctx, config = {}) {
       } else {
         const nextStatus = (input.policyDecision === 'REJECT' || input.policyDecision === 'ABSTAIN')
           ? 'REJECTED' : 'COMMITTED';
+        proposalStatus = nextStatus;
         if (pe.status !== nextStatus) await tP.put(pe.id, { ...pe, status: nextStatus });
       }
     } catch (err) {
@@ -966,6 +1036,7 @@ function apply(ctx, config = {}) {
 
     return {
       ok: true, commitId: commitEntry.id, recorded: true,
+      ...(proposalStatus ? { proposalStatus } : {}),
       ...(proposalNote ? { reason: proposalNote } : {}),
     };
   }

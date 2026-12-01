@@ -106,6 +106,37 @@ test('checkPendingUnique: 同 atomicScope + status=PENDING 冲突；非 PENDING 
   assert.equal(storage.checkPendingUnique([], { atomicScope: 'prompt', status: 'PENDING' }), null);
 });
 
+// ── Case 5b: PENDING 过期回收（2026-12-01）────────────────────────────
+// 背景：唯一索引 + 无过期 ⇒ 一条卡死的 PENDING 永久锁死整个 atomicScope。
+// 生产实证 05d2cddd 自建 0.6s 后连挡自己 4 次、≥2h，prompt 类提案全提不出来。
+
+test('selectStalePending: 只挑同 scope 且超过 TTL 的 PENDING', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const entries = [
+    { id: 'old', atomicScope: 'prompt', status: 'PENDING', createdAt: '2026-11-30T00:00:00.000Z' }, // 36h
+    { id: 'fresh', atomicScope: 'prompt', status: 'PENDING', createdAt: '2026-12-01T10:00:00.000Z' }, // 2h
+    { id: 'other-scope', atomicScope: 'tool', status: 'PENDING', createdAt: '2026-11-30T00:00:00.000Z' },
+    { id: 'not-pending', atomicScope: 'prompt', status: 'COMMITTED', createdAt: '2026-11-01T00:00:00.000Z' },
+  ];
+  const stale = storage.selectStalePending(entries, { atomicScope: 'prompt', nowMs: now, ttlHours: 24 });
+  assert.deepEqual(stale.map((s) => s.id), ['old']);
+  assert.equal(stale[0].ageHours, 36);
+});
+
+test('selectStalePending: TTL 关闭 / 时间不可解析 / 未超时 —— 一律不回收（宁可继续挡）', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const entries = [
+    { id: 'a', atomicScope: 'prompt', status: 'PENDING', createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'bad-clock', atomicScope: 'prompt', status: 'PENDING', createdAt: 'not-a-date' },
+    { id: 'no-clock', atomicScope: 'prompt', status: 'PENDING' },
+  ];
+  // TTL=0 ⇒ 关闭回收（回到旧行为）
+  assert.equal(storage.selectStalePending(entries, { atomicScope: 'prompt', nowMs: now, ttlHours: 0 }).length, 0);
+  // 时间不可解析的两条永远不回收：宁可挡住，也不冒「回收了正在执行的提案」的险
+  const stale = storage.selectStalePending(entries, { atomicScope: 'prompt', nowMs: now, ttlHours: 24 });
+  assert.deepEqual(stale.map((s) => s.id), ['a']);
+});
+
 test('apply() 集成：同 atomicScope 二次 propose 必被唯一索引拒 + logMetric Service 可调', async () => {
   const services = {}; const disposers = [];
   // mock：4 表各自独立存储（生产环境 dsh-storage-domain 按 table name 分）
