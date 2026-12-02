@@ -670,3 +670,25 @@ if [ -f "$ENV_CONFIG_SCRIPT" ]; then
     exit 1
   fi
 fi
+
+# ── 事件快路径配置门禁（阻断） ────────────────────────────────────────────────
+# 2026-12-03 接入（提案 268d0850）：v0.28.0 的「收口」把 eventTrigger.enabled 从
+# patch.yml 整段删掉，代码/单测/README 全都没变 ⇒ 桥静默回到默认关，策展事件
+# 快路径聋了 16 天（skills-change 的 deliveries 自 2026-11-17T11:50 起只含 curator）。
+# 四道既有门禁都不查「配置里的开关」，所以必须单独一条。
+EVENT_TRIGGER_SCRIPT="$(dirname "$0")/check-event-trigger-config.mjs"
+if [ -f "$EVENT_TRIGGER_SCRIPT" ]; then
+  echo
+  echo "─── 事件快路径开关门禁 ───"
+  if command -v node >/dev/null 2>&1; then
+    if node "$EVENT_TRIGGER_SCRIPT"; then
+      echo "  [PASS] eventTrigger.enabled 与桥的重试护栏都在位"
+    else
+      echo "  [FAIL] 事件快路径开关丢了 / 被关了 / 重试护栏被删 —— 别让它再静默失聪一次"
+      exit 1
+    fi
+  else
+    echo "  [FAIL] node 不可用，事件快路径门禁无法执行 —— 拒绝放行（fail-closed）"
+    exit 1
+  fi
+fi
