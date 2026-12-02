@@ -4,7 +4,22 @@
 
 ## [Unreleased]
 
+### Fixed
+- **事件快路径自 2026-11-17 起静默失聪**（提案 268d0850）：`apply` 期只取一次
+  `agint.eventBus.subscribe`，宿主里 event-bus 的 provide 晚于本插件 apply ⇒ 取到 null
+  ⇒ 桥整个进程生命周期 `attached:false`，只有一行 `console.warn`，**不重试**。
+  生产证据：`skills-change` 的 deliveries 自 2026-11-17T11:50 起只剩 `agint-curator`，
+  `curator.run-completed` 在 11-17→11-22 之间一次没出现。
+  改成「可用即挂」+ 退避重试（5s→…→60s 封顶，直到挂上）+ 幂等（先 dispose 再重建）；
+  范式与 `agint-diagnosis` 的订阅重试同源。
+- **桥失效不可观测**：`health()` 新增 `blocking`（缺陷通道，不改 `healthy` 语义）与
+  `eventTrigger` 读数；`cron_health` 把它们渲染成 `✗ ERROR`；新增工具
+  `cron_event_trigger_status`（`attached/phase/attempts/lastError/nextRetryAt` + 逐 trigger 计数）。
+
 ### Added
+- `bin/check-event-trigger-config.mjs`（已接 `plugin-check.sh` 阻断）：patch.yml 里
+  `eventTrigger.enabled` 被删/被关，或重试护栏被删回一次性 attach ⇒ 红灯。
+  这条补的是 2026-11-18「收口」把开关整段删掉、四道门禁全绿的那次失效。
 - **事件触发桥接进入口**（评估报告 §七 步骤 1，2026-12-01 补齐）：`lib/event-trigger.js`
   与 `test/event-trigger-wiring.test.mjs` 早已存在，但 `lib/index.js` 从未调用
   `createEventTriggerBridge` ⇒ 五条接线用例稳定红，`svc.eventTrigger` 恒为 undefined。

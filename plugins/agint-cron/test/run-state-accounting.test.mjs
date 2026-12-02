@@ -286,15 +286,29 @@ describe('cron list() · lastOk 错误优先', () => {
  */
 const HOUR = 3_600_000;
 
-function makeHealth(jobs) {
+function makeHealth(jobs, opts = {}) {
   // classifyInactivity 必须注入：health() 是从源码里抠出来的独立函数体，
   // new Function 的作用域拿不到模块级 import（不注入 ⇒ ReferenceError ⇒
   // 测的是「测试自己没跟上实现」，不是真 bug）。
-  return new Function('jobs', 'bootTime', 'nextFire', 'classifyInactivity', `return (${healthSrc});`)(
+  //
+  // 2026-12-03（提案 268d0850）：health() 新增事件快路径门禁，引用
+  // `eventBridge` 与 `eventTriggerState` 两个闭包变量 —— 同样必须显式注入。
+  // 默认值 = 「未启用」：既有用例（调度时效 / failures 通道）不该被新维度牵连。
+  const eventBridge = opts.eventBridge ?? null;
+  const eventTriggerState = opts.eventTriggerState ?? {
+    enabled: false, phase: 'disabled', attempts: 0, lastError: null,
+    lastAttemptAt: null, attachedAt: null, nextRetryAt: null,
+  };
+  return new Function(
+    'jobs', 'bootTime', 'nextFire', 'classifyInactivity', 'eventBridge', 'eventTriggerState',
+    `return (${healthSrc});`,
+  )(
     jobs,
     Date.now() - 10 * HOUR,
     (_parsed, from) => new Date(from.getTime() + (jobs.__staleOffsetMs ?? 3 * HOUR)),
     classifyInactivity,
+    eventBridge,
+    eventTriggerState,
   );
 }
 

@@ -225,9 +225,130 @@ function apply(ctx, config) {
     try { eventBridge.dispose(); } catch { /* 卸载互不连坐 */ }
     eventBridge = null;
   };
+
+  // ── 事件桥的挂载状态（2026-12-03，提案 268d0850）──────────────────────
+  //
+  // ⛔ 这里修的是一个**静默失聪 16 天**的真事故。旧实现在 apply 期只 `ctx.get`
+  //    取一次 `agint.eventBus.subscribe`：宿主里 agint-event-bus 的 provide 晚于
+  //    本插件的 apply（同一 group 内子项顺序不保证）⇒ 取到 null ⇒ attach 失败
+  //    ⇒ 整个进程生命周期 attached=false 且**永不重试**，只有一行 console.warn。
+  //    生产证据：skills-change 的 deliveries 自 2026-11-17T11:50 起只含
+  //    agint-curator、不含 agint-cron；策展事件快路径停了 16 天没人发现。
+  //
+  // 修法与 agint-diagnosis（lib/index.js ensureSandboxSubscription）同一范式：
+  //    取不到 ⇒ 留痕（phase/lastError/attempts）+ 退避重试，**可用即挂**。
+  //    订阅句柄只在 attach 成功时存在 ⇒ 重试天然幂等（失败先 dispose 再重建）。
+  const EVENT_TRIGGER_RETRY_MIN_MS = 5_000;
+  const EVENT_TRIGGER_RETRY_MAX_MS = 60_000;
+  let eventTriggerRetryHandle = null;
+  const eventTriggerState = {
+    enabled: false,          // 由 config 决定，见 apply 末尾
+    phase: 'disabled',       // disabled | pending | attached | disposed
+    attempts: 0,
+    lastError: null,
+    lastAttemptAt: null,
+    attachedAt: null,
+    nextRetryAt: null,
+    retryDelayMs: 0,
+    recovered: 0,
+  };
+
+  function clearEventTriggerRetry() {
+    if (eventTriggerRetryHandle === null) return;
+    try { eventTriggerRetryHandle?.dispose?.(); } catch { /* noop */ }
+    if (typeof eventTriggerRetryHandle === 'number') clearTimeout(eventTriggerRetryHandle);
+    eventTriggerRetryHandle = null;
+    eventTriggerState.nextRetryAt = null;
+  }
+
+  /**
+   * 排一次重试。指数退避 5s→10s→…→60s 封顶，**不设次数上限**：
+   * bus 可能在任何时刻才 active（宿主懒加载/重排），放弃重试就等于回到旧 bug。
+   * 每次重试只做一次同步 `ctx.get` + 可能一次 subscribe，成本可忽略。
+   */
+  function scheduleEventTriggerRetry() {
+    if (disposed || !eventTriggerState.enabled) return;
+    if (typeof ctx.setTimeout !== 'function') return; // 无 timer 注入：留在 pending，由 health() 报红
+    clearEventTriggerRetry();
+    const n = Math.max(1, eventTriggerState.attempts);
+    const wait = Math.min(EVENT_TRIGGER_RETRY_MAX_MS, EVENT_TRIGGER_RETRY_MIN_MS * 2 ** Math.min(6, n - 1));
+    eventTriggerState.retryDelayMs = wait;
+    eventTriggerState.nextRetryAt = new Date(Date.now() + wait).toISOString();
+    eventTriggerRetryHandle = ctx.setTimeout(() => {
+      eventTriggerRetryHandle = null;
+      eventTriggerState.nextRetryAt = null;
+      ensureEventTriggerBridge();
+    }, wait);
+  }
+
+  /** 可用即挂：幂等；已挂上返回 true，取不到 service 就留痕 + 排重试。 */
+  function ensureEventTriggerBridge() {
+    if (!eventTriggerState.enabled || disposed) return false;
+    if (eventBridge && eventBridge.status().attached) return true;
+    const get = (k) => {
+      try { return typeof ctx.get === 'function' ? ctx.get(k) : null; } catch { return null; }
+    };
+    const subscribe = get('agint.eventBus.subscribe');
+    const publish = get('agint.eventBus.publish');
+    const inspect = get('agint.eventBus.inspect');
+    eventTriggerState.attempts += 1;
+    eventTriggerState.lastAttemptAt = new Date().toISOString();
+    if (typeof subscribe !== 'function') {
+      eventTriggerState.phase = 'pending';
+      eventTriggerState.lastError =
+        'agint.eventBus.subscribe 尚不可用（提供方未 active）；事件快路径未挂上，cron 兜底照常';
+      console.warn('[agint-cron:event-trigger] subscribe-unavailable ' + JSON.stringify({
+        attempt: eventTriggerState.attempts,
+        retryInMs: null,
+        reason: eventTriggerState.lastError,
+      }));
+      scheduleEventTriggerRetry();
+      return false;
+    }
+    // 上一次半挂（subscribe 抛错）可能留下部分订阅：先收回再重建，防重复订阅。
+    detachEventBridge();
+    eventBridge = createEventTriggerBridge({
+      runNow: (id) => {
+        const job = jobById.get(id);
+        if (!job) return Promise.resolve({ skipped: true, reason: `no job '${id}'` });
+        if (job.running) return Promise.resolve({ skipped: true, reason: 'running' });
+        return runOne(job);
+      },
+      subscribe,
+      publish: typeof publish === 'function' ? publish : null,
+      inspect: typeof inspect === 'function' ? inspect : null,
+      // 降级必须出声：订阅失败不该静默变成「事件触发好像开着」。
+      log: (event, extra) => {
+        console.warn('[agint-cron:event-trigger] ' + event + ' ' + JSON.stringify(extra ?? {}));
+      },
+    });
+    const attached = eventBridge.attach();
+    if (!attached.attached) {
+      eventTriggerState.phase = 'pending';
+      eventTriggerState.lastError = '订阅调用失败（subscribe 抛错或没有可用 trigger）；cron 兜底照常';
+      console.warn('[agint-cron:event-trigger] 事件快路径未挂上 ⇒ 稍后重试，cron 兜底照常 ' + JSON.stringify({
+        attempt: eventTriggerState.attempts,
+      }));
+      detachEventBridge();
+      scheduleEventTriggerRetry();
+      return false;
+    }
+    clearEventTriggerRetry();
+    eventTriggerState.phase = 'attached';
+    eventTriggerState.lastError = null;
+    eventTriggerState.attachedAt = new Date().toISOString();
+    eventTriggerState.retryDelayMs = 0;
+    eventTriggerState.recovered += Number(attached.recovered) || 0;
+    console.info(`[agint-cron:event-trigger] attached（第 ${eventTriggerState.attempts} 次尝试，recovered=${attached.recovered}）`);
+    return true;
+  }
+
   ctx.effect(() => {
     return () => {
       disposed = true;
+      eventTriggerState.phase = 'disposed';
+      // 重试 timer 与桥上的去抖 timer 一起收回，否则卸载后还会去跑一个不存在的 job。
+      clearEventTriggerRetry();
       // ⛔ 桥上挂着两条订阅和可能待发的去抖 timer。不收回就是野订阅：
       //   进程里还在收事件、还会去 runNow 一个已经不存在的 job。
       detachEventBridge();
@@ -682,31 +803,11 @@ function apply(ctx, config) {
   // 为什么必须显式 enabled===true：`config.eventTrigger` 缺失、空对象、key 写错
   // 一律按「关」处理。少挂一条订阅的成本是零，误开的成本是跑飞一轮全量策展。
   const eventTriggerCfg = config?.eventTrigger ?? {};
-  if (eventTriggerCfg.enabled === true) {
-    const get = (k) => (typeof ctx.get === 'function' ? ctx.get(k) : null);
-    const subscribe = get('agint.eventBus.subscribe');
-    const publish = get('agint.eventBus.publish');
-    const inspect = get('agint.eventBus.inspect');
-    eventBridge = createEventTriggerBridge({
-      runNow: (id) => {
-        const job = jobById.get(id);
-        if (!job) return Promise.resolve({ skipped: true, reason: `no job '${id}'` });
-        if (job.running) return Promise.resolve({ skipped: true, reason: 'running' });
-        return runOne(job);
-      },
-      subscribe: typeof subscribe === 'function' ? subscribe : null,
-      publish: typeof publish === 'function' ? publish : null,
-      inspect: typeof inspect === 'function' ? inspect : null,
-      // 降级必须出声：订阅失败不该静默变成「事件触发好像开着」。
-      log: (event, extra) => {
-        console.warn('[agint-cron:event-trigger] ' + event + ' ' + JSON.stringify(extra ?? {}));
-      },
-    });
-    const attached = eventBridge.attach();
-    if (!attached.attached) {
-      console.warn('[agint-cron:event-trigger] 事件快路径未挂上 ⇒ cron 兜底照常');
-    }
-  }
+  eventTriggerState.enabled = eventTriggerCfg.enabled === true;
+  eventTriggerState.phase = eventTriggerState.enabled ? 'pending' : 'disabled';
+  // apply 期先试一次（bus 若已 active 就当场接上）；接不上不是终点 ——
+  // ensureEventTriggerBridge 会退避重试到挂上为止（见上方状态注释）。
+  if (eventTriggerState.enabled) ensureEventTriggerBridge();
 
   ctx.provide('agint.cron', {
     list() {
@@ -799,6 +900,36 @@ function apply(ctx, config) {
           lastError: err,
         };
       });
+      // 事件快路径的**运行时门禁**（2026-12-03，提案 268d0850 check-A）。
+      //
+      // 判据：patch 里 eventTrigger.enabled=true ⇒ 桥必须 attached，否则这是
+      // 「配置声称开了、实际没通电」的缺陷。生产证据：2026-11-17 → 12-02，
+      // 开关是 true，桥却因挂载期竞态永久 attached=false，16 天无人发现。
+      //
+      // ⛔ 不进 issues、不改 healthy：老板 2026-10-07 拍板 healthy 只看调度时效，
+      //    run-state-accounting.test.mjs 有断言钉着。这里给独立的 `blocking`
+      //    通道 —— 它是**缺陷**不是**告警**，工具面按 ERROR 渲染、metrics 按 0 落点。
+      const bridgeAttached = Boolean(eventBridge && eventBridge.status().attached);
+      const eventTriggerGate = {
+        enabled: eventTriggerState.enabled,
+        attached: bridgeAttached,
+        phase: eventTriggerState.phase,
+        attempts: eventTriggerState.attempts,
+        lastError: eventTriggerState.lastError,
+        lastAttemptAt: eventTriggerState.lastAttemptAt,
+        attachedAt: eventTriggerState.attachedAt,
+        nextRetryAt: eventTriggerState.nextRetryAt,
+        ok: !eventTriggerState.enabled || bridgeAttached,
+      };
+      const blocking = [];
+      if (!eventTriggerGate.ok) {
+        blocking.push({
+          id: 'event-trigger',
+          reason: '事件快路径未挂上（eventTrigger.enabled=true）'
+            + `: phase=${eventTriggerGate.phase} attempts=${eventTriggerGate.attempts}`
+            + `${eventTriggerGate.lastError ? ` lastError=${eventTriggerGate.lastError}` : ''}`,
+        });
+      }
       return {
         healthy: issues.length === 0,
         issues,
@@ -806,6 +937,9 @@ function apply(ctx, config) {
         staleOverdue: issues,
         staleInactive,
         failures,
+        // 缺陷维度（与 issues/failures 并列，互不改写对方语义）。
+        blocking,
+        eventTrigger: eventTriggerGate,
         jobs: status,
       };
     },
@@ -819,6 +953,9 @@ function apply(ctx, config) {
     // 一个只有 attached:false 的 status 会让人去查订阅代码，而原因其实是开关没开。
     eventTrigger: {
       status() {
+        // 运行时挂载状态（attempts / nextRetryAt / phase）是本次修复的重点：
+        // 旧版只回答 attached，人看不出「在等 bus 还是已经放弃还是压根没开」。
+        const runtime = { ...eventTriggerState };
         if (!eventBridge) {
           return {
             generatedAt: new Date().toISOString(),
@@ -826,18 +963,29 @@ function apply(ctx, config) {
             subscribed: 0,
             cronRetained: true,
             triggers: [],
-            reason: 'eventTrigger.enabled !== true ⇒ 事件快路径未启用，cron 兜底照常',
+            ...runtime,
+            reason: eventTriggerState.enabled
+              ? (eventTriggerState.lastError
+                ?? '等待 agint.eventBus 就绪；事件快路径未挂上，cron 兜底照常')
+              : 'eventTrigger.enabled !== true ⇒ 事件快路径未启用，cron 兜底照常',
           };
         }
         const s = eventBridge.status();
-        if (s.attached) return s;
+        if (s.attached) return { ...s, ...runtime, attached: true };
         return {
           ...s,
-          reason: 'agint.eventBus.subscribe 不可用或订阅失败 ⇒ 事件快路径关闭，cron 兜底照常',
+          ...runtime,
+          attached: false,
+          reason: eventTriggerState.lastError
+            ?? 'agint.eventBus.subscribe 不可用或订阅失败 ⇒ 事件快路径关闭，cron 兜底照常',
         };
       },
       triggers() {
         return eventBridge ? eventBridge.status().triggers : [];
+      },
+      /** 排障用：立刻再试一次挂载（不改开关，不影响 cron 兜底）。 */
+      attachNow() {
+        return ensureEventTriggerBridge();
       },
     },
     // 分层策略的运行时诊断面。不是 preset 工具，宿主内可查（含 kill-switch 实况）。

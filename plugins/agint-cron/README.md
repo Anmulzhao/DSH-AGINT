@@ -18,7 +18,8 @@
 |---|---|
 | `cron_list` | 列出所有 job 的调度、上次/下次运行、健康 |
 | `cron_run_now` | 按 id 手动触发某 job（测试/补跑） |
-| `cron_health` | 报告 cron 健康（逾期/错过窗口） |
+| `cron_health` | 报告 cron 健康（逾期/错过窗口）；**含事件快路径缺陷通道**（`blocking`） |
+| `cron_event_trigger_status` | 事件快路径是否挂上：`attached/phase/attempts/lastError/nextRetryAt` + 每个 trigger 的计数 |
 
 ### 默认注册的 job
 
@@ -171,6 +172,37 @@ const h = cron.health();
 >
 > 消费方：`agint-metrics` 据此产出 `cron.staleOverdue` / `cron.staleInactive`
 > 两个指标 key；`agint-evolve` 的周报多一条 `cron.staleInactive` 发现。
+
+### 事件快路径：可用即挂 + 缺陷通道（2026-12-03 起，提案 268d0850）
+
+`config.eventTrigger.enabled === true` 时，本插件把 `skills-change → curator-weekly`、
+`curator.run-completed → evolve-review` 两条事件快路径挂到 `agint.eventBus`。
+
+> **2026-12-03 修的两个真缺陷**（生产证据：`skills-change` 的 deliveries 自
+> 2026-11-17T11:50 起只剩 `agint-curator`，策展事件快路径聋了 16 天）：
+> 1. **挂载期竞态**：旧实现在 `apply` 期只 `ctx.get('agint.eventBus.subscribe')` 一次。
+>    宿主里 event-bus 的 provide 可能晚于本插件 apply ⇒ 取到 null ⇒ 桥永久
+>    `attached:false`，只有一行 `console.warn`，**不重试**。
+>    现在改成退避重试（5s→10s→…→60s 封顶，直到挂上）+ 状态外露；重试幂等
+>    （先 dispose 再重建，不重复订阅）。范式与 `agint-diagnosis` 的订阅重试同源。
+> 2. **失效不可观测**：`health()` 新增第三个通道 `blocking`（缺陷，不是告警）：
+
+| 字段 | 装什么 | 决定 `healthy` 吗 |
+|---|---|---|
+| `blocking` | 配置声称开了、实际没通电（如 `eventTrigger.enabled=true` 但桥未挂上） | ❌ 否（独立通道） |
+| `eventTrigger` | `{enabled, attached, phase, attempts, lastError, nextRetryAt, ok}` | ❌ 否 |
+
+```js
+const h = cron.health();
+// h.blocking[0] // { id:'event-trigger', reason:'事件快路径未挂上（eventTrigger.enabled=true）…' }
+// h.eventTrigger.phase   // 'disabled' | 'pending' | 'attached'
+```
+
+工具面 `cron_health` 把 `blocking` 渲染成 `✗ ERROR`（与 `!` 逾期、`x` 失败分开）；
+`cron_event_trigger_status` 给完整读数；`agint-metrics` 落 `cron.eventTriggerAttached`
+（1/0，**未启用时不落点** —— 没开不等于坏了）。
+静态侧另有 `bin/check-event-trigger-config.mjs`（已接 `plugin-check.sh` 阻断）：
+patch 里的开关被删/被关、或重试护栏被删回一次性 attach，都会让它红。
 
 ## 加载
 
