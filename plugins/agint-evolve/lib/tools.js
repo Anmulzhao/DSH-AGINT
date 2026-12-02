@@ -35,6 +35,10 @@ const FINDING = {
     level: { required: true, type: 'string' },
     key: { required: true, type: 'string' },
     message: { required: true, type: 'string' },
+    // 2026-12-02：结构化事实（自动提案的输入：列表、通道名、年龄天数等）。
+    // 可选 —— 不是所有 finding 都有；但**必须声明**，因为 DSH 是 strict 校验：
+    // 多一个未声明的字段，整条工具输出会被判失败（2026-10-27 实测过一次）。
+    detail: { type: 'object', additionalProperties: true },
   },
 };
 
@@ -59,10 +63,26 @@ function apply(ctx) {
           bytes: { required: true, type: 'integer' },
           findings: { required: true, type: 'array', items: FINDING },
           snapshotCollectedAt: { required: true, type: 'string' },
+          // 2026-12-02（A1）：本轮 findings → 提案的真实结果。必填 ——
+          // 「提了没有、跳过了什么」是复盘结论的一部分，不能只留在日记里。
+          autoPropose: {
+            required: true, type: 'object', additionalProperties: false,
+            properties: {
+              enabled: { required: true, type: 'boolean' },
+              dryRun: { required: true, type: 'boolean' },
+              created: { required: true, type: 'array', items: { type: 'object', additionalProperties: true } },
+              planned: { required: true, type: 'array', items: { type: 'object', additionalProperties: true } },
+              skipped: { required: true, type: 'array', items: { type: 'object', additionalProperties: true } },
+            },
+          },
         },
       },
       render: (_a, v) => [
-        { type: 'text', text: `evolve_review: 已写入 ${v.path}（${v.bytes} 字节）\n自动发现 ${v.findings.length} 项：\n${v.findings.map((f) => `  [${f.level}] ${f.message}`).join('\n')}` },
+        {
+          type: 'text',
+          text: `evolve_review: 已写入 ${v.path}（${v.bytes} 字节）\n自动发现 ${v.findings.length} 项：\n${v.findings.map((f) => `  [${f.level}] ${f.message}`).join('\n')}`
+            + `\n自动提案：${v.autoPropose?.enabled === false ? '未启用' : v.autoPropose?.dryRun ? 'dry-run' : `新建 ${v.autoPropose?.created?.length ?? 0} 条 / 跳过 ${v.autoPropose?.skipped?.length ?? 0} 条`}`,
+        },
       ],
     },
     execute(args) {

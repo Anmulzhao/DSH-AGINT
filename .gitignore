@@ -38,6 +38,10 @@ secrets/
 # 安装临时产物
 install/.tmp/
 
+# 跑测试的临时目录（bin/run-tests.mjs 会把 TMPDIR 指到这里；
+# 系统 /tmp 在有些机器上是 10M tmpfs，指过去会大面积 ENOSPC 假红）
+.tmp-test/
+
 # 智进帧生成物（tools/zhijin-frames/render.cjs 产出，可随时重跑重建）
 tools/zhijin-frames/dist/
 tools/zhijin-frames/dist-*/

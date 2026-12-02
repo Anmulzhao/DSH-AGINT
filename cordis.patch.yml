@@ -369,6 +369,12 @@
             #   ⛔ 只能写成 !!js 标量；反引号模板字面量让整份 patch 解析失败（2026-10-20 根因）。
             #   （`!!js` 后加反引号会把字符串变成 " … " 拼接，js-yaml 认不出 js 标签。）
             evalAttributionPath: !!js "(process.env.AGINT_REPO_ROOT || (process.env.HOME + '/projects/DSH/DSH-AGINT')) + '/eval/attribution/fail-attribution.json'"
+            # 2026-12-02（A2 → A1）：全仓测试的 known-red 归属清单，由 bin/run-tests.mjs
+            #   维护。它是「长期红测试 → 自动提案」这条通道的输入源：清单里的 since
+            #   超过 autoPropose.knownRedStaleDays（默认 14 天）就会被周复盘提成提案。
+            #   与上一行同款写法：机器私有路径不入库，表达式每次加载现算。
+            #   ⛔ 解析不到时不要塞假路径 —— 缺席会让周报印「未采到」，那是对的。
+            knownRedPath: !!js "(process.env.AGINT_REPO_ROOT || (process.env.HOME + '/projects/DSH/DSH-AGINT')) + '/test/known-red.json'"
             # 2026-12-01 删桥：原 scheduleBridge 块（批准后建 agint-proposal:<id> 的 dsh
             #   自动化任务）已移除。实测该任务只是到点拉起一个 agent 会话再调回 executor
             #   的 tick(force:true)：① 每次点火烧一个会话（实测 21 次工具调用 / 11 分钟）；

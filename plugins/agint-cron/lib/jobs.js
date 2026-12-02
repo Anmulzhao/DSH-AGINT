@@ -200,7 +200,12 @@ export const defaultJobs = [
       const evolve = services['agint.evolve'];
       if (!evolve) throw new Error('evolve-review: agint.evolve not available');
       const result = await evolve.writeReview({});
-      return { path: result.path, findings: result.findings.length, collectedAt: result.snapshotCollectedAt };
+      return { path: result.path, findings: result.findings.length, collectedAt: result.snapshotCollectedAt,
+        // 2026-12-02：自动提案的实际结果要能从这里读出来 ——
+        // 「复盘跑了但提案池还是空的」只有这两个数字能分清是没东西提还是提失败了。
+        autoCreated: result.autoPropose?.created?.length ?? 0,
+        autoSkipped: result.autoPropose?.skipped?.length ?? 0,
+        autoEnabled: result.autoPropose?.enabled !== false };
     },
   },
   {

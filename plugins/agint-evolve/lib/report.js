@@ -10,10 +10,30 @@
  * (归类) skeleton. Phase 3 (提案) happens in the model via evolve_propose.
  */
 
+const DAY_MS = 86400_000;
+
+/**
+ * 距今天数（向下取整）。解析不出来返回 `null` —— ⛔ 不返回 0：
+ * 「不知道多久」与「刚刚」在报告里长得一样，但一个该催、一个不该催。
+ *
+ * @param {string} iso
+ * @param {number} nowMs
+ * @returns {number|null}
+ */
+function daysSince(iso, nowMs) {
+  const t = Date.parse(String(iso ?? ''));
+  if (!Number.isFinite(t) || !Number.isFinite(nowMs)) return null;
+  return Math.floor((nowMs - t) / DAY_MS);
+}
+
 /** One finding: level ok|info|warn, machine key, human message. */
 export function findingsFromSnapshot(snapshot) {
   const out = [];
   const s = snapshot ?? {};
+  // 「多久没动」类判据统一用快照时刻当 now：报告是**某一时刻**的切片，
+  // 用 Date.now() 会让同一份快照在不同时间渲染出不同结论。
+  const nowMs = Date.parse(String(s.collectedAt ?? ''));
+  const thresholds = s.thresholds ?? {};
 
   // ---- cron: blind spots (the 21-day blind-spot accident guard) ----
   const cron = s.cron;
@@ -85,6 +105,35 @@ export function findingsFromSnapshot(snapshot) {
         });
       }
     }
+    // 采集滞留（2026-12-02）：五条线停摆 23 天却「指标全绿 —— 只是没数据」那次事故的
+    // 复盘结论是：**没有数据**与**没有问题**必须能被分开看见。
+    // ⛔ 本判据故意做得粗（固定天数阈值 + 从未采集 + 报错），精判据在
+    //   `input-gateway-watchdog`（按各通道设计周期算 5 倍 + 6h 宽限）。
+    //   这里只负责「让周报也看得见」，不替代看门狗 —— 两处判据不一致时以看门狗为准。
+    const staleDays = thresholds.ingestStaleDays ?? 7;
+    const stale = [];
+    for (const ch of channels) {
+      if (ch.enabled === false) continue;
+      const fetched = Number(ch.counters?.fetchCount ?? 0);
+      if (fetched === 0) {
+        stale.push({ id: ch.channelId, why: '已启用但从未采集（fetchCount=0）' });
+        continue;
+      }
+      const lag = daysSince(ch.lastFetchAt, nowMs);
+      if (lag !== null && lag >= staleDays) {
+        stale.push({ id: ch.channelId, why: `上次采集在 ${lag} 天前（阈值 ${staleDays} 天）` });
+        continue;
+      }
+      if (ch.lastError) stale.push({ id: ch.channelId, why: `最近报错：${String(ch.lastError).slice(0, 80)}` });
+    }
+    if (stale.length > 0) {
+      out.push({
+        level: 'warn',
+        key: 'ingest.stale',
+        message: `采集通道滞留 ${stale.length} 条：${stale.map((x) => x.id).join(' / ')} —— 停摆不会报错，只会「没有新数据」`,
+        detail: { facts: stale },
+      });
+    }
     const sec = ig.security;
     if (sec && typeof sec.ruleCount === 'number' && sec.ruleCount > 0) {
       const flagged = channels.reduce((acc, c) => acc + (c.counters?.securityFlagged ?? 0), 0);
@@ -143,10 +192,61 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
+  // ---- 测试：长期红的归属（2026-12-02，A2 的产物是本条的输入源）----
+  // 判据是「红了多久 + 有没有人认领」，**不是**「红了几条」：
+  // 新坏的东西由 `bin/run-tests.mjs` 的门禁当场拦（新增红即 exit 1），周报只负责
+  // 那种「红了很久、既没人修也没人标」的静默欠账 —— 这正是路线图里
+  // 「不允许无主红测试常驻」那条待办要落地的形式。
+  // ⛔ 负控制（disposition=expected）跳过：它红是正确状态，催它等于教人改松判据。
+  const kr = s.knownRed;
+  const krStaleDays = thresholds.knownRedStaleDays ?? 14;
+  if (kr && Array.isArray(kr.entries)) {
+    const facts = [];
+    for (const e of kr.entries) {
+      if (e.disposition === 'expected') continue;
+      const unowned = !e.disposition || e.disposition === 'unclassified' || !String(e.reason ?? '').trim();
+      const ageDays = daysSince(e.since, nowMs);
+      // since 缺失 ⇒ 按「不知道多久」处理，算作待办：不知道比知道更该被看一眼。
+      const overdued = ageDays === null || ageDays >= krStaleDays;
+      // 已认领的 env 类不催：它在别的机器上是绿的，催只会教人删判断。
+      if (e.disposition === 'env' && !unowned) continue;
+      if (!unowned && !overdued) continue;
+      facts.push({
+        file: e.file,
+        test: e.test,
+        disposition: e.disposition ?? 'unclassified',
+        since: e.since ?? null,
+        owner: e.owner ?? '',
+        ageDays,
+      });
+    }
+    if (facts.length > 0) {
+      const unownedCount = facts.filter((f) => f.disposition === 'unclassified').length;
+      const maxAge = Math.max(...facts.map((f) => f.ageDays ?? 0));
+      out.push({
+        level: 'warn',
+        key: 'tests.knownRed',
+        message: `已知红测试 ${facts.length} 条超期未处置（最长 ${maxAge} 天${unownedCount ? `，其中 ${unownedCount} 条无主` : ''}）—— 红了不修也不标，等于长期噪音`,
+        detail: { facts },
+      });
+    }
+  } else if (s.knownRedUnresolved) {
+    // 三态诚实：没采到不等于「0 条红」。部署位常解析不到仓库的 test/ 目录。
+    const why = s.knownRedReason === 'path'
+      ? '`knownRedPath` 未解析（插件不在仓库布局内）'
+      : s.knownRedReason === 'parse'
+        ? '基线文件存在但解析失败'
+        : '基线文件不存在（还没跑过 `bin/run-tests.mjs --update-baseline`）';
+    out.push({
+      level: 'info',
+      key: 'tests.knownRed.noSource',
+      message: `红测试清单未采到：${why} —— 这不等于「没有红测试」`,
+    });
+  }
+
   if (out.length === 0) out.push({ level: 'ok', key: 'all.healthy', message: '未发现明显问题' });
   return out;
 }
-
 /** Row of the snapshot table: [域, 值描述]. */
 function snapshotRow(key, value) {
   return `| ${key} | ${value} |`;
@@ -213,6 +313,10 @@ function renderSnapshotTable(s) {
     const flagged = chs.reduce((acc, c) => acc + (c.counters?.securityFlagged ?? 0), 0);
     const sec = ig.security ?? {};
     rows.push(snapshotRow('外部信号', chs.length + ' 个 Channel，累计产出 ' + emitted + ' 条信号；security 命中 ' + flagged + ' 条（action=' + (sec.action ?? '-') + '，' + (sec.ruleCount ?? 0) + ' 条规则）'));
+  }
+  if (s.knownRed) {
+    const n = Array.isArray(s.knownRed.entries) ? s.knownRed.entries.length : 0;
+    rows.push(snapshotRow('测试', `${n} 条已登记的已知红${s.knownRed.updatedAt ? `（基线更新于 ${s.knownRed.updatedAt.slice(0, 10)}）` : ''}`));
   }
   if (rows.length === 0) rows.push(snapshotRow('数据源', '全部不可用——检查 host 服务是否已挂载'));
   return rows.join('\n');
@@ -383,7 +487,80 @@ export function renderOracleCalibration(lines, data) {
   lines.push('> 取「本周期**实际动手处理**的最丑维度」，不是「读数上看起来最糟的」。');
 }
 
-export function buildReport({ date, snapshot, findings, notes }) {
+/**
+ * 渲染「长期红测试」章节（2026-12-02，A2 产物的人读面）。
+ *
+ * ⛔ 三态诚实（与 A4 归因章同一纪律）：
+ *   - 清单没采到（路径没解析 / 文件不存在 / 文件坏了）⇒ 明写原因，**不印「0 条红」**
+ *   - 采到但 0 条 ⇒ 印「0 条」，这是事实
+ *   - 采到 N 条 ⇒ 按归属分桶印出来，无主的单列
+ *
+ * @param {string[]} lines
+ * @param {object|null|undefined} kr snapshot.knownRed
+ * @param {{reason?: string}} [opts]
+ */
+export function renderKnownRed(lines, kr, opts = {}) {
+  if (!kr) {
+    const why = opts.reason === 'path'
+      ? '`knownRedPath` 未解析（插件不在仓库布局内）'
+      : opts.reason === 'parse'
+        ? '基线文件存在但解析失败'
+        : '基线文件不存在（还没跑过 `bin/run-tests.mjs --update-baseline`）';
+    lines.push(`- 红测试清单**未采到**：${why}。`);
+    lines.push('  ⛔ 这不等于「0 条红测试」—— 没采到与没有，两回事。补齐方式见 `bin/run-tests.mjs`。');
+    return;
+  }
+  const entries = Array.isArray(kr.entries) ? kr.entries : [];
+  if (entries.length === 0) {
+    lines.push('- **0 条红测试**（`test/known-red.json` 为空，全仓绿）。');
+    return;
+  }
+  const by = { fix: 0, 'known-red': 0, env: 0, expected: 0, unclassified: 0 };
+  for (const e of entries) by[e.disposition in by ? e.disposition : 'unclassified'] += 1;
+  lines.push(`- 基线登记 **${entries.length}** 条红：要修 ${by.fix} / 已知缺陷 ${by['known-red']} / 环境 ${by.env}`
+    + ` / 负控制 ${by.expected}${by.unclassified ? ` / **无主 ${by.unclassified}**` : ''}。`);
+  lines.push('');
+  lines.push('| 文件 | 用例 | 归属 | since | owner |');
+  lines.push('|---|---|---|---|---|');
+  for (const e of entries.slice(0, 25)) {
+    lines.push(`| ${e.file} | ${String(e.test).slice(0, 42)} | ${e.disposition ?? 'unclassified'} | ${e.since ?? '-'} | ${e.owner || '-'} |`);
+  }
+  if (entries.length > 25) lines.push(`| … | 其余 ${entries.length - 25} 条见 \`test/known-red.json\` | | | |`);
+  if (by.unclassified > 0) {
+    lines.push('');
+    lines.push('> ⚠ **有无主红**：无主 = 既没人修也没人标。路线图「不允许无主红测试常驻」说的就是这个状态，'
+      + '`bin/run-tests.mjs` 会因此判红（退出码 1）。');
+  }
+}
+
+/**
+ * 渲染「自动提案」章节。写的是**这一轮实际发生了什么**（建了几条 / 跳过几条及原因），
+ * 不是「计划做什么」—— 计划写进报告、动作失败，是最难查的一类假绿。
+ */
+export function renderAutoPropose(lines, auto) {
+  if (!auto || auto.enabled === false) {
+    lines.push('- 自动提案**未启用**（`autoPropose.enabled=false`）—— 本轮 findings 只进报告，不进提案池。');
+    return;
+  }
+  const created = Array.isArray(auto.created) ? auto.created : [];
+  const planned = Array.isArray(auto.planned) ? auto.planned : [];
+  const skipped = Array.isArray(auto.skipped) ? auto.skipped : [];
+  if (auto.dryRun) {
+    lines.push(`- **dry-run**：本轮应提 ${planned.length} 条，未落库。`);
+    for (const p of planned) lines.push(`  - [${p.key}] ${p.title}`);
+    for (const s of skipped) lines.push(`  - 跳过 [${s.key}]：${s.reason}`);
+    return;
+  }
+  lines.push(`- 本轮新建 **${created.length}** 条，跳过 **${skipped.length}** 条。`);
+  for (const c of created) lines.push(`  - ✅ [${c.key}] ${c.title}（id=${String(c.id).slice(0, 8)}，status=proposed）`);
+  for (const s of skipped) lines.push(`  - ⏭ [${s.key}] ${s.reason}`);
+  if (created.length === 0 && planned.length === 0) {
+    lines.push('  - ℹ️ 没有可成案的 finding（白名单内的探针都没触发）。这**不是**「系统健康」，');
+    lines.push('    只是「这一轮没有需要成案的东西」—— 健康与否看上面「二、自动发现」。');
+  }
+}
+
+export function buildReport({ date, snapshot, findings, notes, auto }) {
   const d = String(date ?? new Date().toISOString().slice(0, 10));
   const collectedAt = snapshot?.collectedAt ? String(snapshot.collectedAt) : new Date().toISOString();
   const lines = [];
@@ -434,6 +611,14 @@ export function buildReport({ date, snapshot, findings, notes }) {
   } else {
     lines.push('- 输入网关未挂载或不可用（agint-input-gateway 未提供 getStatus）。');
   }
+  lines.push('');
+  lines.push('## 二·D、长期红测试（归属清单）');
+  lines.push('');
+  renderKnownRed(lines, snapshot?.knownRed, { reason: snapshot?.knownRedReason });
+  lines.push('');
+  lines.push('## 二·E、自动提案（findings → 提案池）');
+  lines.push('');
+  renderAutoPropose(lines, auto);
   lines.push('');
   lines.push('## 三、改进提案');
   lines.push('');

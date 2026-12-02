@@ -30,6 +30,9 @@ import { fileURLToPath } from 'node:url';
 import { defineDomain } from '@deepseek-ai/dsh-storage-domain';
 import { z } from 'zod';
 import { findingsFromSnapshot, buildReport } from './report.js';
+// 2026-12-02：findings → 提案草稿（纯函数）。⛔ 它不提交任何东西 ——
+// 提交与否由 writeReview 里的去重 / 冷却 / 配额决定，别把策略挪进这个模块。
+import { buildDrafts, chooseDrafts, AUTO_SOURCE_PREFIX } from './auto-propose.js';
 // W8-3 审批凭据：纯函数模块，无外部依赖。
 // ⛔ 不要改成从 agint-evolution-driver import —— 跨插件源码 import 在部署位会 ENOENT。
 import { grantMandate, checkMandate } from './mandate.js';
@@ -77,6 +80,28 @@ const Config = z.object({
   //    原因见 docs：那条任务到点只是拉起一个 agent 会话再调回 executor 的 tick
   //    （且 force 穿透环境熔断），成本高、不替代轮询、还够不到队列不变量。
   //    残留配置写在这里不会报错（zod 默认剥离未知键），但已无任何行为。
+  //
+  // 2026-12-02（A1）：**findings 自动转提案**。修的是「周复盘只写 md，没人读就零输入」——
+  //   2026-11-29 提案池清零、evolution-cycle 连续 skipped=true/poolSize=0 的机制层根因。
+  //   ⛔ 出厂默认只开「白名单 + 每周 3 条 + 30 天冷却」，不是全量自动提案：
+  //      自动成案的成本是占用人的审批带宽，宁可少提。
+  autoPropose: z.object({
+    enabled: z.boolean().default(true),
+    // 只算账不落库：想在真机上先看一周会提什么，用这个。
+    dryRun: z.boolean().default(false),
+    weeklyCap: z.number().int().min(0).max(20).default(3),
+    cooldownDays: z.number().int().min(1).max(365).default(30),
+    // 「红多久算长期」—— 与 test/known-red.json 的 since 配合。小于 14 天的新红由
+    // bin/run-tests.mjs 的门禁当场拦，不需要周报再催一遍。
+    knownRedStaleDays: z.number().int().min(1).max(365).default(14),
+    // 采集通道「多久不采算滞留」。⛔ 粗判据：精判据在 input-gateway-watchdog
+    // （按各通道设计周期算 5 倍 + 6h 宽限），两处不一致时以看门狗为准。
+    ingestStaleDays: z.number().int().min(1).max(90).default(7),
+  }).default({}),
+  // A2 产物路径：全仓测试的 known-red 归属清单（bin/run-tests.mjs 维护）。
+  // 与 evalAttributionPath 同款：部署位祖先里没有 test/ ⇒ 必须显式给，
+  // 否则 knownRedUnresolved=true，周报明写「未采到」而不是「0 条红」。
+  knownRedPath: z.string().min(1).optional(),
 });
 
 /**
@@ -440,6 +465,23 @@ function apply(ctx, config) {
       ? resolve(autoRoot, 'eval', 'attribution', 'fail-attribution.json')
       : null;
 
+  // A1：自动提案的三个参数（出厂值在 schema 里，这里只做落地归一）。
+  const AUTO = {
+    enabled: config.autoPropose?.enabled !== false,
+    dryRun: config.autoPropose?.dryRun === true,
+    weeklyCap: Math.max(0, Number(config.autoPropose?.weeklyCap ?? 3) || 0),
+    cooldownDays: Math.max(1, Number(config.autoPropose?.cooldownDays ?? 30) || 30),
+    knownRedStaleDays: Math.max(1, Number(config.autoPropose?.knownRedStaleDays ?? 14) || 14),
+    ingestStaleDays: Math.max(1, Number(config.autoPropose?.ingestStaleDays ?? 7) || 7),
+  };
+  // A2 产物路径。与 evalAttributionPath 同一条纪律：config 优先，其次按仓库根推。
+  // ⛔ 推不出来就置 null，让周报印「未采到」，绝不当成「0 条红」。
+  const knownRedPath = config.knownRedPath
+    ? resolve(config.knownRedPath)
+    : autoRoot
+      ? resolve(autoRoot, 'test', 'known-red.json')
+      : null;
+
   // ---- storage domain (double-sentinel pattern, K4/K8) ----
   let domain = null;
   let domainError = null;
@@ -799,6 +841,49 @@ function apply(ctx, config) {
     const inputGateway = ctx.get('agint.inputGateway');
 
     const snapshot = { collectedAt: nowIso() };
+    // 阈值随快照走：report.js 是纯函数，不该去读插件配置。
+    snapshot.thresholds = {
+      knownRedStaleDays: AUTO.knownRedStaleDays,
+      ingestStaleDays: AUTO.ingestStaleDays,
+    };
+
+    // A2 产物：全仓测试的 known-red 归属清单。三态必须分开（沿用 A4 的纪律）：
+    //   ① 路径没解析出来（部署位不在仓库布局内）  ② 文件不存在（还没建基线）
+    //   ③ 文件坏了（parse 失败）
+    // 三者都不等于「0 条红测试」—— 混成一个「未采到」会把运维引去查错地方。
+    if (!knownRedPath) {
+      snapshot.knownRedUnresolved = true;
+      snapshot.knownRedReason = 'path';
+    } else {
+      const raw = await safe(() => readFile(knownRedPath, 'utf8'));
+      if (typeof raw !== 'string' || raw.trim() === '') {
+        snapshot.knownRedUnresolved = true;
+        snapshot.knownRedReason = 'missing';
+      } else {
+        try {
+          const parsed = JSON.parse(raw);
+          const entries = Array.isArray(parsed?.entries) ? parsed.entries : [];
+          // 只搬周报要用的字段：清单是给人读的，别把脚本内部字段带进渲染层。
+          snapshot.knownRed = {
+            updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : null,
+            entries: entries.map((e) => ({
+              file: String(e?.file ?? ''),
+              test: String(e?.test ?? ''),
+              disposition: typeof e?.disposition === 'string' ? e.disposition : 'unclassified',
+              reason: String(e?.reason ?? ''),
+              owner: String(e?.owner ?? ''),
+              since: typeof e?.since === 'string' ? e.since : null,
+            })),
+          };
+        } catch (parseErr) {
+          snapshot.knownRedUnresolved = true;
+          snapshot.knownRedReason = 'parse';
+          try {
+            ctx.logger?.warn?.('evolve: known-red 基线解析失败', { path: knownRedPath, error: parseErr?.message });
+          } catch { /* noop */ }
+        }
+      }
+    }
 
     if (memory && typeof memory.stats === 'function') snapshot.memory = await safe(() => memory.stats());
 
@@ -1099,6 +1184,76 @@ function apply(ctx, config) {
     return updated;
   }
 
+  // ── A1：findings → 提案（2026-12-02）─────────────────────────────────────
+  //
+  // ## 补的是哪个洞
+  // 周复盘一直在产 findings，但 findings 只会被打印进 md，然后**等某个会话读到报告、
+  // 再手动调 evolve_propose**。没人读 = 零输入：2026-11-29 提案池清零后，
+  // evolution-cycle 连续跑出 `skipped=true / poolSize=0`，闭环空转但没人看见。
+  // 断的不是门（门拦截审计 0 条），是「发现 → 提案」这一跳没有机器通道。
+  //
+  // ## 红线
+  //   - **不自批**：建出来的提案 status 恒为 proposed，审批仍归人。
+  //   - **不阻断报告**：提案层任何异常只降级成 `skipped` + 日志，
+  //     复盘报告照写 —— 报告本身是审计证据，不能被下游故障连坐。
+  //   - **可解释的跳过**：每条 skipped 都带原因（池中已有 / 冷却中 / 配额用尽 / 创建失败）。
+  //     静默跳过会让「没东西可提」与「提了被过滤」分不清。
+  async function autoProposeFromFindings(findings, { dryRun = AUTO.dryRun } = {}) {
+    const base = { enabled: AUTO.enabled, dryRun, created: [], planned: [], skipped: [] };
+    if (!AUTO.enabled) {
+      base.skipped.push({ key: '*', reason: 'autoPropose.enabled=false' });
+      return base;
+    }
+    const drafts = buildDrafts(findings);
+    if (drafts.length === 0) return base;
+
+    let existing = [];
+    try {
+      existing = await svc.listProposals();
+    } catch (err) {
+      // 读不到提案表就没法去重 ⇒ 宁可这一轮不提，也不能靠猜重复提交。
+      base.skipped = drafts.map((d) => ({ key: d.key, reason: `读提案表失败：${err?.message ?? err}` }));
+      return base;
+    }
+
+    const plan = chooseDrafts(drafts, {
+      existing,
+      weeklyCap: AUTO.weeklyCap,
+      cooldownDays: AUTO.cooldownDays,
+    });
+    base.skipped = plan.skipped;
+    if (dryRun) {
+      base.planned = plan.create.map((d) => ({ key: d.key, title: d.title, source: d.source }));
+      return base;
+    }
+
+    for (const d of plan.create) {
+      try {
+        const rec = await svc.propose({
+          title: d.title,
+          body: d.body,
+          category: d.category,
+          source: d.source,
+          assumedBy: d.assumedBy,
+        });
+        base.created.push({ id: rec.id, key: d.key, title: rec.title });
+      } catch (err) {
+        base.skipped.push({ key: d.key, reason: `创建失败：${err?.message ?? err}` });
+      }
+    }
+    if (base.created.length) {
+      try {
+        ctx.logger?.info?.('evolve: 周复盘自动提案', {
+          created: base.created.map((c) => c.key),
+          skipped: base.skipped.length,
+          cap: AUTO.weeklyCap,
+          source: AUTO_SOURCE_PREFIX,
+        });
+      } catch { /* noop */ }
+    }
+    return base;
+  }
+
   // ---- service ----
   const svc = {
     dataSnapshot,
@@ -1108,7 +1263,10 @@ function apply(ctx, config) {
       const snapshot = await dataSnapshot();
       const findings = findingsFromSnapshot(snapshot);
       const date = String(opts.date ?? new Date().toISOString().slice(0, 10));
-      const markdown = buildReport({ date, snapshot, findings, notes: opts.notes });
+      // 先算自动提案（创建与否），再渲染报告 —— 报告要写「这次提了/没提」的真话，
+      // 不能先写「将提 3 条」再失败。⛔ 顺序不可调。
+      const auto = await autoProposeFromFindings(findings, { dryRun: opts.dryRun });
+      const markdown = buildReport({ date, snapshot, findings, notes: opts.notes, auto });
 
       await mkdir(root, { recursive: true });
       const base = `${date}-周复盘.md`;
@@ -1120,7 +1278,7 @@ function apply(ctx, config) {
       }
       await writeFile(join(root, rel), markdown, 'utf8');
       const info = await stat(join(root, rel));
-      return { path: rel, bytes: info.size, findings, snapshotCollectedAt: snapshot.collectedAt };
+      return { path: rel, bytes: info.size, findings, snapshotCollectedAt: snapshot.collectedAt, autoPropose: auto };
     },
 
     async listReviews() {
