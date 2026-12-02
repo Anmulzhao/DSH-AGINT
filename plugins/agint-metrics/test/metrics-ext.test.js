@@ -15,10 +15,11 @@ import {
 
 // 基础块从 13 涨到 15：2026-11-08（提案 cdf41d63）把 cron.staleJobs 拆成
 // staleOverdue + staleInactive 两维度（汇总 key 保留，故净增 2）。
-test('METRIC_DEFS = 基础 15 + 扩展 7 = 22，且新 key 全部在册', () => {
-  assert.equal(METRIC_DEFS_BASE.length, 15);
+// 15 → 16：2026-12-03（提案 268d0850）新增 cron.eventTriggerAttached（事件快路径通电读数）。
+test('METRIC_DEFS = 基础 16 + 扩展 7 = 23，且新 key 全部在册', () => {
+  assert.equal(METRIC_DEFS_BASE.length, 16);
   assert.equal(METRIC_DEFS_EXT.length, 7);
-  assert.equal(METRIC_DEFS.length, 22);
+  assert.equal(METRIC_DEFS.length, 23);
   const keys = METRIC_DEFS.map((d) => d.key);
   for (const k of [
     'autocreate.candidatesRejected', 'skills.totalBytes',
@@ -27,8 +28,8 @@ test('METRIC_DEFS = 基础 15 + 扩展 7 = 22，且新 key 全部在册', () => 
   ]) {
     assert.ok(keys.includes(k), `missing metric key ${k}`);
   }
-  // 基础 15 key 不受扩展影响（引用同一数组元素，顺序保持）
-  assert.deepEqual(METRIC_DEFS.slice(0, 15), METRIC_DEFS_BASE);
+  // 基础 16 key 不受扩展影响（引用同一数组元素，顺序保持）
+  assert.deepEqual(METRIC_DEFS.slice(0, 16), METRIC_DEFS_BASE);
 });
 
 test('computeMetricsExt：三个 source 全健康时 7 key 齐全', async () => {

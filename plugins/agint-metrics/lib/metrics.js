@@ -38,6 +38,10 @@ export const METRIC_DEFS_BASE = [
   { key: 'cron.staleOverdue', label: '定时任务过期未跑数', unit: 'count', source: 'cron' },
   { key: 'cron.staleInactive', label: '定时任务久未活动数', unit: 'count', source: 'cron' },
   { key: 'cron.maxOverdueDays', label: '最大任务逾期天数', unit: 'days', source: 'cron' },
+  // 2026-12-03（提案 268d0850）：事件快路径是否通电。1=attached，0=配置开着但没挂上。
+  // 为什么要一个独立 key：这是「配置声称开了、实际没通电」的缺陷，不是调度时效问题，
+  // 塞进 cron.staleOverdue 会让两个维度互相污染。生产事故：桥聋了 16 天无人发现。
+  { key: 'cron.eventTriggerAttached', label: '事件快路径已挂上（1/0）', unit: 'bool', source: 'cron' },
   { key: 'rules.hits', label: '门禁命中总数', unit: 'count', source: 'rules' },
   { key: 'rules.blocked', label: '门禁阻断/询问数', unit: 'count', source: 'rules' },
   { key: 'rules.adherencePct', label: '门禁遵守率', unit: 'pct', source: 'rules' },
@@ -115,6 +119,20 @@ export async function computeMetrics(sources) {
       const jobs = Array.isArray(health.jobs) ? health.jobs : [];
       const maxOverdueMs = jobs.reduce((m, j) => Math.max(m, j?.overdueMs ?? 0), 0);
       push('cron.maxOverdueDays', round(maxOverdueMs / 86_400_000, 1), { jobs: jobs.length });
+
+      // 事件快路径（2026-12-03，提案 268d0850）：enabled=true 才落点。
+      // ⛔ 未启用是**设计默认**（默认关闭），写 0 会把「没开」误报成「坏了」；
+      //    三态纪律：没测/没开 ≠ 0。判据直接读服务出口，不从 health 反推。
+      try {
+        const et = typeof cron.eventTrigger?.status === 'function' ? cron.eventTrigger.status() : null;
+        if (et && et.enabled === true) {
+          push('cron.eventTriggerAttached', et.attached === true ? 1 : 0, {
+            phase: et.phase ?? null,
+            attempts: et.attempts ?? null,
+            lastError: et.lastError ?? null,
+          });
+        }
+      } catch { /* source unhealthy → skip */ }
     } catch { /* source unhealthy → skip */ }
   }
 

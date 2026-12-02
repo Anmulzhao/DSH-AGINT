@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { computeMetrics, METRIC_DEFS, UNCOLLECTED } from '../lib/metrics.js';
 
 const fakeCron = {
+  // 2026-12-03（提案 268d0850）：事件快路径读数走独立服务出口，不从 health 反推。
+  eventTrigger: { status: () => ({ enabled: true, attached: true, phase: 'attached', attempts: 1 }) },
   health: () => ({
     healthy: false,
     issues: [{ id: 'memory-decay', reason: 'overdue by 30240 min' }],
@@ -73,6 +75,13 @@ test('computeMetrics with all sources returns expected values', async () => {
   assert.equal(byKey.get('cron.staleOverdue').value, 1, '过期未跑维度');
   assert.equal(byKey.get('cron.staleInactive').value, 1, '久未活动维度');
   assert.equal(byKey.get('cron.maxOverdueDays').value, 21); // 30240 min = 21 days
+  assert.equal(byKey.get('cron.eventTriggerAttached').value, 1, '事件快路径已挂上');
+  // 未启用时**不落点**（三态纪律：没开 ≠ 坏了）
+  const off = await computeMetrics({ cron: { health: () => ({ healthy: true, issues: [], jobs: [] }), eventTrigger: { status: () => ({ enabled: false, attached: false }) } } });
+  assert.ok(!off.map((r) => r.key).includes('cron.eventTriggerAttached'), '未启用不得写 0');
+  // 启用但没挂上 => 0，且是缺陷不是「没测过」
+  const deaf = await computeMetrics({ cron: { health: () => ({ healthy: true, issues: [], jobs: [] }), eventTrigger: { status: () => ({ enabled: true, attached: false, phase: 'pending', attempts: 3, lastError: 'subscribe unavailable' }) } } });
+  assert.equal(deaf.find((r) => r.key === 'cron.eventTriggerAttached').value, 0);
   // rules
   assert.equal(byKey.get('rules.hits').value, 10);
   assert.equal(byKey.get('rules.blocked').value, 2);
@@ -114,7 +123,10 @@ test('computeMetrics tolerates missing / unhealthy sources', async () => {
 
 test('computeMetrics handles sync and async source methods uniformly', async () => {
   const mixed = {
-    cron: { health: () => ({ healthy: true, issues: [], jobs: [] }) },
+    cron: {
+      health: () => ({ healthy: true, issues: [], jobs: [] }),
+      eventTrigger: { status: () => ({ enabled: true, attached: true, phase: 'attached', attempts: 1 }) },
+    },
     rules: { audit: () => ({ rules: [], totals: { hits: 3, denies: 0, asks: 0, advisories: 3 } }), lint: () => [] },
     wiki: { lint: async () => ({ checked: 0, brokenLinks: [], contradictions: [], orphans: [], healthy: true }) },
     memory: { stats: () => ({ total: 0, byType: {}, byLevel: {}, avgConfidence: 0 }) },
