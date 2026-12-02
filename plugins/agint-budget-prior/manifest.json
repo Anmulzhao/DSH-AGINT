@@ -1,0 +1,75 @@
+{
+  "$schema": "../../docs/plugins/PLUGIN-SPEC.md#manifest-schema",
+  "name": "agint-budget-prior",
+  "version": "0.1.1",
+  "description": "预算先验 v0.1.1（设计方案 v1.0 落地；v0.1.1 家庭化收口）：把「这类任务过去实际花了多少」沉淀成先验，下一次同类请求按先验选档位，而不是用分类器猜难度。五层：接口/决策/算法/存储/基础设施。写入路径 = ctx.on('session/event') 过滤 turn/start、tool/call、assistant/message(usage)、turn/end，按 turn 聚合样本（token、步数、耗时、工具序列、结束原因）并做质量代理信号（截断/错误/重试/纠正）；读取路径 = agent/inbox/inserted（新用户消息入队，此时能拿到 prompt 且 step 尚未固化）+ agent/pre-step（同一 turn 内后续 step），命中先验后用 agent.model.select() 改下一 step 的 provider/model/reasoningEffort。⚠️ 与设计稿的偏离：设计稿把读取路径挂在 agent/request 瀑布上改写 model/reasoningEffort，但本机 host 0.2.2-rc.5 已把该事件标 deprecate，且 agent-loop 会在 model/provider/reasoningEffort 与 step 准备时固化值不一致时直接 throw（dsh-agent-loop/lib/index.js:1013-1014）⇒ 改为宿主唯一支持的 agent.model.select()，并在审计里记 appliedVia。存储 DSH_HOME/budget-prior/{priors/L3,L2,L1, audit/YYYY-MM-DD.jsonl, overrides.json, meta.json}，原子写（tmp+rename），schema 版本不匹配读空重建，样本<3 且 90 天未更新的条目归档不删除。安全三重：冷启动禁降级（sampleCount<coldStartSamples）、置信度门控（<threshold 只记审计）、单向棘轮（降级额外要求 successRate>0.9 且 userCorrectionRate<0.05）+ 禁止降级白名单（release/security-review）。默认 mode=observe：只落审计不改配置；tiers.*.model 默认 null（仅调档位，不换模型），避免用占位模型名打爆真实请求。Service：agint.budgetPrior（stats/listPriors/getPrior/setOverride/clearOverride/auditTail/status/setMode/setEnabled/compact）。 v0.1.1（2026-12-02，入族收口）：① 范围默认只管交互会话 —— 子代理（meta.origin=subagent 或带 meta.parentSession）既不读也不写，因为 AGINT 有 8 个插件用 agents.create() 起子代理，其任务书最易命中 L0 泛指纹；② blocked 不再计入 successRate，改为独立 blockedRate（宿主 blocked 只从 pre-step reject 产出，见 dsh-agent-loop/lib/index.js:760，属策略拦截而非模型失败），quality.blockedCountsAsFailure 可回退旧口径；③ 降级前查 agint.selfModel.snapshot() 的 capability_map：仅当域被判定 vetoStatuses 且 confidence>=minConfidence 时否决（reason=self_model_veto），域映射靠 selfModel.domainHints 显式声明，无映射 fail-open 并计入 counters.selfModelUnmapped；④ family-panel 归入 governance 组。",
+  "main": "lib/index.js",
+  "agint": {
+    "kind": "host",
+    "owner": "anmul",
+    "tier": 1,
+    "stability": "experimental"
+  },
+  "spec": {
+    "cordis": {
+      "inject": [
+        "agents",
+        "tools"
+      ],
+      "optionalInject": [
+        "agint.selfModel"
+      ],
+      "provides": [
+        "agint.budgetPrior"
+      ],
+      "events": [
+        "session/event",
+        "agent/inbox/inserted",
+        "agent/pre-step"
+      ],
+      "tools": [
+        "budget_prior_report"
+      ]
+    },
+    "storage": {
+      "domains": [],
+      "schemaVersion": 1,
+      "atomic": "json"
+    },
+    "dependencies": {
+      "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0",
+      "zod": "^3.0.0"
+    },
+    "mountOrder": 31,
+    "permissions": {
+      "env": [
+        "DSH_HOME"
+      ],
+      "fs": [
+        "read:budget-prior",
+        "write:budget-prior"
+      ],
+      "network": [],
+      "shell": false
+    },
+    "lifecycle": {
+      "intervals": "none",
+      "listeners": "must-dispose",
+      "tools": "must-dispose",
+      "shutdown": "graceful"
+    },
+    "tests": {
+      "entry": "test/smoke.mjs",
+      "command": "node --test \"test/*.test.mjs\" test/smoke.mjs",
+      "expectedExit": 0
+    },
+    "docs": {
+      "readme": "README.md",
+      "serviceDocs": {
+        "agint.budgetPrior": "预算先验读写：stats（命中率/降级占比/安全阀拦截/self_model 否决数/平均置信度/各层键数）/ listPriors / getPrior / setOverride（人工固定档位，优先级高于自动学习）/ clearOverride / auditTail / status（含 scope 与 selfModel 生效状态）/ setMode（observe|apply|off）/ setEnabled / compact（归档稀疏条目）/ selfModelProbe（手工探一次跨子系统检查）"
+      }
+    },
+    "changelog": "CHANGELOG.md",
+    "compatSince": "0.1.0"
+  }
+}

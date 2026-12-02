@@ -231,6 +231,24 @@
           config: {}
 
 
+        # agint-budget-prior: 预算先验（以经验驱动的测试时计算分配）。
+        #   - 写入：ctx.on('session/event') 过滤 turn/start|tool/call|assistant/message|turn/end，
+        #     按 turn 聚合 token/步数/耗时/工具序列，落 $DSH_HOME/budget-prior/priors/L{1,2,3}
+        #   - 读取：agent/inbox/inserted（新提示入队）+ agent/pre-step（同 turn 后续 step），
+        #     命中先验后用 agent.model.select() 改**下一 step** 的 provider/model/reasoningEffort
+        #   - Service：agint.budgetPrior；工具：budget_prior_report
+        # ⛔ 不改写 agent/request：本机 host 0.2.2-rc.5 已标 deprecated，且 agent-loop
+        #    在 model/provider/reasoningEffort 与 step 准备值不一致时直接 throw
+        #    （dsh-agent-loop/lib/index.js:1013-1014）。设计稿 §5.2 的选型据此调整。
+        # ⚠️ 默认 mode=observe 且 tiers.*.model=null：只记审计、只调档位，不换模型。
+        #    上线先观察一到两周，由人拍板切 apply（设计 §9「观察模式是上线必经阶段」）。
+        - id: agint-budget-prior
+          name: ./plugins/agint-budget-prior/lib/index.js
+          config:
+            enabled: true
+            mode: observe
+
+
         # agint-cron: scheduled tasks. 5-segment cron, missed triggers do NOT replay.
         #
         # repoRoot（2026-10-04 补）：三个 job 此前一直在空转，因为拿不到仓库根 ——

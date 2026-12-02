@@ -222,6 +222,13 @@
       "evidence": "plugins/agint-executor/lib/index.js 提供 agint.executor（tick/wake/status/runNow/runTick）；失败经同文件 recordFailure → agint.evolution.addFailure 落 failure_pattern。2026-10-27 查 E' 实测 busRefs=0。",
       "since": "2026-10-27",
       "unblockWhen": "若出现需要按执行结果响应的订阅方（如 trajectory 记执行轨迹、质量评估按执行算有效增量），按影子期口径先补 publish-only 发布方，再切订阅。"
+    },
+    {
+      "plugin": "agint-budget-prior",
+      "reason": "宿主事件的消费方 + 只读策略出口：监听 session/event、agent/inbox/inserted、agent/pre-step，产出是（a）先验文件与决策审计（文件态，报告直接读）、（b）agint.budgetPrior 的查询方法（stats / listPriors / auditTail / override）。没有下游需要「按某条决策发生」做反应——要做决策面板读 audit/*.jsonl 或调 stats() 即可，接总线只会造噪声。先例：agint-tool-stats（同为宿主观测面的只读统计出口）。",
+      "evidence": "plugins/agint-budget-prior/lib/index.js 事件挂载段（session/event / agent/inbox/inserted / agent/pre-step）；同文件 ctx.provide('agint.budgetPrior')；cordis.patch.yml agint-infra 组内挂载注释。2026-12-02 查 E' 实测 busRefs=0。",
+      "since": "2026-12-02",
+      "unblockWhen": "若出现需要「决策发生即触发」的订阅方（如 family-panel 实时决策流、或按降级次数自动开诊断），再评估发布 budget-prior.decision 主题并补订阅方；届时同时撤本条。"
     }
   ],
 

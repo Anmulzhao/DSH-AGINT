@@ -1,0 +1,26 @@
+{
+  "name": "agint-budget-prior",
+  "version": "0.1.1",
+  "description": "预算先验：以经验驱动的测试时计算分配（task fingerprint -> tier/effort decision -> measured cost -> prior -> next request）。观察模式默认开启，不改写任何配置。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./lib/config.js": "./lib/config.js",
+    "./lib/fingerprint.js": "./lib/fingerprint.js",
+    "./lib/prior.js": "./lib/prior.js",
+    "./lib/store.js": "./lib/store.js",
+    "./lib/audit.js": "./lib/audit.js",
+    "./lib/quality.js": "./lib/quality.js",
+    "./lib/report.js": "./lib/report.js",
+    "./lib/tools.js": "./lib/tools.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0",
+    "zod": "^3.0.0"
+  }
+}

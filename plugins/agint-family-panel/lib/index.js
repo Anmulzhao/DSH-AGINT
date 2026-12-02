@@ -202,7 +202,7 @@ const EXTERNAL_PRESET_IDS = ['agint-blockchain-preset', 'agint-investor-preset',
 const FAMILY_GROUPS = [
   { id: 'preset', label: 'AGENT预设', members: ['agint-preset', ...EXTERNAL_PRESET_IDS] },
   { id: 'memory', label: '记忆与知识', members: ['agint-memory', 'agint-wiki', 'agint-memory-provider', 'agint-search-tools'] },
-  { id: 'governance', label: '调度与治理', members: ['agint-cron', 'agint-rules', 'agint-metrics', 'agint-tool-stats'] },
+  { id: 'governance', label: '调度与治理', members: ['agint-cron', 'agint-rules', 'agint-metrics', 'agint-tool-stats', 'agint-budget-prior'] },
   { id: 'evolution', label: '反思与进化', members: ['agint-dream', 'agint-evolve', 'agint-evolution-memory', 'agint-diagnosis', 'agint-curriculum', 'agint-evolution-driver'] },
   { id: 'quality', label: 'D-QAF 质量层', members: ['agint-quality', 'agint-quality-contract', 'agint-quality-policy', 'agint-quality-sdk', 'agint-quality-static', 'agint-quality-sandbox', 'agint-quality-eval', 'agint-quality-report'] },
   { id: 'closed-loop', label: '进化闭环引擎', members: ['agint-mutator', 'agint-population', 'agint-abtest', 'agint-mount'] },

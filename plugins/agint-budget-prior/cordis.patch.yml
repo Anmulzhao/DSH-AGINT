@@ -1,0 +1,23 @@
+# agint-budget-prior loader entry 模板
+#
+# 用途：把本插件挂到顶层 cordis.patch.yml 的加载列表里。
+# 本文件**不**由 loader 自动包含；它只是可复制的片段与决策留痕。
+#
+# 挂载位置选择：agint-infra 组内、紧跟 agint-tool-stats 之后。
+#   理由：同属「宿主观测/统计面」的 host 插件，都只读会话事件 + 提供只读服务，
+#   没有依赖 agint-event-bus / storageDomain 的强序要求（mountOrder 31）。
+#
+# ⚠️ 三个刻意的保守默认：
+#   1. mode 默认 observe —— 只落审计，不改模型与档位。上线后必须先观察一到两周，
+#      用审计回答「如果按先验走会怎样」，再由人拍板切 apply（设计 §9）。
+#   2. tiers.*.model 默认 null —— 只调 reasoningEffort，不换模型。设计稿里的
+#      'cheap-model' 是占位名，直接下发会把请求打到不存在的模型上。
+#   3. 不改写 agent/request —— 该事件在本机 host 已 deprecated，改 model/effort 会
+#      throw。真正的写入口是 agent.model.select()，挂在 inbox/inserted + pre-step。
+
+- insert:
+    - id: agint-budget-prior
+      name: ./plugins/agint-budget-prior/lib/index.js
+      config:
+        enabled: true
+        mode: observe

@@ -33,7 +33,7 @@
 
 ---
 
-## 2. 插件归属表（44 个顶层插件 + 5 个 quality 子模块）
+## 2. 插件归属表（45 个顶层插件 + 5 个 quality 子模块）
 
 图例：**E**=进化层 · **C**=载体层 · **H-越界**=自建了宿主层能力，应改为消费上游
 
@@ -86,6 +86,7 @@
 | agint-restart | 0.9.3 | C | 重启闭环与控制面（宿主运维外壳）；挂起补投改挂 `agent/created` |
 | agint-update-check | 0.1.0 | C | 更新检测与部署控制面（宿主运维外壳）。**REMOVED（2026-11-18 老板拍板撤挂，代码保留）** |
 | agint-shutdown-trace | 0.1.0 | C | 记录 AGINT 插件与 effect 清理耗时；只观测 Cordis 生命周期，不替代宿主关机逻辑 |
+| agint-budget-prior | 0.1.1 | E | 预算先验：把「这类任务过去花了多少」沉淀为该指纹的成本/质量先验，下一轮同类请求按先验选档位（经验沉淀 → 决策改进，属进化层）。**消费宿主原语而非自建**：`session/event`（turn/step/usage）、`agent/inbox/inserted`、`agent/pre-step`、`agent.model.select()`；不自读会话日志、不自建 token 计量、不自建调度。2026-12-02 新增时按本节判据裁决；v0.1.1 补两条边界：子代理默认不读不写（省钱逻辑不得改自我进化）、`blocked` 是 pre-step 策略拦截不计模型失败。 |
 
 ### 2.1 挂载分组（2026-10-28）
 
