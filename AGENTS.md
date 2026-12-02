@@ -34,6 +34,14 @@
 10. 落地 — 教训写 `memory_write`，知识写 `wiki_write`
 11. 复盘 — 周一 07:30 cron `evolve_review`（前置 `curator-weekly` 07:00，顺序不可调换）；P 阶段验收 / 重大 PR 必含 `## 哲学对齐检查`
 
+## 三条反直觉（绿的三种假象）
+
+> 下面那张 20 条清单是手段，这三条是它们要防的东西。说「绿了 / 通过了」之前先过一遍。
+
+1. **最危险的绿不是假绿，是答非所问的正确答案。** 测了一个不含故障对象的样本，全绿，再把结论用到生产上。⇒ 先确认样本里有故障对象；跨 profile 验证尤其要查 bundle 清单。
+2. **测试与被测共用同一个错误假设时，测试永远绿。** 「测试通过」证明的是两边一致，不是对。⇒ 先读实现的返回语句再造 mock；变异测试验判定力（退回旧写法，看会不会红）。
+3. **有代码 / 有单测 / 暴露成 Service ≠ 有人调。** 判据只有两个：生产调用点在哪一行、承载表几行。⇒ `node bin/check-wiring.mjs`。
+
 ## 交付前证据清单（20 条）
 
 > 这一页是索引，细节在 `presets/agint/skills/` 对应技能里。任一条答不上来 ⇒ 不许说「已完成 / 已生效」。
@@ -108,6 +116,6 @@
 
 - **仓库版本**：v0.30.0（VERSION 表首行）
 - **preset tool rows**（25 个）：agint-memory、agint-wiki、agint-cron、agint-rules、agint-metrics、agint-evolve、agint-dream、agint-self-model、agint-event-bus、agint-diagnosis、agint-population、agint-mutator、agint-mount、agint-abtest、agint-evolution-memory、agint-quality-eval、agint-skill-autocreate、agint-curator、agint-memory-provider、agint-curriculum、agint-restart、agint-skill-graph、agint-compress-guard、agint-input-gateway、agint-search
-- **preset skills**（12 个）：agint-install-bootstrap-rescue、causal-reasoning、check-soundness、cordis-plugin-development、editing-cordis-compositions、effect-verification-ladder、github-push、measure-before-quota、memory-discipline、plugin-preflight、test-production-isolation、three-state-audit
+- **preset skills**（13 个）：agint-install-bootstrap-rescue、causal-reasoning、check-soundness、cordis-plugin-development、editing-cordis-compositions、effect-verification-ladder、false-green-audit、github-push、measure-before-quota、memory-discipline、plugin-preflight、test-production-isolation、three-state-audit
 
 <!-- LOCAL-STATE:END -->
