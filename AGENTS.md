@@ -34,6 +34,34 @@
 10. 落地 — 教训写 `memory_write`，知识写 `wiki_write`
 11. 复盘 — 周一 07:30 cron `evolve_review`（前置 `curator-weekly` 07:00，顺序不可调换）；P 阶段验收 / 重大 PR 必含 `## 哲学对齐检查`
 
+## 交付前证据清单（20 条）
+
+> 这一页是索引，细节在 `presets/agint/skills/` 对应技能里。任一条答不上来 ⇒ 不许说「已完成 / 已生效」。
+> 分五组：验证与生效 1–6 · 数据与存储 7–11 · 度量与门禁 12–14 · 文档与事实 15–17 · 协作与提交 18–20。
+
+| # | 判据（一句话） | 判法 / 出处 |
+|---|---|---|
+| 1 | 说「已生效」前先答：验到第几层（语法 / 挂载 / 加载 / 行为 / 数据） | 答不出不许说 · `effect-verification-ladder` |
+| 2 | 三层验收：仓库测试 → 部署位哈希 → 宿主字节端到端 | 第三层才证明部署位能用 |
+| 3 | 回归用例做变异测试：退回旧写法再跑 | 仍全绿 = 用例是装饰 |
+| 4 | 防线形态匹配缺陷形态 | 竞态 / 空值只能真跑，静态扫描对时序缺陷无能为力 |
+| 5 | 验订阅要同进程共享同一 bus 实例 | 独立进程 `deliveredTo: []` 是必然结果 |
+| 6 | 分清 boot 期与非 boot 期 | `lib/index.js` 改动必重启；重启受理 ≠ 新进程已起来 |
+| 7 | 外部直写生产存储 = 借来的时间 | 宿主内存态全量落盘会覆盖 · `three-state-audit` §十 |
+| 8 | 0 行不落盘 ≠ 失效 | 声明过的表一定拿得到句柄，懒建是预期行为 |
+| 9 | 修 bug 同时看存量数据 | 僵尸行会把修好的约束重新堵死 |
+| 10 | 测试 / 迁移脚本与生产数据区隔离 | 跑完核对生产行数与哈希 · `test-production-isolation` |
+| 11 | 追加型台账只追加 | 核对新增行数，且历史行哈希未变 |
+| 12 | 新门禁上线第一天必须能全过 | 破坏性判 ERROR，其余 WARN + backlog · `measure-before-quota` §五 |
+| 13 | 豁免必写 reason + reversal + 反向冲突检查 | 没有反转条件的豁免等于把门禁删了 |
+| 14 | 「文档说 X、实测 Y」先拉时间序列 | X 在它自己的时点可能是对的 |
+| 15 | 引用行号会腐坏，代码片段才是锚点 | 收工前回读自己引用的位置 |
+| 16 | 「缺」有四种：有意移除 / 别的通道 / 不属本层 / 真漏 | 前三种排除后才许写「疏漏」 |
+| 17 | 跑验证前确认样本里有故障对象 | 不含故障对象的绿是答非所问 |
+| 18 | 并发写者：提交只点名自己的文件 | 禁止 `git add -A`；别人的脏文件不当基线 |
+| 19 | commit / 报告里的凭据必须可查 | 查不到就改中性描述，或先沉淀 |
+| 20 | 不伪造门禁结果 | 告警贴原文，不写「基本通过」 |
+
 ## 怎么用核心子系统
 
 - **梦境**：每日 03:00 `night-dream`，light→REM→deep；手动 `dream_run_now` 仅补做/审查
@@ -80,6 +108,6 @@
 
 - **仓库版本**：v0.30.0（VERSION 表首行）
 - **preset tool rows**（25 个）：agint-memory、agint-wiki、agint-cron、agint-rules、agint-metrics、agint-evolve、agint-dream、agint-self-model、agint-event-bus、agint-diagnosis、agint-population、agint-mutator、agint-mount、agint-abtest、agint-evolution-memory、agint-quality-eval、agint-skill-autocreate、agint-curator、agint-memory-provider、agint-curriculum、agint-restart、agint-skill-graph、agint-compress-guard、agint-input-gateway、agint-search
-- **preset skills**（10 个）：agint-install-bootstrap-rescue、causal-reasoning、check-soundness、cordis-plugin-development、editing-cordis-compositions、github-push、measure-before-quota、memory-discipline、plugin-preflight、three-state-audit
+- **preset skills**（12 个）：agint-install-bootstrap-rescue、causal-reasoning、check-soundness、cordis-plugin-development、editing-cordis-compositions、effect-verification-ladder、github-push、measure-before-quota、memory-discipline、plugin-preflight、test-production-isolation、three-state-audit
 
 <!-- LOCAL-STATE:END -->
