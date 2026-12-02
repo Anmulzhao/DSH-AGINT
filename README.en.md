@@ -8,7 +8,7 @@ English | [中文](README.md)
 
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
-**v0.30.0** · 38 mounted plugins (38 mount declarations) · 1 preset · 25 preset tool rows · 10 skills · 29 cron jobs.
+**v0.30.0** · 39 mounted plugins (39 mount declarations) · 1 preset · 25 preset tool rows · 10 skills · 29 cron jobs.
 These are repository-level facts. Version: first row of `VERSION`. Plugins: `node bin/verify-manifests.mjs`. All other counts: the LOCAL-STATE block at the end of [`AGENTS.md`](./AGENTS.md). Live runtime numbers are not in this file.
 
 - **Philosophy**: beauty = simple + true + dependable + proactive + safe. When two of these conflict, the earlier one wins.
@@ -21,7 +21,7 @@ These are repository-level facts. Version: first row of `VERSION`. Plugins: `nod
 |---|---|---|
 | **bundle** | `@agint/host`: all plugins plus mount patches | `package.json` + `cordis.patch.yml` |
 | **preset** | The Zhinjin (智进) persona, its tool set and its skills; 1 preset: `agint` | `presets/agint/` |
-| **plugin** | 39 mounted plugins in 8 groups (memory / scheduling / reflection / quality / closed loop / execution / observation / perception) | `plugins/agint-*/` |
+| **plugin** | 39 mounted plugins in 9 groups (preset / memory / governance / reflection & evolution / quality / closed loop / execution / observation / host lifecycle) | `plugins/agint-*/` |
 | **data** | Memory / rules / metrics / dreams / reviews | Runtime data. It does not enter the repository. |
 
 > Three sub-presets (`agint-blockchain` / `agint-investor` / `agint-ops`) moved to the private `agint-presets` repository on 2026-10-26. They ship as `@agint/presets`. Install this repository first.
