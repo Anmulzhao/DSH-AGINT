@@ -384,14 +384,96 @@ export function renderMarkdown(r) {
   return `${L.join('\n')}\n`;
 }
 
+/**
+ * 「闭环连续运行成功率」护栏的机器判据（路线图 · 进化健康度护栏）。
+ *
+ * 为什么需要它：这条护栏从 2026-10 起只写在 wiki 表格里 —— 阈值 ≥80%、「低于 → 暂停
+ * evolution-cycle」，但**没有任何代码实现它**。结果是它两年只在述职文档里出现过：
+ * 红了没人被通知，绿了也没人被确认，条款形同虚设。
+ *
+ * ⛔ 本判据**只判不执行**：输出 PASS/BLOCK 与退出码，由人或门禁调用。
+ *   它不会自己去停 evolution-cycle —— 自动停闭环是不可逆影响的动作，
+ *   且当前分母口径刚修（成功路径补发 + 轮次去重都要重启后生效），
+ *   在样本还没攒够之前自动停机等于自断供给。
+ *
+ * 口径要点（每条都是踩过的）：
+ *   - 分母必须用 **per-episode**（连续失败合并），不是 per-event。生产重试间隔中位数
+ *     601.3s ⇒ 用 600s 阈值等于不合并，一次重试风暴会被算成 N 个负样本。
+ *   - 必须要求**样本充分性**（有事件的自然周 ≥4）。否则「跑了 2 次、1 次成功」能算出 50%，
+ *     也能算出 100%，全是噪声。样本不足时判 INSUFFICIENT_SAMPLE，不放行也不定罪。
+ *   - rate 为 null 时判 NO_DATA，**绝不把「没测过」当成 0%**。
+ */
+export const CLOSURE_GATE = {
+  target: 0.80,
+  minWeeksWithEvents: 4,
+};
+
+export function evaluateGate(report, opts = {}) {
+  const target = opts.target ?? CLOSURE_GATE.target;
+  const minWeeks = opts.minWeeksWithEvents ?? CLOSURE_GATE.minWeeksWithEvents;
+  const weeksSeen = report?.weekCoverage?.weeksWithEvents ?? 0;
+  const rate = report?.perEpisode?.rate ?? null;
+  const base = {
+    target,
+    minWeeksWithEvents: minWeeks,
+    weeksSeen,
+    epiGapSec: report?.perEpisode?.gapSec ?? null,
+    perEventRate: report?.perEvent?.rate?.value ?? null,
+  };
+
+  if (!rate || typeof rate.value !== 'number') {
+    return { ...base, verdict: 'NO_DATA', rate: null, reason: `无可用样本（${rate?.reason ?? 'NO_SAMPLES'}）` };
+  }
+  if (weeksSeen < minWeeks) {
+    return {
+      ...base, verdict: 'INSUFFICIENT_SAMPLE', rate: rate.value,
+      reason: `有事件的自然周 ${weeksSeen} 周 < 要求 ${minWeeks} 周；成功率先不判（样本不足时的百分比是噪声）`,
+    };
+  }
+  if (rate.value < target) {
+    return {
+      ...base, verdict: 'BLOCK', rate: rate.value,
+      reason: `per-episode ${rate.pct}%（${rate.num}/${rate.den}）< 目标 ${Math.round(target * 1000) / 10}%`,
+    };
+  }
+  return {
+    ...base, verdict: 'PASS', rate: rate.value,
+    reason: `per-episode ${rate.pct}%（${rate.num}/${rate.den}）≥ 目标 ${Math.round(target * 1000) / 10}%`,
+  };
+}
+
+export function gateExitCode(gate) {
+  if (!gate) return 0;
+  if (gate.verdict === 'PASS') return 0;
+  if (gate.verdict === 'BLOCK') return 1;
+  return 2; // NO_DATA / INSUFFICIENT_SAMPLE：不可判定，既不放行也不定罪
+}
+
+export function renderGate(gate) {
+  const icon = { PASS: '✅', BLOCK: '⛔', NO_DATA: '⚪', INSUFFICIENT_SAMPLE: '⏳' }[gate.verdict] ?? '?';
+  const L = [];
+  L.push('');
+  L.push('## 闭环成功率护栏（--gate）\n');
+  L.push(`${icon} **${gate.verdict}** — ${gate.reason}`);
+  L.push('');
+  L.push(`- 判据：per-episode ≥ ${Math.round(gate.target * 1000) / 10}%，且有事件的自然周 ≥ ${gate.minWeeksWithEvents} 周`);
+  L.push(`- 实测：per-episode ${gate.rate === null ? '无数据' : `${Math.round(gate.rate * 1000) / 10}%`}（分段阈值 ${gate.epiGapSec}s）／per-event ${gate.perEventRate === null ? '无数据' : `${Math.round(gate.perEventRate * 1000) / 10}%`}`);
+  L.push(`- 有事件的自然周：${gate.weeksSeen} 周`);
+  L.push('- ⛔ 本判据只判不执行：BLOCK 不代表已自动停 evolution-cycle，停不停要人拍板');
+  return L.join('\n');
+}
+
 export function main(argv = process.argv.slice(2)) {
-  const args = { json: false, gapSec: DEFAULT_EPISODE_GAP_SEC, sinceTs: null, dataHome: null };
+  const args = { json: false, gapSec: DEFAULT_EPISODE_GAP_SEC, sinceTs: null, dataHome: null, gate: false, gateTarget: undefined, gateMinWeeks: undefined };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--json') args.json = true;
     else if (a === '--episode-gap') args.gapSec = Number(argv[++i]);
     else if (a === '--since') args.sinceTs = Date.parse(argv[++i] ?? '');
     else if (a === '--data-home') args.dataHome = argv[++i];
+    else if (a === '--gate') args.gate = true;
+    else if (a === '--gate-target') args.gateTarget = Number(argv[++i]);
+    else if (a === '--gate-min-weeks') args.gateMinWeeks = Number(argv[++i]);
   }
   if (!Number.isFinite(args.gapSec) || args.gapSec <= 0) {
     console.error('[evolution-cohort-report] --episode-gap 必须是正数（秒）');
@@ -431,10 +513,13 @@ export function main(argv = process.argv.slice(2)) {
   }
 
   const report = summarize(events, { gapSec: args.gapSec, sinceTs: args.sinceTs });
-  const out = { generatedAt: new Date().toISOString(), sources, ...report };
+  const gate = args.gate
+    ? evaluateGate(report, { target: args.gateTarget, minWeeksWithEvents: args.gateMinWeeks })
+    : null;
+  const out = { generatedAt: new Date().toISOString(), sources, ...report, ...(gate ? { gate } : {}) };
   if (args.json) {
     console.log(JSON.stringify(out, null, 2));
-    return 0;
+    return gateExitCode(gate);
   }
   console.log(renderMarkdown(report));
   console.log('## 数据源\n');
@@ -442,7 +527,8 @@ export function main(argv = process.argv.slice(2)) {
     const extra = s.kind === 'per-record' ? `（${s.files} 个文件，坏文件 ${s.errors}）` : '';
     console.log(`- ${s.kind}: ${s.path} → ${s.count} 条${extra}${s.available ? '' : '（不可用）'}`);
   }
-  return 0;
+  if (gate) console.log(renderGate(gate));
+  return gateExitCode(gate);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -12,6 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tickOutcome, buildEpisodes, isoWeekKey, mondayOf, summarize, countGateHits,
+  evaluateGate, gateExitCode, CLOSURE_GATE,
   SUMMARY_TOPIC, TOPIC_MUT_COMMITTED, TOPIC_MUT_PROPOSED, TOPIC_PROPOSED,
 } from './evolution-cohort-report.mjs';
 
@@ -130,4 +131,61 @@ test('summarize: L2 漏斗按 proposalId 配对，未配对的 committed 要数�
   assert.equal(r.funnel.mutationProposed, 1);
   assert.equal(r.funnel.mutationCommitted, 2);
   assert.equal(r.funnel.committedWithoutProposed, 1);
+});
+
+// ── 闭环成功率护栏（--gate）───────────────────────────────────────────────
+// 这组用例守的是「条款能不能被机器执行」：路线图上写了两年「<80% 暂停 evolution-cycle」，
+// 但没有任何代码判它。判据本身必须可单测，否则又回到「文档说了算」。
+
+const mkReport = (rateVal, weeksWithEvents, gapSec = 1800) => ({
+  perEpisode: {
+    gapSec,
+    rate: rateVal === null
+      ? null
+      : { value: rateVal, pct: Math.round(rateVal * 1000) / 10, num: Math.round(rateVal * 15), den: 15 },
+  },
+  perEvent: { rate: { value: 0.255 } },
+  weekCoverage: { weeksWithEvents },
+});
+
+test('gate：无样本 → NO_DATA，退出码 2（不可判定，既不放行也不定罪）', () => {
+  const g = evaluateGate(mkReport(null, 0));
+  assert.equal(g.verdict, 'NO_DATA');
+  assert.equal(gateExitCode(g), 2);
+  assert.equal(g.rate, null);
+});
+
+test('gate：周数不足 → INSUFFICIENT_SAMPLE，退出码 2（不拿 2 周样本判生死）', () => {
+  const g = evaluateGate(mkReport(1.0, 2));
+  assert.equal(g.verdict, 'INSUFFICIENT_SAMPLE');
+  assert.equal(gateExitCode(g), 2);
+  assert.match(g.reason, /2 周/);
+});
+
+test('gate：样本足且低于目标 → BLOCK，退出码 1', () => {
+  const g = evaluateGate(mkReport(0.667, 6));
+  assert.equal(g.verdict, 'BLOCK');
+  assert.equal(gateExitCode(g), 1);
+  assert.match(g.reason, /66\.7%/);
+});
+
+test('gate：恰好等于目标 → PASS（判据是 ≥，边界不许写成 >）', () => {
+  const g = evaluateGate(mkReport(0.8, 4));
+  assert.equal(g.verdict, 'PASS');
+  assert.equal(gateExitCode(g), 0);
+});
+
+test('gate：自定义阈值与最小周数生效', () => {
+  const g = evaluateGate(mkReport(0.7, 2), { target: 0.6, minWeeksWithEvents: 2 });
+  assert.equal(g.verdict, 'PASS');
+  assert.equal(g.target, 0.6);
+  assert.equal(g.minWeeksWithEvents, 2);
+});
+
+test('gate：默认读 per-episode 而非 per-event（分母口径不许回退）', () => {
+  // per-event 25.5%（重试被重复计负）per-episode 66.7% ⇒ 判据必须用后者
+  const g = evaluateGate(mkReport(0.667, 6));
+  assert.equal(g.rate, 0.667);
+  assert.equal(g.epiGapSec, 1800);
+  assert.equal(g.perEventRate, 0.255);
 });

@@ -11,6 +11,11 @@
     "socketInodeAfter": 288225608,
     "firstSubscriptionAt": "2026-11-12T04:16:52.580Z"
   },
+  "pendingReactivation": {
+    "configuredAt": "2026-12-02",
+    "reason": "v0.28.0 收口时从 cordis.patch.yml 整块移除了 eventTrigger（commit 3f8ecd7），桥静默回到默认关——期间 README / CHANGELOG 都还写着「已接线」，属「代码在、测试过、配置丢」的典型失效。2026-12-02 用户二次授权重新打开，配置已写回仓库根 cordis.patch.yml。",
+    "whyNotUpdatingActivatedAt": "本字段只记录「配置已回仓库」。activatedAt 仍保持 2026-11-12 不变：真机尚未重启加载 enabled=true，把时间改到现在等于前移门禁下界，而这正是 maintenance 字段明令禁止的动作。重启后用面板 subscriptions.bootAt 的真实值更新 activatedAt，并在此写明重启证据。"
+  },
   "note": "只影响 bin/check-event-trigger-lag.mjs 的评估下界：把生效前触发分离为 preActivation 并从 verdict 中排除。不改 windowMin、不改时间邻近配对口径、不删除或改写任何历史事件；生效后窗口内 0 条触发仍判 NO_TRIGGER_EVENTS + verified=false。",
   "maintenance": "若日后关闭再重开事件桥，更新 activatedAt 并在 reason/evidence 里写明新一次的重启证据；不要为了让门禁转绿而前移这个时间。"
 }
