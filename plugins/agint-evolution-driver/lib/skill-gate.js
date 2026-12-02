@@ -42,8 +42,16 @@ const KIND_VALUES = new Set(Object.values(GATE_KINDS));
 /** 唯一被承认的标签源。⛔ 不是 'agent' —— 见头注纪律 1。 */
 export const GATE_APPROVER = 'boss';
 
-/** approvedAt 必须是 UTC 毫秒串（与 prediction_outcomes.measuredAt 同一口径）。 */
-const UTC_MILLIS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/**
+ * approvedAt 的合法写法，两种都收：
+ *   ① ISO-8601 UTC 毫秒：`2026-12-02T15:22:00.000Z`（与 prediction_outcomes.measuredAt 同款）
+ *   ② 13 位 epoch 毫秒串：`1764688920000`
+ *
+ * 历史坑（2026-12-02）：注释只写「UTC 毫秒串」、正则只认 ①，
+ * 按注释填 ② 的 case 会永远停在 proposed（approvedCount 恒 0）且不报任何错。
+ * 处置：两种都收，并把形状写进注释 —— 判据要按写法说清楚，不能让人靠猜。
+ */
+const UTC_MILLIS_RE = /^(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|\d{13})$/;
 
 /**
  * SKILL.md 的最小 YAML 子集解析（标量 + `- item` 列表）。

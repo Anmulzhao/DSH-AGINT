@@ -2,7 +2,7 @@
  * agint-evolution-driver: skill-gate.js（Phase 1.1 支点 1b / R2 技能门禁集）
  *
  * 盯的是三条判据，不是实现：
- *   ① 只有 `addedBy:'boss'` + UTC 毫秒 `approvedAt` 的 case 进分母（裁判不能是选手）；
+ *   ① 只有 `addedBy:'boss'` + 合法 `approvedAt`（ISO-8601 UTC 毫秒或 13 位 epoch 毫秒）的 case 进分母（裁判不能是选手）；
  *   ② 未签核 / 0 条已签核 ⇒ `passRate: null` ⇒ 上层记 NO_EVIDENCE（⛔ 不是 0 分）；
  *   ③ case 形状不合法或正则坏 ⇒ **仪器故障**（ok:false），不许被读成"技能不合格"。
  * 另加一条等价性锁：本文件自带的 frontmatter 解析器必须与
@@ -42,6 +42,18 @@ test('G1: 只有 boss 签核（addedBy + UTC 毫秒 approvedAt 两栏都对）�
   const { approved, proposed } = splitCases(doc);
   assert.deepEqual(approved.map((c) => c.id), ['a'], '⛔ agent 签的、缺 approvedAt 的、时间形状不对的一条都不算');
   assert.deepEqual(proposed.map((c) => c.id).sort(), ['b', 'c', 'd']);
+});
+
+test('G1b: approvedAt 两种写法等价 —— ISO-8601 与 13 位 epoch 毫秒都算签核', () => {
+  const doc = { cases: [
+    boss({ id: 'iso', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'x' }),
+    { id: 'epoch', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'x', addedBy: GATE_APPROVER, approvedAt: '1764688920000' },
+    { id: 'epoch12', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'x', addedBy: GATE_APPROVER, approvedAt: '176468892000' },
+    { id: 'epoch14', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'x', addedBy: GATE_APPROVER, approvedAt: '17646889200000' },
+  ] };
+  const { approved, proposed } = splitCases(doc);
+  assert.deepEqual(approved.map((c) => c.id).sort(), ['epoch', 'iso'], '两种合法写法都进分母');
+  assert.deepEqual(proposed.map((c) => c.id).sort(), ['epoch12', 'epoch14'], '位数不对的只算未签核，不报错');
 });
 
 test('G2: 全未签核 ⇒ passRate null（上层据此记 NO_EVIDENCE，不写行）', () => {

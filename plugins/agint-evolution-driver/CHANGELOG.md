@@ -1,5 +1,19 @@
 # CHANGELOG — agint-evolution-driver
 
+## v0.13.2 — 2026-12-02 — approvedAt 两种写法等价：判据不再因注释与正则打架而失效
+
+> `manifest.json` 与 `package.json` 同步 0.13.2。
+
+- `lib/skill-gate.js`：`UTC_MILLIS_RE` 从「只认 ISO-8601 UTC 毫秒」改为同时接受
+  **13 位 epoch 毫秒串**。来历：注释写的是「UTC 毫秒串」，正则只认 `…Z` 结尾的 ISO 形状，
+  按注释填 epoch 的 case **永远停在 proposed**（`approvedCount` 恒 0）且零报错 ——
+  签核看起来做了，实际一条都没算数。
+- `test/skill-gate.test.mjs`：新增 G1b。ISO 与 13 位 epoch 都进分母；12 位 / 14 位只算未签核；
+  `approvedAt: '2026-10-03'` 这类旧形状仍不算（G1 原有断言保留）。
+- 判据未放宽：`addedBy === 'boss'` 仍是唯一准入条件，本次只修时间戳形状。
+- 验收：`node --test plugins/agint-evolution-driver/test/skill-gate.test.mjs` 14/14 PASS；
+  `bin/plugin-check.sh plugins/agint-evolution-driver` 无 FAIL。
+
 ## v0.13.0 — 2026-11-19 — 测量可信度 A+B 包：实测噪声底 + 知识桶闭环
 
 > 版本号统一为 0.13.0（`manifest.json` 与 `package.json` 同步）。本版**含 0.12.0 待上线件**
