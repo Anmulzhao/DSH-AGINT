@@ -2515,4 +2515,55 @@ test('T49e: 定位不到目标的失败串必须带诊断（mentioned/inRepo）�
     '裸文案盖住判据 —— 78cada8c 排查时就是因为它只写了 no target asset resolved');
 });
 
-console.log('\nagint-evolution-driver smoke: 全部用例通过（T1–T49）');
+// ── T50（2026-12-03，提案 268d0850 实测）：事务通道的两个「无限排队」根因 ──
+
+test('T50a: denylist 里的目标不进候选（选了也写不进去，等于白烧一次 LLM）', () => {
+  const candidate = {
+    title: '修事件快路径',
+    body: '部署位 `cordis.patch.yml` 的注释说明开关曾被删；真正要改的是 `plugins/a/lib/x.js`。',
+  };
+  const repoFiles = ['cordis.patch.yml', 'plugins/a/lib/x.js'];
+  const all = resolveTargetAssets(candidate, [], repoFiles);
+  assert.deepEqual(all.map((t) => t.id), ['plugins/a/lib/x.js'],
+    'cordis.patch.yml 在 COMMIT_DENYLIST 里 —— 候选阶段就要排掉，别等 write 才被拒');
+});
+
+test('T50b: 事务的确定性失败必须带 deterministic（否则执行器反复重试同一条死路）', async () => {
+  const repo = await makeRepo({ 'plugins/a/lib/x.js': 'const v = 1;\n' });
+  const candidate = {
+    id: 'p-halluc', title: 't', status: 'approved', category: 'plugin',
+    body: '改 `plugins/a/lib/x.js`',
+  };
+  // 模型给出一个文件里根本不存在的锚点 ⇒ 幻觉闸门拒绝（确定性失败）
+  const llm = async () => ({
+    ok: true,
+    value: { applicable: true, targetSkill: '', oldText: 'const missing = 0;', newText: 'const v = 2;', rationale: 'x' },
+  });
+  const ctx = txnCtx(repo, candidate);
+  apply(ctx, { repoRoot: repo });
+  const out = await ctx.provided['agint.evolutionDriver'].runForProposal('p-halluc', {
+    env: {}, inject: { skillNames: [], fs: { readSkill: async () => SKILL_TEXT }, llm },
+  });
+  assert.equal(out.skipped, true);
+  assert.equal(out.deterministic, true,
+    '幻觉闸门拒绝重试不会变 ⇒ 必须标确定性，让执行器一次结案而不是烧满 maxAttempts');
+  assert.match(out.reason, /oldText/);
+});
+
+test('T50c: 通道不可用仍判偶发（该顺延，不许结案）', async () => {
+  const repo = await makeRepo({ 'plugins/a/lib/x.js': 'const v = 1;\n' });
+  const candidate = {
+    id: 'p-llm-down', title: 't', status: 'approved', category: 'plugin',
+    body: '改 `plugins/a/lib/x.js`',
+  };
+  const llm = async () => ({ ok: false, reason: 'llm error: timeout after 600000ms' });
+  const ctx = txnCtx(repo, candidate);
+  apply(ctx, { repoRoot: repo });
+  const out = await ctx.provided['agint.evolutionDriver'].runForProposal('p-llm-down', {
+    env: {}, inject: { skillNames: [], fs: { readSkill: async () => SKILL_TEXT }, llm },
+  });
+  assert.equal(out.ok, false);
+  assert.equal(out.deterministic, false, 'llm 超时是环境故障 ⇒ 必须能顺延重试，不能判死');
+});
+
+console.log('\nagint-evolution-driver smoke: 全部用例通过（T1–T50）');

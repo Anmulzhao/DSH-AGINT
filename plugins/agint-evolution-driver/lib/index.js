@@ -505,8 +505,15 @@ export function resolveTargetAssets(candidate, availableSkills = [], repoFiles =
   const set = new Set(repoFiles);
   const out = [];
   const seen = new Set();
+  // 2026-12-03（提案 268d0850）：**不可写的目标不许进候选**。
+  //   旧实现只在 resolveCreateTargets 里过 denylist，编辑通道照收 ⇒ 交易构造出一个
+  //   `cordis.patch.yml` 单元、LLM 先生成编辑、到 write 才被 `commitToRepo` 以
+  //   「denylist hit」拒掉；或者更常见的是构造函数先失败（幻觉闸门），执行器把它
+  //   当偶发失败反复重试。两种都是**注定失败的一次 LLM 开销**。
+  //   判据与写盘侧同源（COMMIT_DENYLIST），不另造一套：候选阶段就排掉。
+  const writable = (p) => Boolean(p) && !COMMIT_DENYLIST.some((d) => p === d || p.includes(d));
   const push = (p) => {
-    if (!p || seen.has(p)) return;
+    if (!writable(p) || seen.has(p)) return;
     seen.add(p);
     out.push({ type: 'repo', id: p });
   };
@@ -1892,7 +1899,16 @@ export function apply(ctx, config = {}) {
         proposalId, runs: state.runs, lastError: reason,
         failures: [reason], failuresTotal: 1,
       });
-      return { skipped: true, ok: false, reason, proposalId, failures: [reason], ...extra };
+      // 2026-12-03（提案 268d0850 实测）：事务通道的失败**从来没带过 deterministic**，
+      // 执行器 interpret 只能按「偶发」处理 ⇒ 幻觉闸门拒绝这类**确定性失败**
+      // 被反复重试，每次烧 4~10 分钟 LLM，提案永远停在「排队中 / 已顺延」。
+      // 判据与 runOnce 通道同源（classifyFailureKind），不另造一套。
+      // ⛔ 「llm unavailable / timeout」仍判 transient —— 那条要顺延，不要结案。
+      return {
+        skipped: true, ok: false, reason, proposalId, failures: [reason],
+        deterministic: classifyFailureKind(reason) === 'deterministic',
+        ...extra,
+      };
     };
 
     if (!evolve || typeof evolve.getProposal !== 'function') return failOut('agint.evolve unavailable');
