@@ -1,7 +1,7 @@
 {
   "$comment": "能力边界门禁的已知欠账基线。每条必须带 reason。命中项不在此表 ⇒ 门禁 exit 1（新增越界）。条目失效（代码里已消失）只报 INFO，不阻断 —— 目的是让门禁能立刻上线，同时把存量收敛期显式记账。",
   "version": 1,
-  "updatedAt": "2026-11-18",
+  "updatedAt": "2026-12-03",
   "items": [
     {
       "id": "B-001",
@@ -72,6 +72,13 @@
       "file": "plugins/agint-skill-autocreate/lib/aggregator.js",
       "reason": "字段保留（FROZEN schema 不动），2026-10-21 已接上游 ctx.tokenMeter 取真值：agint-tool-stats 落 deltaTokens/tokenSource，agint-curator/skill-autocreate 聚合成 avgTokenCost。剩余欠账 = 只在工具调用前后测累计差，非调用级精确计费（含该轮模型回复）。见 capability-boundary.md §4 F3 / §5 D2。",
       "foundAt": "2026-10-21"
+    },
+    {
+      "id": "B-015",
+      "category": "session-log-name-table",
+      "file": "plugins/agint-evolution-driver/lib/parent-session.js",
+      "reason": "只作**删除守卫**用：删临时 parent 会话目录前，要求目录里只出现宿主自有的 session.v4.jsonl.zstd / session.lock，出现附件等其他文件就拒删。宿主没有删会话的 API（dsh-session 服务仅 create/get/list/fork；sessionQuery 只有 observe/inspect/list/read*，见 dsh-session-query/lib/index.js:1100-1215），而 agents.dispose() 只摘内存 store、不删盘 —— 2026-12-03 前每跑一次 LLM 单元就留一个空壳（实测 93 个）。收敛方向：宿主若提供 sessions.delete / session 归档清理接口，本条目连同 createSessionReaper 的文件名判据一并删除。文件名本身不做**读取**用（不解析、不解压）。",
+      "foundAt": "2026-12-03"
     }
   ]
 }
