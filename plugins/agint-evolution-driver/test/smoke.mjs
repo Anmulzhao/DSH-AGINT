@@ -2567,3 +2567,108 @@ test('T50c: 通道不可用仍判偶发（该顺延，不许结案）', async ()
 });
 
 console.log('\nagint-evolution-driver smoke: 全部用例通过（T1–T50）');
+
+// ══ T51–T53：parent 会话复用 / 空壳回收（2026-12-03）══════════════════════════
+//
+// 事故背景：每次 construct 都新建一个 `evolution-driver-*` parent、跑完立刻 dispose，
+// 但宿主 dispose 只摘内存 store 不删盘 ⇒ 实测堆了 85 个空壳会话。
+// 判据：同一个 ctx + 同一条模型路由，第二次调用**不许**再 create。
+const { disposeParentPools, parentPoolReport } = await import('../lib/index.js');
+
+function poolRuntime({ failFirstStart = false, result = { stopReason: 'completed', structured: { applicable: false } } } = {}) {
+  const created = [];
+  const disposed = [];
+  const started = [];
+  let starts = 0;
+  const live = new Map();
+  const agents = {
+    create: async (options) => {
+      created.push(options);
+      const id = options.sessionId;
+      const handle = {
+        agent: { id },
+        dispose: async () => {
+          disposed.push(id);
+          live.delete(id);
+        },
+      };
+      live.set(id, handle.agent);
+      return handle;
+    },
+    // 存活性判据与宿主一致：agents.get(id) === agent
+    get: (id) => live.get(id),
+  };
+  const subagents = {
+    getProvider: (name) => (name === 'spawn' ? { name } : undefined),
+    startActivation: async (spec) => {
+      starts += 1;
+      started.push(spec);
+      if (failFirstStart && starts === 1) throw new Error('UNAUTHORIZED: parent not live');
+      return { childId: 'child-x', result: Promise.resolve(result), dispose: async () => {} };
+    },
+  };
+  return { agents, subagents, created, disposed, started };
+}
+
+test('T51: 执行前复用 —— 同一路由连续两次调用只建一个 parent；路由变了才重建', async () => {
+  const rt = poolRuntime();
+  const ctx = makeCtx({ agents: rt.agents, subagents: rt.subagents });
+  try {
+    const a = await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    const b = await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    assert.equal(a.ok, true);
+    assert.equal(b.ok, true);
+    assert.equal(rt.created.length, 1, '同路由复用 ⇒ 只 create 一次（原来每次都建、建了就扔）');
+    assert.equal(rt.started[1].parent.id, rt.started[0].parent.id, '两次跑的是同一个 parent');
+    assert.deepEqual(rt.disposed, [], '运行时不许 dispose parent —— parent 归池管');
+
+    // 路由变了（模型换掉）⇒ 必须建新的，否则会用错模型
+    await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo', model: 'Other-M' });
+    assert.equal(rt.created.length, 2, '模型变了必须重建 parent');
+
+    const rep = parentPoolReport(ctx);
+    assert.equal(rep.sessions.length, 2);
+    assert.ok(rep.sessions.every((s) => s.shell === false), '跑过的 parent 不是空壳');
+  } finally {
+    await disposeParentPools(ctx);
+  }
+});
+
+test('T52: 执行后清理 —— 一次都没挂上 activation 的纯空壳要回收，挂上过的留着', async () => {
+  const rt = poolRuntime({ failFirstStart: true });
+  const ctx = makeCtx({ agents: rt.agents, subagents: rt.subagents });
+  try {
+    const bad = await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    assert.equal(bad.ok, false, 'activation 起不来就是失败');
+    assert.equal(rt.created.length, 1);
+    // 空壳判据 = 一次 activation 都没托管成功 ⇒ 必须 dispose 摘出缓存
+    assert.equal(rt.disposed.length, 1, '纯空壳必须被收回，不能留在缓存里当垃圾');
+    assert.equal(parentPoolReport(ctx).sessions.length, 0, '空壳不得继续占着缓存槽');
+
+    // 下一次重新建，且这次成功 ⇒ 留在池里
+    const ok = await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    assert.equal(ok.ok, true);
+    assert.equal(rt.created.length, 2);
+    assert.equal(parentPoolReport(ctx).sessions.length, 1);
+  } finally {
+    await disposeParentPools(ctx);
+  }
+});
+
+test('T53: parent 被宿主摘掉（agents.get 查不到）⇒ 自动丢弃重建，不撞 UNAUTHORIZED', async () => {
+  const rt = poolRuntime();
+  const ctx = makeCtx({ agents: rt.agents, subagents: rt.subagents });
+  try {
+    await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    assert.equal(rt.created.length, 1);
+    // 模拟宿主侧把会话摘了（进程重启/资源回收）—— agents.get 返回 undefined
+    rt.agents.get = () => undefined;
+
+    const again = await spawnLlm(ctx, { system: 's', user: 'u', schema: { type: 'object' }, cwd: '/repo' });
+    assert.equal(again.ok, true);
+    assert.equal(rt.created.length, 2, '死掉的 parent 必须重建，不许复用死引用');
+    assert.equal(rt.started.at(-1).parent.id, rt.created[1].sessionId);
+  } finally {
+    await disposeParentPools(ctx);
+  }
+});

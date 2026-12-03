@@ -1,5 +1,26 @@
 # CHANGELOG — agint-evolution-driver
 
+## Unreleased — 2026-12-03 — 临时 parent 会话：执行前复用 / 执行后清理空壳
+
+> 未发版：manifest/package 版本号未动（按「发版是单独授权动作」）。
+
+- `lib/parent-session.js`（新）：`createParentSessionPool` + `createSessionReaper`。
+  同一 ctx 按路由 key 复用**一个** parent；`release()` 只回收「一次都没成功挂上
+  activation」的纯空壳（dispose + 删目录），挂过子会话的留着当血缘记录。
+- `lib/index.js`：`spawnLlm` 改用池；`create` 的 signal 换成**池的生命周期信号**
+  （原实现把单次调用的 `controller.signal` 给了 create ⇒ 一次超时会连 parent 一起
+  摘掉，缓存复用后必然撞 `UNAUTHORIZED`）；`finally` 不再 `handle.dispose()`；
+  服务出口新增 `parentSessions()`；`ctx.effect` 卸载时 `disposeParentPools`。
+- `bin/agint-driver-sessions.mjs`（新）：存量空壳清理，**默认 dry-run**，
+  `--apply` 才删，默认只动 3 天前的（正在跑的 parent 一定比这新）。
+- 测试：`test/parent-session.test.mjs` 9 条（含三条「拒绝删除」护栏、真目录真文件）；
+  `test/smoke.mjs` T51–T53（复用 / 空壳回收 / 死 parent 自动重建）。
+  变异验证：去掉复用 ⇒ T51 红；去掉回收 ⇒ T52 与池用例红；去掉前缀护栏 ⇒ 护栏用例红。
+
+### 事故记录
+改造前每次 LLM 单元都新建并 dispose 一个 `evolution-driver-<uuid>`：宿主 dispose 只摘
+内存 store、**不删盘**，本机实测堆了 93 个（0.5–75KB 不等），projcache 里 93 条仅 3 条有轮次。
+
 ## v0.13.2 — 2026-12-02 — approvedAt 两种写法等价：判据不再因注释与正则打架而失效
 
 > `manifest.json` 与 `package.json` 同步 0.13.2。

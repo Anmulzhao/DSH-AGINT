@@ -29,6 +29,38 @@ agint.evolve 的 proposed 提案（真实、人工审核过）
 | `runOnce({ env, inject })` | 跑一轮。返回 `{skipped, candidateId, skill, proposalId, variantId, policyDecision}` 或 `{skipped:true, reason}` |
 | `status()` | `{runs, proposed, ingested, degraded, ledgerWritten, ledgerFailed, predictionLocked, predictionSkipped, lastRunAt, lastError, killSwitch, commitEnabled}` |
 | `construct({candidate, skillName, fileText, llm})` | 单独的构造环节，可注入（测试 / 换实现） |
+| `parentSessions()` | 临时 parent 池读数：`{disposed, stats, sessions:[{key, sessionId, runs, activations, shell}]}` |
+
+## 临时 parent 会话：执行前复用 / 执行后清理（2026-12-03）
+
+每次 `construct` 都要一个**临时父会话**当 `subagents.startActivation` 的 parent ——
+宿主只接受「活着的 agent」当 parent，凭空造不出一棵树。
+
+⛔ **原来的写法在盘上堆垃圾**：每次新建 `evolution-driver-<uuid>`、`finally` 里立刻
+`handle.dispose()`。宿主 dispose 只把会话从**内存 store** 摘掉、**不删文件** ⇒
+本机 `$DSH_HOME/sessions/<cwd>/` 下实测堆了 93 个 `evolution-driver-*`（每个 0.5–75KB）。
+
+现在（`lib/parent-session.js`）：
+
+1. **执行前复用**：同一个 ctx 按**路由 key**（`cwd|preset|provider|model|reasoningEffort`）
+   只养一个 parent，后续调用直接复用。路由变了必须重建 —— 否则会用错模型。
+   复用前用宿主同款判据验活（`agents.get(parent.id) === parent`）；查不到就丢弃重建，
+   不让死引用撞 `UNAUTHORIZED`。
+2. **执行后清理**：一次都没成功挂上 activation 的 parent 是**纯空壳**（父会话自己不跑轮次），
+   `release()` 时 dispose + 连目录一起删。挂上过的保留 —— 它是子会话的血缘记录。
+   ⛔ 判空**不许**用 `turns === 0`：parent 永远不跑轮次，跑过 100 次也是 0。
+3. 插件卸载时收池：空壳连目录一起清。
+
+- 总开关 `AGINT_DRIVER_SESSION_REAP=off` 关掉运行时回收（只留复用，不删任何目录）。
+- 回收器三道护栏：只认 `evolution-driver-` 前缀 / 目录里有非自家文件（附件、检查点）就拒删 /
+  `DSH_HOME` 缺失时一律不动（绝不去猜 `~/.dsh`）。
+- 存量清理走 `bin/agint-driver-sessions.mjs`（**默认 dry-run**，`--apply` 才真删）：
+
+```sh
+export DSH_HOME=/home/kylin/projects/DSH/AGINT-data
+node bin/agint-driver-sessions.mjs                    # 只列清单
+node bin/agint-driver-sessions.mjs --apply            # 真删（默认只动 3 天前的）
+```
 
 ## 开关
 

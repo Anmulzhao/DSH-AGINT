@@ -63,6 +63,13 @@ import { runProposalLoop } from './proposal-run.js';
 import { executeProposalTransaction } from './proposal-transaction.js';
 import { verifyPostimageText } from './verify-text.js';
 import {
+  createParentSessionPool,
+  createSessionReaper,
+  parentKey,
+  resolveSessionsRoot,
+  PARENT_SESSION_PREFIX,
+} from './parent-session.js';
+import {
   isGoalBridgeEnabled,
   buildGoalObjective,
   createEvolutionGoal,
@@ -2274,10 +2281,13 @@ export function apply(ctx, config = {}) {
     requestSynthMount: (input) => requestSynthMount({ ctx, ...input }),
     // 2026-10-27：给 agint-executor 的「按提案定向执行」入口 —— 批准即执行的落点。
     runForProposal,
+    // 2026-12-03：临时 parent 池的只读读数（几个 parent、有没有纯空壳）。
+    parentSessions: () => parentPoolReport(ctx),
   });
 
   ctx.effect(() => () => {
-    /* 无 interval / 无订阅：生命周期干净 */
+    /* 无 interval / 无订阅；只有 parent 池需要在卸载时收掉（空壳连目录一起清） */
+    void disposeParentPools(ctx).catch(() => {});
   });
 }
 
@@ -2716,6 +2726,57 @@ export async function restoreFromPreimage({ repoRoot, relPath, preimagePath, fs 
   }
 }
 
+/**
+ * parent 会话池（2026-12-03）。
+ *
+ * ⛔ 改之前：每次 construct 都 `agents.create()` 一个新 parent、`finally` 里立刻 dispose。
+ *    宿主 dispose 只摘**内存 store**、不删盘 ⇒ 每跑一次 LLM 单元留一个 5KB 空壳，
+ *    实测 `$DSH_HOME/sessions/<cwd>/` 下堆了 85 个 `evolution-driver-*`。
+ * 现在：同一上下文按路由复用**一个** parent；一次都没托管过 activation 的纯空壳
+ *    dispose 后连目录一起收（判据见 lib/parent-session.js 的注释）。
+ */
+const PARENT_POOLS = new WeakMap();
+
+function parentPoolFor(ctx, agents) {
+  const cacheable = ctx && (typeof ctx === 'object' || typeof ctx === 'function');
+  if (cacheable) {
+    const cached = PARENT_POOLS.get(ctx);
+    if (cached) return cached;
+  }
+  const reapEnabled = String(process.env.AGINT_DRIVER_SESSION_REAP ?? '').toLowerCase() !== 'off';
+  const pool = createParentSessionPool({
+    create: (options) => agents.create(options),
+    // 存活性判据与宿主一致（dsh-subagent startActivation：`agents.get(parent.id) !== parent` ⇒ UNAUTHORIZED）。
+    // 拿不到 agents.get 就当活 —— 夹具场景宁可复用失败重建，也不误杀。
+    isLive: (handle) => {
+      const id = handle?.agent?.id;
+      if (!id || typeof agents.get !== 'function') return true;
+      try { return agents.get(id) === handle.agent; } catch { return true; }
+    },
+    reapShell: createSessionReaper({ sessionsRoot: resolveSessionsRoot(), enabled: reapEnabled }),
+    log: (event, extra) => {
+      console.warn('[agint-evolution-driver:parent] ' + event + ' ' + JSON.stringify(extra ?? {}));
+    },
+  });
+  if (cacheable) PARENT_POOLS.set(ctx, pool);
+  return pool;
+}
+
+/** 只读视图：面板/cron 看「现在养着几个 parent、里面有没有空壳」。 */
+export function parentPoolReport(ctx) {
+  const pool = PARENT_POOLS.get(ctx);
+  if (!pool) return { disposed: false, stats: null, sessions: [], note: '本进程还没建过 parent' };
+  return pool.report();
+}
+
+/** 插件卸载时收池（apply 的 ctx.effect 里调用）：空壳连目录一起清。 */
+export async function disposeParentPools(ctx) {
+  const pool = PARENT_POOLS.get(ctx);
+  if (!pool) return { disposed: true, reaped: 0 };
+  PARENT_POOLS.delete(ctx);
+  return pool.dispose();
+}
+
 export async function spawnLlm(ctx, {
   system,
   user,
@@ -2764,6 +2825,8 @@ export async function spawnLlm(ctx, {
   }, timeoutMs);
   let handle = null;
   let activation = null;
+  let lease = null;
+  let pool = null;
   let cancelled = false;
   const disposeLate = (resource) => {
     try { Promise.resolve(resource?.dispose?.()).catch(() => { /* ignore */ }); } catch { /* ignore */ }
@@ -2787,23 +2850,33 @@ export async function spawnLlm(ctx, {
     // ⛔ 孩子会话的 cwd 必须是仓库根，不能是进程 cwd（2026-10-28 实测见 construct 调用点注释）。
     const workDir = (typeof cwd === 'string' && cwd.trim()) ? cwd.trim() : process.cwd();
 
-    const createPromise = agents.create({
-      sessionId: `evolution-driver-${randomUUID()}`,
-      // ⭐ agentPreset 不能省：省了 ⇒ child 无模型路由 ⇒ 建得出会话、跑不动一步（30 个空壳的血债）
-      // ⛔ 2026-11-17 实测：宿主 dsh-subagent/lib/types/manager.js:421-430 判「delegated」
-      //    的依据是 session.header.origin === 'subagent'。临时 parent 标了这个 origin ⇒
-      //    它既没有 resident activation 又自称 delegated ⇒ 宿主抛
-      //    "agent has no active runtime owner"（UNAUTHORIZED）。
-      //    临时 parent 是树根，不是别人的子代理 ⇒ 不许标 origin。
-      meta: { cwd: workDir, agentPreset: resolvedPreset },
-      // ⭐ agentOptions 同样不能省：它是 provider/model/reasoningEffort 的载体
-      agentOptions,
-      signal: controller.signal,
-    }).then((h) => {
-      if (cancelled) disposeLate(h);
-      return h;
+    // 执行前复用（2026-12-03）：同一条模型路由只养一个 parent。
+    // ⛔ 这里给 create 的是 pool.signal（插件生命周期），**不能**给 controller.signal：
+    //    单次调用超时 abort 会把缓存里的 parent 一起摘掉，下一次必撞 UNAUTHORIZED。
+    //    本次调用的超时只约束 activation（下面的 startActivation 仍用 controller.signal）。
+    pool = parentPoolFor(ctx, agents);
+    const routeKey = parentKey({
+      cwd: workDir,
+      preset: resolvedPreset,
+      ...agentOptions,
     });
-    handle = await Promise.race([createPromise, timeoutGuard]);
+    lease = await Promise.race([
+      pool.acquire(routeKey, () => ({
+        sessionId: `${PARENT_SESSION_PREFIX}${randomUUID()}`,
+        // ⭐ agentPreset 不能省：省了 ⇒ child 无模型路由 ⇒ 建得出会话、跑不动一步（30 个空壳的血债）
+        // ⛔ 2026-11-17 实测：宿主 dsh-subagent/lib/types/manager.js:421-430 判「delegated」
+        //    的依据是 session.header.origin === 'subagent'。临时 parent 标了这个 origin ⇒
+        //    它既没有 resident activation 又自称 delegated ⇒ 宿主抛
+        //    "agent has no active runtime owner"（UNAUTHORIZED）。
+        //    临时 parent 是树根，不是别人的子代理 ⇒ 不许标 origin。
+        meta: { cwd: workDir, agentPreset: resolvedPreset },
+        // ⭐ agentOptions 同样不能省：它是 provider/model/reasoningEffort 的载体
+        agentOptions,
+        signal: pool.signal,
+      })),
+      timeoutGuard,
+    ]);
+    handle = lease.handle;
     const prompt = [{ type: 'text', text: `${system}\n\n${user}` }];
     const startPromise = (hasActivation
       ? Promise.resolve().then(() => subagents.startActivation({
@@ -2837,6 +2910,8 @@ export async function spawnLlm(ctx, {
     });
     startPromise.catch(() => { /* handled by race */ });
     activation = await Promise.race([startPromise, timeoutGuard]);
+    // 「这个 parent 不是空壳」的唯一判据：成功挂上过一次 activation。
+    if (activation) pool.noteActivation(lease?.slot ?? null);
     const result = await Promise.race([activation.result, timeoutGuard]);
     if (result?.stopReason !== 'completed') {
       // 2026-11-07：原样只留 `stopReason=error` 是**不可归因**的。
@@ -2868,7 +2943,13 @@ export async function spawnLlm(ctx, {
     cancelled = true;
     clearTimeout(timer);
     try { await activation?.dispose?.(); } catch { /* dispose 失败不阻断 */ }
-    try { await handle?.dispose?.(); } catch { /* 同上 */ }
+    // ⛔ 不要在这里 handle.dispose()：parent 归池管（运行时复用、卸载才收）。
+    //    release() 只回收「一次都没托管过子会话」的纯空壳 —— 那些才是盘上的垃圾。
+    if (pool && lease) {
+      try { await pool.release(lease.slot); } catch { /* 回收失败不影响本次结果 */ }
+    } else {
+      try { await handle?.dispose?.(); } catch { /* 同上 */ }
+    }
   }
 }
 
