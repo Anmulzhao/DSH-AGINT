@@ -1,6 +1,6 @@
 {
   "name": "agint-ov-strategy",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "AGINT × OpenViking 策略层（单缝原则）：全仓唯一消费 OV 1.0.1 MCP 工具面的插件。经验沉淀写入（投影为 viking:// 下的 Markdown，幂等替换）+ 按域过滤 + 策略侧召回；不重建传输（R4），不持有存储域（R2），全程软失败（R3）。",
   "type": "module",
   "main": "lib/index.js",

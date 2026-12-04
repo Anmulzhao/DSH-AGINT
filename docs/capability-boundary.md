@@ -71,7 +71,7 @@
 | agint-skill-graph | 0.1.1 | E | 技能关系图谱 |
 | agint-aesthetic-oracle | 0.8.0 | E | 「美」的度量与广播（美谕提案声明不可自动执行） |
 | agint-event-bus | 0.8.0 | E | 进化事件基础设施；接宿主 `domain/changed` / `workflow/end` |
-| agint-ov-strategy | 0.1.0 | E | 经验沉淀与策略召回 |
+| agint-ov-strategy | 0.2.0 | E | 经验沉淀与策略召回 |
 | agint-input-gateway | 0.1.11 | E | 多源信号进料；会话源「降级」告警已区分设计路径与真降级 |
 | agint-search-tools | 0.1.0 | E | 记忆/知识跨域检索 |
 | agint-tool-stats | 0.2.0 | E | 工具统计（**为评估供料**） |

@@ -1,5 +1,5 @@
 /**
- * agint-ov-strategy — AGINT × OpenViking 策略层（v0.3.0 / OV 1.0.1 MCP 工具面）。
+ * agint-ov-strategy — AGINT × OpenViking 策略层（v0.2.0 / OV 1.0.1 MCP 工具面）。
  *
  * 定位（设计稿 proposals/agint-ov-strategy.md，2026-09-27 老板拍板；
  * 1.0.1 适配见 proposals/agint-ov-strategy-mcp-1.0.md v1.1，2026-12-04）：
