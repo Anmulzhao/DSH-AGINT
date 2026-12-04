@@ -1711,18 +1711,20 @@ else
   log "   ⊘ 跳过 zstd bootstrap（dry-run）"
 fi
 
-# ── 4.6 AGENTS.md 本机实况自动同步（evolve 提案 95d78c05 · 阶段 1）───────────
-# 探测本机 host 实况（插件装载 / preset tool rows / skills / patch 段 / cron），
-# 回写仓库 AGENTS.md 文末 sentinel 围栏块。失败仅 warn，不阻断安装。
+# ── 4.6 本机实况自动同步（evolve 提案 95d78c05 · 阶段 1）───────────
+# 探测本机 host 实况（插件装载 / 同步漂移 / patch 段 / cron），
+# 整份覆盖写 AGENTS.local.md（.gitignore，不入库）。
+# ⚠️ 2026-12-05 起**不碰 AGENTS.md** —— 它回归纯手写文件（去哨兵决策）。
+# 失败仅 warn，不阻断安装。
 if [ "$DRY_RUN" != "1" ]; then
   if command -v node >/dev/null 2>&1; then
-    if node "$SCRIPT_DIR/../bin/agents-local-state.mjs"; then
-      log "   ✓ AGENTS.md 本机实况已同步"
+    if DSH_HOME="$DSH_HOME" node "$SCRIPT_DIR/../bin/agents-local-state.mjs"; then
+      log "   ✓ AGENTS.local.md 本机实况已同步"
     else
-      warn "AGENTS.md 本机实况同步失败（可手动跑：node bin/agents-local-state.mjs）"
+      warn "AGENTS.local.md 本机实况同步失败（可手动跑：DSH_HOME=\$DSH_HOME node bin/agents-local-state.mjs）"
     fi
   else
-    warn "未找到 node，跳过 AGENTS.md 本机实况同步（手动：node bin/agents-local-state.mjs）"
+    warn "未找到 node，跳过本机实况同步（手动：node bin/agents-local-state.mjs）"
   fi
 else
   log "   ⊘ 跳过 AGENTS.md 本机实况同步（dry-run）"

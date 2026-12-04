@@ -1,8 +1,16 @@
 #!/usr/bin/env node
-// 本机实况自动同步器 —— **按归属拆成两个文件**
+// 本机实况自动同步器 —— 只产出一个文件：AGENTS.local.md
 //
 // 背景（2026-09-07 提案）：AGENTS.md 里的「本机实况快照」全是手写的，反复过期
 // （例：文档写 13 个 preset tool rows，host 实际 16 个）。本脚本把这件事自动化。
+//
+// 2026-12-05 去掉 sentinel 围栏（决策：AGENTS.md 回归 100% 手写）：
+//   原设计用 `<!-- LOCAL-STATE:BEGIN/END -->` 圈住两处 —— AGENTS.md 里的「仓库实况」
+//   块和 AGENTS.local.md 全篇。前者已证明不值得：块内只有「仓库版本 + preset 数量」
+//   这类一条命令可查的常量，每轮却占约 250 字符（当时字符余量只剩 28）；
+//   后者本来就是整份生成物，围栏毫无功能。
+//   ⇒ 本脚本不再修改 AGENTS.md；AGENTS.local.md 整份覆盖写，无标记。
+//   人工手删标记是不能生效的：旧 inject() 找不到标记就**追加**，下次安装又贴回来。
 //
 // 2026-10-01 拆分的原因（多机仓库）：原设计把**每台机器私有的实测值**（DSH_HOME
 // 绝对路径、host 挂载插件版本、cron tick 时间、仓库↔host 同步状态）写进了一个
@@ -34,8 +42,8 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const AGENTS_MD = join(REPO_ROOT, 'AGENTS.md');
-// 本机私有块：不入库（.gitignore），两台机器各持一份
+// 本机私有：不入库（.gitignore），两台机器各持一份。唯一输出目标。
+// ⚠️ 本脚本**不再写** AGENTS.md（2026-12-05 去哨兵）—— 它已回归纯手写文件。
 const AGENTS_LOCAL = join(REPO_ROOT, 'AGENTS.local.md');
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 /**
@@ -62,12 +70,6 @@ const HOST_PRESET_DIR = join(DSH_HOME, '.agent-presets', 'agint');
 const HOST_PATCH_YML = join(DSH_HOME, 'profiles', HOST_PROFILE, 'plugins', 'cordis.patch.yml');
 const HOST_CRON_JSON = join(DSH_HOME, 'storages', 'agint_cron.json');
 const REPO_PLUGINS_DIR = join(REPO_ROOT, 'plugins');
-// 仓库级事实只从仓库读 —— 这是两台机器产出相同字节的关键，绝不能回退到 host 部署位
-const REPO_PRESET_YML = join(REPO_ROOT, 'presets', 'agint', 'agent.cordis.yml');
-const REPO_PRESET_SKILLS = join(REPO_ROOT, 'presets', 'agint', 'skills');
-
-const BEGIN = '<!-- LOCAL-STATE:BEGIN (自动生成，勿手改) -->';
-const END = '<!-- LOCAL-STATE:END -->';
 
 const sha256 = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 
@@ -140,18 +142,6 @@ function probe() {
   const hostOnly = [...host.keys()].filter((n) => !repo.has(n));
   const repoOnly = [...repo.keys()].filter((n) => !host.has(n));
 
-  // preset tool rows —— ⚠️ 读**仓库** presets/agint/agent.cordis.yml，不读 host 部署位。
-  // 这是「两台机器产出相同字节」的关键：读部署位的话，Windows 机器装过什么就决定
-  // 仓库里写什么，Linux 机器跑一次就把它改回去，来回打架。
-  let presetRows = [];
-  try {
-    const yml = readFileSync(REPO_PRESET_YML, 'utf8');
-    presetRows = [...yml.matchAll(/^- id: (agint-[a-z0-9-]+)-tools\s*$/gm)].map((m) => m[1]);
-  } catch { /* preset missing */ }
-
-  // preset skills —— 同理，读仓库 presets/agint/skills
-  const presetSkills = listDirs(REPO_PRESET_SKILLS);
-
   // host patch agint 段
   //
   // ⚠️ 2026-10-20 修：此前读 `profiles/<p>/cordis.patch.yml`（profile 级 patch）。
@@ -180,37 +170,21 @@ function probe() {
     cronJobs.sort((a, b) => (b.lastRunAt || '').localeCompare(a.lastRunAt || ''));
   } catch { /* cron storage missing */ }
 
-  // 仓库 VERSION 首行版本
-  let repoVersion = '—';
-  try {
-    const ver = readFileSync(join(REPO_ROOT, 'VERSION'), 'utf8');
-    repoVersion = (ver.match(/\|\s*(v[\d][\w.-]*)\s*\|/) || [])[1] || '—';
-  } catch { /* no VERSION */ }
-
-  return { host, repo, drift, hostOnly, repoOnly, compared, skipped, presetRows, presetSkills, patchSegs, cronJobs, repoVersion };
+  // 仓库版本 / preset 数量不再探测：它们只服务于已废弃的 AGENTS.md 自动块，
+  // 真源分别是 `VERSION` 首行与 `presets/agint/`，需要时直接读，不必每轮注入。
+  return { host, repo, drift, hostOnly, repoOnly, compared, skipped, patchSegs, cronJobs };
 }
 
-// ── 入库块：只放仓库级事实。两台机器跑出来必须字节相同（否则 git 天天打架）──
-// ⛔ 2026-12-05：与 renderLocal 同因。本块随 AGENTS.md 每轮注入，且受 agents-size-guard
-//    的 maxBytes 10000 硬限（改前 10,420 已超）。preset tool rows / skills 的**名单**
-//    是审计信息，真源在 `presets/agint/agent.cordis.yml` 与 `presets/agint/skills/`。
-//    本块只留数量 —— 数量变化本身就是有增删的信号。
-function renderRepo(p) {
-  return [
-    BEGIN,
-    '## 仓库实况（自动生成）',
-    '',
-    '> 由 `bin/agents-local-state.mjs` 回写，只含仓库级事实（两机字节相同），冲突时以本块为准；勿手改，更新跑同一脚本。',
-    '> ⚠️ 本机实测值（DSH_HOME、host 插件版本、cron tick、同步状态）不在这里 —— 见 `AGENTS.local.md`（.gitignore，每机一份）。',
-    '',
-    `- **仓库版本**：${p.repoVersion}（VERSION 表首行）`,
-    `- **preset**：${p.presetRows.length} 个 tool rows、${p.presetSkills.length} 个 skills（名单见 \`presets/agint/\`）`,
-    '',
-    END,
-  ].join('\n');
-}
-
-// ── 不入库块：纯本机私有。含绝对路径是应该的 —— 它永远不会被另一台机器读到 ──
+// ── 本机实况：纯本机私有。含绝对路径是应该的 —— 它永远不会被另一台机器读到 ──
+// ⛔ 2026-12-05 去哨兵：本函数的产物就是**整个文件**，没有 BEGIN/END 围栏；
+//    也不再有任何「仓库实况」块写进 AGENTS.md。理由三条：
+//    ① 那两块数据（仓库版本 / preset 数量）是**可推导常量**，一条命令就能查，
+//       却每轮占约 250 字符 —— 而 AGENTS.md 当时字符余量只剩 28；
+//    ② 标记只有本脚本认识，dsh 与其他 harness 都当作普通 HTML 注释 ⇒
+//       换一个工具读这份文件时，块内内容没人更新，会静默僵化成过期事实；
+//    ③ 旧 inject() 找不到标记就**追加**，手工删掉块下次安装又贴回来 ——
+//       一个「删不掉」的机制不能算可维护。
+//    ⇒ AGENTS.md 回归 100% 手写；自动内容只剩本文件。
 // ⛔ 2026-12-05：本文件整份会被 agent-instructions 在 `agent/pre-step` 注入，每轮都在上下文里。
 //    原先全量罗列 46 个插件版本 + 31 个 cron tick（实测约占 3,784 B 中的 2,300 B），
 //    但那是**审计信息**，不是每轮决策依据 —— 每轮为它付 token 不划算，且越长越容易
@@ -255,7 +229,6 @@ function renderLocal(p) {
         + cronBad.map((j) => `${j.name} ⚠️${j.lastResult}（${cronFmt(j.lastRunAt)}）`).join('、');
 
   return [
-    BEGIN,
     '# 本机实况（自动生成，**不入库**）',
     '',
     '> 本文件由 `bin/agents-local-state.mjs` 生成，已在 `.gitignore` 中。',
@@ -263,7 +236,7 @@ function renderLocal(p) {
     '>',
     '> 为什么要单独一个文件：这些值**每台机器都不同**（绝对路径、host 版本、cron tick）。',
     '> 原先它们写在 AGENTS.md 里，谁最后跑谁的机器就成了仓库事实，另一台机器读到的',
-    '> 不是过期而是 outright 错误。仓库级事实见 AGENTS.md 的「仓库实况」块。',
+    '> 不是过期而是 outright 错误。故 AGENTS.md 只留手写内容，机器数据一律在此。',
     '',
     `- **DSH_HOME**：\`${DSH_HOME}\``,
     '  （推导：优先 `$DSH_HOME`；未设置时取用户主目录下的 `.dsh`）',
@@ -273,9 +246,7 @@ function renderLocal(p) {
     `- **host 挂载插件**：${pluginSummary}`,
     `- **cordis.patch.yml agint 段**（host ${HOST_PROFILE} profile，${p.patchSegs.length} 个）：${p.patchSegs.join('、') || '无'}`,
     `- **cron 实况**：${cronLine}`,
-    '',
-    END,
-  ].join('\n');
+  ].join('\n') + '\n';
 }
 
 // 跨机器读写：统一 LF。Windows 编辑器可能把已入库的块转成 CRLF，
@@ -288,65 +259,40 @@ const norm = (s) => s.replace(/\r\n/g, '\n');
 const VOLATILE = /^> 本机探测时间：.*$/m;
 const stripVolatile = (s) => s.replace(VOLATILE, '');
 
-function inject(block, file) {
-  const doc = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const d = norm(doc);
-  const b = d.indexOf(BEGIN);
-  const e = d.indexOf(END);
-  let next;
-  if (b !== -1 && e !== -1) {
-    next = d.slice(0, b) + block + d.slice(e + END.length);
-  } else {
-    next = d.replace(/\s*$/, '\n') + '\n' + block + '\n';
-  }
-  if (next !== d) writeFileSync(file, next, 'utf8');
-  return next !== d;
+// 整份覆盖写。AGENTS.local.md 是纯生成物（.gitignore），没有手工内容需要保护，
+// 因此不需要围栏 —— 围栏原本的唯一用途就是「在人类文件里圈出一块可覆盖区」。
+function writeLocal(block, file) {
+  const prev = existsSync(file) ? norm(readFileSync(file, 'utf8')) : '';
+  const next = block.endsWith('\n') ? block : block + '\n';
+  if (next !== prev) writeFileSync(file, next, 'utf8');
+  return next !== prev;
 }
 
 const checkOnly = process.argv.includes('--check');
-const p = probe();
-const targets = [
-  { label: 'AGENTS.md（入库·仓库实况）', file: AGENTS_MD, block: renderRepo(p) },
-  { label: 'AGENTS.local.md（不入库·本机实况）', file: AGENTS_LOCAL, block: renderLocal(p) },
-];
-
-function readBlock(file) {
-  if (!existsSync(file)) return null;
-  const d = norm(readFileSync(file, 'utf8'));
-  const b = d.indexOf(BEGIN);
-  const e = d.indexOf(END);
-  return b !== -1 && e !== -1 ? d.slice(b, e + END.length) : null;
-}
+const block = renderLocal(probe());
 
 if (checkOnly) {
-  let stale = 0;
-  for (const t of targets) {
-    const existing = readBlock(t.file);
-    if (existing !== null && stripVolatile(existing) === stripVolatile(t.block)) {
-      console.log(`OK: ${t.label} 与实测一致，无漂移。`);
-      continue;
-    }
-    stale++;
-    console.log(`STALE: ${t.label} 过期（或缺失）。变化点：`);
-    if (existing) {
-      for (const line of t.block.split('\n')) {
-        if (line.startsWith(BEGIN) || line.startsWith(END) || line.startsWith('##')) continue;
-        if (!existing.includes(line)) console.log('  + ' + line.slice(0, 160));
-      }
-      for (const line of existing.split('\n')) {
-        if (line.startsWith(BEGIN) || line.startsWith(END) || line.startsWith('##') || line.startsWith('>') || line.startsWith('#')) continue;
-        if (!t.block.includes(line)) console.log('  - ' + line.slice(0, 160));
-      }
-    } else {
-      console.log('  （标记块不存在，需要首次写入）');
-    }
+  const existing = existsSync(AGENTS_LOCAL) ? norm(readFileSync(AGENTS_LOCAL, 'utf8')) : null;
+  if (existing !== null && stripVolatile(existing) === stripVolatile(block)) {
+    console.log('OK: AGENTS.local.md 与实测一致，无漂移。');
+    process.exit(0);
   }
-  process.exit(stale ? 1 : 0);
+  console.log('STALE: AGENTS.local.md 过期（或缺失）。变化点：');
+  if (existing) {
+    for (const line of block.split('\n')) {
+      if (line.startsWith('>') || line.startsWith('#')) continue;
+      if (!existing.includes(line)) console.log('  + ' + line.slice(0, 160));
+    }
+    for (const line of existing.split('\n')) {
+      if (line.startsWith('>') || line.startsWith('#')) continue;
+      if (!block.includes(line)) console.log('  - ' + line.slice(0, 160));
+    }
+  } else {
+    console.log('  （文件不存在，需要首次写入）');
+  }
+  process.exit(1);
 }
 
-for (const t of targets) {
-  const changed = inject(t.block, t.file);
-  console.log(changed
-    ? `${t.label} 已回写：${t.file}`
-    : `${t.label} 已是最新，无需改动：${t.file}`);
-}
+console.log(writeLocal(block, AGENTS_LOCAL)
+  ? `AGENTS.local.md 已回写：${AGENTS_LOCAL}`
+  : `AGENTS.local.md 已是最新，无需改动：${AGENTS_LOCAL}`);

@@ -13,12 +13,13 @@
 - **红线（两机共用本仓库）**：机器私有事实（绝对路径、host 版本、cron tick、同步状态）**不入库**；入库只放仓库级事实且**只从仓库读**（读部署位会让一台机器覆盖另一台）。本机那份进 `AGENTS.local.md`（已 gitignore）。自查见技能 `check-soundness`
 - 运行时数据落 `$DSH_HOME/storages/`，由 `$DSH_HOME` 推导，**不写死绝对路径**（两机不同）
 - `AGINT_HOME` = **本仓库根目录**（`install/agint-security-checks.sh` 推导），**不是数据目录**
+- 仓库版本看 `VERSION` 表首行；preset 数量看 `presets/agint/`。**本文件不记录这类数字**（会与 tag 漂移，且每轮占字节）
 
 ## 你的能力来自哪里
 
 - **Cordis 插件**（host 平面）：本机实时版本看面板 `/api/agint-family/status`（明细不再进 `AGENTS.local.md`）
 - **Tool 工具**（model 平面）：preset 暴露给模型的工具集，按 batch 挂载
-- **Skills**：preset 自带 `presets/agint/skills/`；**自动生成**的落用户级技能根（install.sh 不管 ⇒ 重装不清空）；数量看文末实况块
+- **Skills**：preset 自带 `presets/agint/skills/`；**自动生成**的落用户级技能根（install.sh 不管 ⇒ 重装不清空）；数量看 `presets/agint/skills/`
 
 ## 工作流（接到任何复杂任务前）
 
@@ -90,14 +91,3 @@
 - 唯一实质流程：**7 天影子模式 + 连续 N 次进化未触发回滚**。详见 `docs/evolution-framework.md` §8.2
 - **多签与 major 版本策略已废除** ⇒ L0 **没有事前审批**，门槛只在「跑完 7 天影子」这条自我约束
 - 自动检测 = `node bin/check-l0-frozen.mjs`（违例 exit 1），已接 `plugin-check.sh` 阻断；不建 CI，绕过检查直接 push 不会被拦
-
-<!-- LOCAL-STATE:BEGIN (自动生成，勿手改) -->
-## 仓库实况（自动生成）
-
-> 由 `bin/agents-local-state.mjs` 回写，只含仓库级事实（两机字节相同），冲突时以本块为准；勿手改，更新跑同一脚本。
-> ⚠️ 本机实测值（DSH_HOME、host 插件版本、cron tick、同步状态）不在这里 —— 见 `AGENTS.local.md`（.gitignore，每机一份）。
-
-- **仓库版本**：v0.31.0（VERSION 表首行）
-- **preset**：25 个 tool rows、13 个 skills（名单见 `presets/agint/`）
-
-<!-- LOCAL-STATE:END -->

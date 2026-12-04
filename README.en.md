@@ -9,7 +9,7 @@ English | [中文](README.md)
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
 **v0.31.0** · 39 mounted plugins (39 mount declarations) · 1 preset · 25 preset tool rows · 13 skills · 29 cron jobs.
-These are repository-level facts. Version: first row of `VERSION`. Plugins: `node bin/verify-manifests.mjs`. All other counts: the LOCAL-STATE block at the end of [`AGENTS.md`](./AGENTS.md). Live runtime numbers are not in this file.
+These are repository-level facts. Version: first row of `VERSION`. Plugins: `node bin/verify-manifests.mjs`. Preset and skill counts: `presets/agint/`. Live runtime numbers are not in this file (see `AGENTS.local.md`, not tracked).
 
 - **Philosophy**: beauty = simple + true + dependable + proactive + safe. When two of these conflict, the earlier one wins.
 - **Position**: `dsh` is the upstream runtime. AGINT is a specification plus a plugin set on top of it. It is not a fork. It is not an AGI implementation. It is the engineering skeleton for memory, reflection, constraints, metrics and evaluation. Every new feature must pass D-QAF evaluation.
@@ -58,13 +58,13 @@ After you change a plugin, run four steps in order:
 3. `node bin/check-dsh-compat.mjs` — `dsh` compatibility.
 4. `node bin/check-boundary.mjs` — the capability boundary is clean.
 
-The other self-checks (manifest / tool schema / memory layer / LOCAL-STATE write-back) carry their own usage notes in the scripts under `bin/`.
+The other self-checks (manifest / tool schema / memory layer / local-state write-back) carry their own usage notes in the scripts under `bin/`.
 
 ## Documentation map
 
 | What you want | Where to go |
 |---|---|
-| Runtime state (real numbers, authoritative) | The LOCAL-STATE block at the end of [`AGENTS.md`](./AGENTS.md) |
+| Runtime state (real numbers, authoritative) | Repo-level: first row of `VERSION` · `presets/agint/`; machine-level: `AGENTS.local.md` (not tracked) |
 | Architecture / plugin detail | [`docs/architecture.md`](./docs/architecture.md) · [`docs/plugins/`](./docs/plugins/) |
 | `dsh` integration / install troubleshooting | [`docs/dsh-integration.md`](./docs/dsh-integration.md) |
 | Security boundary / kill-switch list | [`docs/security-boundary.md`](./docs/security-boundary.md) |

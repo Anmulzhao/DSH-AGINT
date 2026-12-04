@@ -9,7 +9,7 @@
 > 基于 DeepSeek Harness (dsh) 的**自进化智能体框架**。
 
 **v0.31.0** · 39 个插件已挂载（39 条挂载声明）· 1 套 preset · 25 个工具行 · 13 个 skills · 29 个 cron job。
-数字取自仓库级判据：版本看 `VERSION` 表首行，插件看 `node bin/verify-manifests.mjs`，其余看 [`AGENTS.md`](./AGENTS.md) 文末 LOCAL-STATE 块。实时运行数字不在本文件。
+数字取自仓库级判据：版本看 `VERSION` 表首行，插件看 `node bin/verify-manifests.mjs`，preset 与 skills 数量看 `presets/agint/`。实时运行数字不在本文件（本机实况见 `AGENTS.local.md`，不入库）。
 
 - **哲学**：美 = 简洁 + 真实 + 靠谱 + 主动 + 安全；冲突时取前者。
 - **定位**：dsh 是上游 runtime。AGINT 是它上面的规范与插件集合，不是 fork，也不是 AGI 实现。它提供记忆 / 反思 / 约束 / 度量 / 评估的工程骨架。新功能必须过 D-QAF 评估。
@@ -58,13 +58,13 @@ cd ~/projects/AGINT
 3. `node bin/check-dsh-compat.mjs` —— dsh 兼容。
 4. `node bin/check-boundary.mjs` —— 能力边界未越界。
 
-其余自检（manifest / tool schema / 记忆层 / LOCAL-STATE 回写）用法见 `bin/` 下脚本。
+其余自检（manifest / tool schema / 记忆层 / 本机实况回写）用法见 `bin/` 下脚本。
 
 ## 文档地图
 
 | 想看什么 | 去哪 |
 |---|---|
-| 运行现状（真实数字，权威） | [`AGENTS.md`](./AGENTS.md) 文末 LOCAL-STATE 块 |
+| 运行现状（真实数字，权威） | 仓库级：`VERSION` 首行 · `presets/agint/`；本机：`AGENTS.local.md`（不入库） |
 | 架构 / 插件详细 | [`docs/architecture.md`](./docs/architecture.md) · [`docs/plugins/`](./docs/plugins/) |
 | dsh 集成 / 安装排障 | [`docs/dsh-integration.md`](./docs/dsh-integration.md) |
 | 安全边界 / kill-switch 清单 | [`docs/security-boundary.md`](./docs/security-boundary.md) |
