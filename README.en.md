@@ -8,7 +8,7 @@ English | [中文](README.md)
 
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
-**v0.31.0** · 39 mounted plugins (39 mount declarations) · 1 preset · 25 preset tool rows · 13 skills · 29 cron jobs.
+**v0.32.0** · 39 mounted plugins (39 mount declarations) · 1 preset · 25 preset tool rows · 13 skills · 30 cron jobs.
 These are repository-level facts. Version: first row of `VERSION`. Plugins: `node bin/verify-manifests.mjs`. Preset and skill counts: `presets/agint/`. Live runtime numbers are not in this file (see `AGENTS.local.md`, not tracked).
 
 - **Philosophy**: beauty = simple + true + dependable + proactive + safe. When two of these conflict, the earlier one wins.
