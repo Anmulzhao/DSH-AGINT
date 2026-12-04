@@ -32,6 +32,7 @@
  *   outcome-measure   Tue 10:15 进化实测对账：双态跑改动面测试子集量 actualDelta（Phase 1.1 支点 1b）
  *   abtest-observe    daily 06:30 A/B 实验观察打分（候选对→语料→执行+打分→配对 report；LLM 密集，预算帽 60）
  *   prop-watch        daily 11:20 命题自动跟踪重判（扫命题库→拉新证据→重判→追加判定行）
+ *   agents-rule-audit daily 12:00 AGENTS.md 引用体检（路径/脚本/服务/cron id 是否还成立）
  *
  * 排期硬约束（由 test/schedule-layout.test.mjs 强制）：
  *   ① 任意两个 job 不得落在同一分钟（含 daily × weekly 交叉）
@@ -1091,6 +1092,44 @@ export const defaultJobs = [
         wikiIndexLevel: r.wikiIndex?.level ?? null,
         wikiIndexDrift: r.wikiIndex?.drift ?? null,
       };
+    },
+  },
+  {
+    // 工作区守则体检（2026-12-05）。size-guard 的姊妹件：它核「体积」，本 job 核
+    // 「内容还指不指得到」—— AGENTS.md 的失效模式不是写错，而是**写对过、后来对象
+    // 没了**（路径被删、脚本改名、cron id 改号）。这类错误运行时完全静默：agent 读到
+    // 一条指不到的路径只会照着猜。2026-12-05 拆哨兵时两处悬挂引用都是人肉回读发现的。
+    //
+    // 排期 daily 12:00：① 全天唯一一段完全空着的整点（11:20 prop-watch 之后到次日
+    //   02:30 之间没有任何 job）；② 距 prop-watch 40min ≥15min（原则②）；
+    //   ③ 纯 IO + 字符串核对，非 LLM 密集型 ⇒ 不进 HEAVY 集合。
+    //
+    // 发现项的去向：block/warn 经 `agint.evolution.addFailure` 落进进化记忆，
+    // pattern 稳定（`agents-rule-audit:<check>:<target>`），同一问题反复检出只涨
+    // occurrences ⇒ 自模型与 evolve 循环能看见它，而不必新建一条事件 topic
+    // （新建 topic 会撞 check-wiring 的 NO_SUBSCRIBER）。
+    // ⛔ 只报不改文档：自动改守则等于让被约束者改约束（AGENTS.md 里已写明不自动化）。
+    id: 'agents-rule-audit',
+    name: '工作区守则体检',
+    schedule: '0 12 * * *', // daily 12:00
+    description: '核 AGENTS.md 反引号引用（路径/脚本/服务/cron id/技能）是否仍存在；block/warn 经 addFailure 进进化记忆（只报不改文档）',
+    action: async (services) => {
+      const repoRoot = services['agint.repoRoot'];
+      // 没有仓库根就无法核对任何引用。静默 skip 会让这个哨兵看起来在跑、实际一次没核过
+      // （K134：能力不可用 vs 实现有 bug 必须能分开）—— 与 agents-size-guard 同处置。
+      if (!repoRoot) {
+        throw new Error(
+          'agents-rule-audit: agint.repoRoot 未配置 —— 在 profile 的 cordis.patch.yml 里' +
+            '给 agint-cron 加 config.repoRoot（与 agents-size-guard 共用同一个键）',
+        );
+      }
+      const { runAgentsRuleAudit } = await import('./agents-rule-audit.js');
+      return runAgentsRuleAudit({
+        repoRoot,
+        // 懒解析：agint-evolution-memory 未挂载时为 undefined ⇒ 只审计不落库，
+        // 结果里 skipped 字段写明（不静默）。
+        evolution: services['agint.evolution'],
+      });
     },
   },
   {

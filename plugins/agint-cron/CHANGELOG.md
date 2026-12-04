@@ -26,6 +26,20 @@
   现在 `config.eventTrigger.enabled === true` 才挂桥（默认关）；未挂时 `status()` 也带
   `reason`，能回答「为什么没挂」而不只是「没挂」。`ctx.effect` 的 disposer 收回两条订阅
   与挂起的去抖 timer，不留野订阅。
+- **`agents-rule-audit`** job（daily 12:00）：AGENTS.md 的「引用是否还成立」体检。
+  核 6 类可机器判定的引用（仓库相对路径 / `node bin/x.mjs` 脚本 / 本机绝对路径 /
+  `agint.x.*` 服务根 / cron id / 技能目录），另加重复规则。判定逻辑在
+  `lib/agents-rule-audit.js`（零依赖、只读），`bin/agents-rule-audit.mjs` 只剩参数解析
+  —— **方向不能反**：cron job 不能 spawn 仓库脚本（部署位没有 `bin/`），所以逻辑必须
+  住在插件里，CLI 反过来 import 它。
+  背景：2026-12-05 拆 LOCAL-STATE 哨兵时，两处悬挂引用（「数量看文末实况块」、
+  「版本看 `AGENTS.local.md`」）全靠人肉回读全文才发现 —— 这类失效运行时完全静默。
+- **发现项的去向**：block/warn 经 `agint.evolution.addFailure` 落进进化记忆，
+  pattern 固定为 `agents-rule-audit:<check>:<target>`（addFailure 按 pattern 去重 ⇒
+  同一问题反复检出只涨 occurrences，不会每次新建一行污染能力图谱）。**只报不改文档**：
+  自动改守则等于让被约束者改约束。
+- 复用已有的 `config.repoRoot`（与 `agents-size-guard` 共用同一个键）⇒ **不新增 config
+  键**，也就不给 zod strip 留新的洞。
 - **`prop-watch`** job（daily 11:20）：命题自动跟踪重判。委托 `lib/prop-watch.js` 跑决策系统的
   `prop_watch.py`（轮询已登记源 → 发现新公告 → 抽指标 → 写证据 → 算状态评估 → 重判 → 追加判定行）。
   背景：`17` 号 7.6.4 要求「同一命题在证据截止时点变化后必须重算，并追加新日志行」，系统里原先

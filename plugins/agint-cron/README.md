@@ -48,6 +48,7 @@
 | `memory-provider-health` | `30 8 * * *` | 记忆 provider 定期健康检查（daily 08:30；落 `health_checks`，**只告警不自动切换**；2026-10-01 新增，P1-1 阶段 3） |
 | `oracle-daily` | `0 9 * * *` | 美谕晨报（daily 09:00 —— **周任务要避开这个固定位**） |
 | `prop-watch` | `20 11 * * *` | 命题自动跟踪重判（daily 11:20）：扫决策系统命题库 → 拉取新证据 → 重判在运命题 → 追加判定行（2026-11-29 新增；未配置 `config.propWatch` 则**抛错**不静默 skip） |
+| `agents-rule-audit` | `0 12 * * *` | AGENTS.md 引用体检（daily 12:00）：仓库相对路径 / `node bin/x` 脚本 / 服务根 / cron id / 技能目录是否仍存在；发现项经 `agint.evolution.addFailure` 进进化记忆（**只报不改文档**；复用 `config.repoRoot`，未配置则抛错。2026-12-05 新增） |
 
 **每周**
 

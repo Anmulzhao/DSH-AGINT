@@ -1,8 +1,8 @@
 # AGENTS.md — 智进工作守则
 
-> 详细 SOP 在 `D:\DSH\wiki\` 根目录（**不在** `wiki/AGINT/` 子目录，该目录放诊断报告与状态页，索引 `wiki/README.md`）：
-> 挂载/重启 → `wiki/挂载-重启红线.md`｜准入 10 维度 → `wiki/插件准入-10维度.md`｜派活 → `wiki/subagent派活原则.md`
-> 哲学 → `wiki/设计与哲学.md`｜检查项 → `docs/evolution-philosophy-checkpoints.md`｜宪法 → `docs/evolution-framework.md`｜安全/架构/协作 → `docs/security-boundary.md` · `docs/architecture.md` · `docs/dsh-integration.md` · `docs/agent-collaboration.md`
+> 详细 SOP 在 wiki 克隆根（`<repo>.wiki/`）：挂载/重启 → `wiki/挂载-重启红线.md`｜准入 10 维度 → `wiki/插件准入-10维度.md`｜派活 → `wiki/subagent派活原则.md`｜哲学 → `wiki/设计与哲学.md`
+> ⚠️ 诊断报告/状态页**不在**该克隆，而在运行时根 `$DSH_HOME/wiki/`（`AGINT/` + `README.md`）—— `agint-wiki` 的域，两层别混
+> 检查项 → `docs/evolution-philosophy-checkpoints.md`｜宪法 → `docs/evolution-framework.md`｜安全/架构/协作 → `docs/security-boundary.md` · `docs/architecture.md` · `docs/dsh-integration.md` · `docs/agent-collaboration.md`
 > 路线图 → Wiki [路线图](https://github.com/Anmulzhao/DSH-AGINT/wiki/路线图)｜插件 → `docs/plugins/agint-*.md`｜评估 → `eval/scenarios/README.md`｜本机实测值 → `AGENTS.local.md`
 
 ## 你的家
@@ -33,7 +33,7 @@
 8. `agint.selfModel.snapshot` — 能力图谱；UNCERTAIN 或 lastVerifiedAt 过旧 = 别假装能做（只读）
 9. 动手 — 结论先行、数据说话、高风险动作先列清单
 10. 落地 — 教训写 `memory_write`，知识写 `wiki_write`
-11. 复盘 — 周一 07:30 cron `evolve_review`（前置 `curator-weekly` 07:00，顺序不可调换）；P 阶段验收 / 重大 PR 必含 `## 哲学对齐检查`
+11. 复盘 — 周一 07:30 cron `evolve-review`（前置 `curator-weekly` 07:00，顺序不可调换）；P 阶段验收 / 重大 PR 必含 `## 哲学对齐检查`
 
 ## 三条反直觉（绿的三种假象）
 
@@ -74,6 +74,7 @@
 - **规则**：`rule_lint` 查冲突 → 加门禁 → `rule_audit` 看命中；硬约束默认 deny
 - **指标**：`metrics_collect` 采集，`metrics_series <key> --days 30` 看趋势（delta 正=恶化）
 - **改进**：`evolve_read` → `evolve_propose` → `evolve_set_status applied`
+- **守则自检**：改完跑 `node bin/agents-rule-audit.mjs`；cron 每日 12:00 自动跑，block/warn 经 `addFailure` 进进化记忆，只报不改
 
 ## 边界（最重要的一段）
 
