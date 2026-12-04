@@ -212,6 +212,11 @@ function renderRepo(p) {
 }
 
 // ── 不入库块：纯本机私有。含绝对路径是应该的 —— 它永远不会被另一台机器读到 ──
+// ⛔ 2026-12-05：本文件整份会被 agent-instructions 在 `agent/pre-step` 注入，每轮都在上下文里。
+//    原先全量罗列 46 个插件版本 + 31 个 cron tick（实测约占 3,784 B 中的 2,300 B），
+//    但那是**审计信息**，不是每轮决策依据 —— 每轮为它付 token 不划算，且越长越容易
+//    掩盖真正的异常。改为只留结论 + 异常项；明细查面板（`/api/agint-family/status`）。
+//    「有没有漂移」这个判断所需的信息全部保留，删掉的只是可随时再查的清单。
 function renderLocal(p) {
   const now = new Date();
   // ⛔ 2026-10-29（提案 fafd3229）：原来这里拼的是「UTC 的日期 + 本地时区的时分」，
@@ -224,10 +229,9 @@ function renderLocal(p) {
   //    改法：单一时间源，全程 UTC，标签与取值一致，跨机器可比。
   const ts = `${now.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
-  const pluginList = [...p.host.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([n, v]) => `${n}@${v.version}`)
-    .join('、');
+  const pluginSummary = p.host.size === 0
+    ? '（未探测到）'
+    : `${p.host.size} 个（版本明细查面板「家族」页或 /api/agint-family/status）`;
 
   const syncLine = p.host.size === 0
     ? `⚠️ 未探测到 host 插件目录（DSH_HOME 无 profiles/${HOST_PROFILE}/plugins？）`
@@ -239,17 +243,17 @@ function renderLocal(p) {
         + (p.repoOnly.length ? `；仅仓库有：${p.repoOnly.join('、')}` : '')
         + (p.skipped.length ? `；${p.skipped.length} 个插件无 lib/index.js，未参与比对：${p.skipped.join('、')}` : '');
 
+  // 异常优先：只列 lastResult 非 ok 的 job；全 ok 时只报数量 + 最近一次 tick。
+  const cronFmt = (t) => (t ? t.slice(0, 16).replace('T', ' ') + 'Z' : 'never');
+  const cronBad = p.cronJobs.filter((j) => j.lastResult && j.lastResult !== 'ok');
+  const cronNewest = p.cronJobs[0];
   const cronLine = p.cronJobs.length === 0
     ? '（agint_cron.json 无 cron_state 或不可读）'
-    : p.cronJobs
-        .map((j) => {
-          const t = j.lastRunAt ? j.lastRunAt.slice(0, 16).replace('T', ' ') + 'Z' : 'never';
-          const bad = j.lastResult && j.lastResult !== 'ok' ? ` ⚠️${j.lastResult}` : '';
-          return `${j.name} ${t}${bad}`;
-        })
-        .join('、');
-
-  const hostList = pluginList || '（未探测到）';
+    : cronBad.length === 0
+      ? `${p.cronJobs.length} 个 job 全部 ok`
+        + (cronNewest ? `；最近 tick ${cronNewest.name} ${cronFmt(cronNewest.lastRunAt)}` : '')
+      : `${p.cronJobs.length} 个 job，${cronBad.length} 个异常：`
+        + cronBad.map((j) => `${j.name} ⚠️${j.lastResult}（${cronFmt(j.lastRunAt)}）`).join('、');
 
   return [
     BEGIN,
@@ -267,9 +271,9 @@ function renderLocal(p) {
     `- **本机平台**：${process.platform} / ${process.arch}，Node ${process.version}`,
     `- **仓库根**：\`${REPO_ROOT}\``,
     `- **仓库 ↔ host 同步**：${syncLine}`,
-    `- **host 挂载插件**（${p.host.size} 个）：${hostList}`,
+    `- **host 挂载插件**：${pluginSummary}`,
     `- **cordis.patch.yml agint 段**（host ${HOST_PROFILE} profile，${p.patchSegs.length} 个）：${p.patchSegs.join('、') || '无'}`,
-    `- **cron 实况**（${p.cronJobs.length} 个 job，按最近 tick 排序）：${cronLine}`,
+    `- **cron 实况**：${cronLine}`,
     '',
     END,
   ].join('\n');
