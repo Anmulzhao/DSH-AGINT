@@ -32,6 +32,28 @@
 > ⚠️ **仍未取证**：「10-06 之后没人调 `report()`」与「空壳守门挡住了」这两个成因
 > **依然分不开** —— `reportRateGuard` 只存在于内存（`stats()` 返回，不落盘），
 > `$DSH_HOME/logs/` 里也没有运行时日志。本文 §复核命令 仍然有效。
+>
+> ### ✅ 2026-12-01 复核：本文记的是「上游断供」那一条腿；另一条独立断链已定性并修复
+>
+> 修「写不进表」时才发现：**`sandbox.failed` 订阅压根没注册上** ——
+> `agint-diagnosis` 的 `mountOrder` 早于 `agint-event-bus`，apply 期
+> `ctx.get('agint.eventBus.subscribe')` 在提供方 fiber 未 active 时取到 **undefined**
+> （cordis strict 取值：**不抛错**），旧写法 `if (subscribe && …)` 于是被**静默跳过** ——
+> **零日志零告警**，自动归因链路在生产上**从未被触发过**。
+>
+> 修法（老板 2026-11-18 拍板方案 B）：惰性订阅 `ensureSandboxSubscription()` 幂等接入
+> `apply()` / `stats()` / `annotate()` / `report()` 四处；`stats()` 新增
+> `sandboxSubscription{state, attempts, lastError, lastAttemptAt, subscribedAt}`，
+> 让「链路通没通」变成可查询数据；订阅成功打 `console.info`，取不到服务记 `state=pending`，
+> 抛错记 `state=failed` + `lastError`。
+>
+> 运行态验证（2026-12-01）：`stats().sandboxSubscription` = `state='active'`；
+> 探针 publish `sandbox.failed` 的 `deliveredTo` 里**首次出现 `agint-diagnosis`**；
+> 事件真落表 —— `agint_diagnosis.annotations` 3 行 → **4 行**（新行 `rootCause=TOOL_GAP`）。
+>
+> ⚠️ **本文的裁定范围不变**：本文记的是「上游 `failure_pattern` 喂不满」这**一条腿**；
+> 上面那条是**另一条独立断链**（订阅没注册上），两者互不替代 ——
+> 本文 §裁定「维持现状」针对的仍是上游样本量问题。
 
 ## 症状
 
