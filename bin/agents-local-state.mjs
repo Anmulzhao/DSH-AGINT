@@ -191,21 +191,20 @@ function probe() {
 }
 
 // ── 入库块：只放仓库级事实。两台机器跑出来必须字节相同（否则 git 天天打架）──
+// ⛔ 2026-12-05：与 renderLocal 同因。本块随 AGENTS.md 每轮注入，且受 agents-size-guard
+//    的 maxBytes 10000 硬限（改前 10,420 已超）。preset tool rows / skills 的**名单**
+//    是审计信息，真源在 `presets/agint/agent.cordis.yml` 与 `presets/agint/skills/`。
+//    本块只留数量 —— 数量变化本身就是有增删的信号。
 function renderRepo(p) {
   return [
     BEGIN,
     '## 仓库实况（自动生成）',
     '',
-    '> 本块由 `bin/agents-local-state.mjs` 回写，**只含仓库级事实**，任何机器跑出来都一样。',
-    '> 与上文任何手写快照冲突时以本块为准。勿手改；更新方式：`node bin/agents-local-state.mjs`。',
-    '>',
-    '> ⚠️ **本机实测值（DSH_HOME 绝对路径、host 挂载插件版本、cron tick、仓库↔host 同步状态）不在这里**',
-    '> —— 它们两台机器各不相同，写进来会让一台机器把另一台的事实覆盖掉。',
-    '> 本机那份见 `AGENTS.local.md`（已 .gitignore，每台机器各持一份，由同一脚本生成）。',
+    '> 由 `bin/agents-local-state.mjs` 回写，只含仓库级事实（两机字节相同），冲突时以本块为准；勿手改，更新跑同一脚本。',
+    '> ⚠️ 本机实测值（DSH_HOME、host 插件版本、cron tick、同步状态）不在这里 —— 见 `AGENTS.local.md`（.gitignore，每机一份）。',
     '',
     `- **仓库版本**：${p.repoVersion}（VERSION 表首行）`,
-    `- **preset tool rows**（${p.presetRows.length} 个）：${p.presetRows.join('、') || '无'}`,
-    `- **preset skills**（${p.presetSkills.length} 个）：${p.presetSkills.join('、') || '无'}`,
+    `- **preset**：${p.presetRows.length} 个 tool rows、${p.presetSkills.length} 个 skills（名单见 \`presets/agint/\`）`,
     '',
     END,
   ].join('\n');

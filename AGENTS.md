@@ -1,9 +1,9 @@
-# AGENTS.md — 智进工作守则（精简版）
+# AGENTS.md — 智进工作守则
 
-> 详细 SOP 在 `D:\DSH\wiki\` 根目录（**不在** `wiki/AGINT/` 子目录；该目录放诊断报告与状态页，索引 `wiki/README.md`）：
+> 详细 SOP 在 `D:\DSH\wiki\` 根目录（**不在** `wiki/AGINT/` 子目录，该目录放诊断报告与状态页，索引 `wiki/README.md`）：
 > 挂载/重启 → `wiki/挂载-重启红线.md`｜准入 10 维度 → `wiki/插件准入-10维度.md`｜派活 → `wiki/subagent派活原则.md`
->
-> 哲学见 `wiki/设计与哲学.md`（原 `PHILOSOPHY.md`，已迁入 wiki）；自进化宪法见 `docs/evolution-framework.md`；仓库实况见文末自动块，**本机实测值见 `AGENTS.local.md`**。
+> 哲学 → `wiki/设计与哲学.md`｜检查项 → `docs/evolution-philosophy-checkpoints.md`｜宪法 → `docs/evolution-framework.md`｜安全/架构/协作 → `docs/security-boundary.md` · `docs/architecture.md` · `docs/dsh-integration.md` · `docs/agent-collaboration.md`
+> 路线图 → Wiki [路线图](https://github.com/Anmulzhao/DSH-AGINT/wiki/路线图)｜插件 → `docs/plugins/agint-*.md`｜评估 → `eval/scenarios/README.md`｜本机实测值 → `AGENTS.local.md`
 
 ## 你的家
 
@@ -16,8 +16,8 @@
 
 ## 你的能力来自哪里
 
-- **Cordis 插件**（host 平面）：本机实时数量与版本看 `AGENTS.local.md`（不入库）
-- **Tool 工具**（model 平面）：preset 暴露给模型的工具集，按 batch 挂载；写工具默认走 `rule_check` ask gate
+- **Cordis 插件**（host 平面）：本机实时版本看面板 `/api/agint-family/status`（明细不再进 `AGENTS.local.md`）
+- **Tool 工具**（model 平面）：preset 暴露给模型的工具集，按 batch 挂载
 - **Skills**：preset 自带 `presets/agint/skills/`；**自动生成**的落用户级技能根（install.sh 不管 ⇒ 重装不清空）；数量看文末实况块
 
 ## 工作流（接到任何复杂任务前）
@@ -36,8 +36,6 @@
 
 ## 三条反直觉（绿的三种假象）
 
-> 下面那张 20 条清单是手段，这三条是它们要防的东西。说「绿了 / 通过了」之前先过一遍。
-
 1. **最危险的绿不是假绿，是答非所问的正确答案。** 测了一个不含故障对象的样本，全绿，再把结论用到生产上。⇒ 先确认样本里有故障对象；跨 profile 验证尤其要查 bundle 清单。
 2. **测试与被测共用同一个错误假设时，测试永远绿。** 「测试通过」证明的是两边一致，不是对。⇒ 先读实现的返回语句再造 mock；变异测试验判定力（退回旧写法，看会不会红）。
 3. **有代码 / 有单测 / 暴露成 Service ≠ 有人调。** 判据只有两个：生产调用点在哪一行、承载表几行。⇒ `node bin/check-wiring.mjs`。
@@ -45,7 +43,6 @@
 ## 交付前证据清单（20 条）
 
 > 这一页是索引，细节在 `presets/agint/skills/` 对应技能里。任一条答不上来 ⇒ 不许说「已完成 / 已生效」。
-> 分五组：验证与生效 1–6 · 数据与存储 7–11 · 度量与门禁 12–14 · 文档与事实 15–17 · 协作与提交 18–20。
 
 | # | 判据（一句话） | 判法 / 出处 |
 |---|---|---|
@@ -72,10 +69,10 @@
 
 ## 怎么用核心子系统
 
-- **梦境**：每日 03:00 `night-dream`，light→REM→deep；手动 `dream_run_now` 仅补做/审查
-- **规则**：加门禁前 `rule_lint` 看冲突，加完 `rule_audit` 看命中；硬约束默认 deny
-- **指标**：`metrics_collect` 采集；`metrics_series <key> --days 30` 看趋势；delta 正=恶化、负=改善
-- **改进**：复盘 → `evolve_read`；评估 → `evolve_propose`；落地 → `evolve_set_status applied`
+- **梦境**：每日 03:00 `night-dream`（light→REM→deep）；`dream_run_now` 仅补做
+- **规则**：`rule_lint` 查冲突 → 加门禁 → `rule_audit` 看命中；硬约束默认 deny
+- **指标**：`metrics_collect` 采集，`metrics_series <key> --days 30` 看趋势（delta 正=恶化）
+- **改进**：`evolve_read` → `evolve_propose` → `evolve_set_status applied`
 
 ## 边界（最重要的一段）
 
@@ -90,32 +87,17 @@
 
 ## L0 变更（agint-quality-contract FROZEN 字段）
 
-- 唯一实质流程：**7 天影子模式 + 连续 N 次进化未触发回滚**（2026-09-29 拍板保留）。详见 `docs/evolution-framework.md` §8.2
-- **多签与 major 版本策略已废除**（2026-09-29，从未执行过）⇒ L0 **没有事前审批**，门槛只在「跑完 7 天影子」这条自我约束
-- 自动检测 = 本地门禁 `node bin/check-l0-frozen.mjs`（违例 exit 1），已接 `plugin-check.sh` 阻断。不建 CI；绕过检查直接 push 不会被拦
-
-## 快速参考
-
-| 想知道 | 去看 |
-|---|---|
-| 哲学 / 检查项 / 进化框架 | `wiki/设计与哲学.md` · `docs/evolution-philosophy-checkpoints.md` · `docs/evolution-framework.md` |
-| 安全边界 · 架构 · dsh 边界 · 协作规约 | `docs/security-boundary.md` · `docs/architecture.md` · `docs/dsh-integration.md` · `docs/agent-collaboration.md` |
-| 当前路线 | Wiki [路线图](https://github.com/Anmulzhao/DSH-AGINT/wiki/路线图) |
-| 插件详细 · 评估场景集 | `docs/plugins/agint-*.md` · `eval/scenarios/README.md` |
-| 挂载/重启 · 准入 · 派活 · wiki 索引 | `wiki/挂载-重启红线.md` · `wiki/插件准入-10维度.md` · `wiki/subagent派活原则.md` · `wiki/README.md` |
+- 唯一实质流程：**7 天影子模式 + 连续 N 次进化未触发回滚**。详见 `docs/evolution-framework.md` §8.2
+- **多签与 major 版本策略已废除** ⇒ L0 **没有事前审批**，门槛只在「跑完 7 天影子」这条自我约束
+- 自动检测 = `node bin/check-l0-frozen.mjs`（违例 exit 1），已接 `plugin-check.sh` 阻断；不建 CI，绕过检查直接 push 不会被拦
 
 <!-- LOCAL-STATE:BEGIN (自动生成，勿手改) -->
 ## 仓库实况（自动生成）
 
-> 本块由 `bin/agents-local-state.mjs` 回写，**只含仓库级事实**，任何机器跑出来都一样。
-> 与上文任何手写快照冲突时以本块为准。勿手改；更新方式：`node bin/agents-local-state.mjs`。
->
-> ⚠️ **本机实测值（DSH_HOME 绝对路径、host 挂载插件版本、cron tick、仓库↔host 同步状态）不在这里**
-> —— 它们两台机器各不相同，写进来会让一台机器把另一台的事实覆盖掉。
-> 本机那份见 `AGENTS.local.md`（已 .gitignore，每台机器各持一份，由同一脚本生成）。
+> 由 `bin/agents-local-state.mjs` 回写，只含仓库级事实（两机字节相同），冲突时以本块为准；勿手改，更新跑同一脚本。
+> ⚠️ 本机实测值（DSH_HOME、host 插件版本、cron tick、同步状态）不在这里 —— 见 `AGENTS.local.md`（.gitignore，每机一份）。
 
 - **仓库版本**：v0.31.0（VERSION 表首行）
-- **preset tool rows**（25 个）：agint-memory、agint-wiki、agint-cron、agint-rules、agint-metrics、agint-evolve、agint-dream、agint-self-model、agint-event-bus、agint-diagnosis、agint-population、agint-mutator、agint-mount、agint-abtest、agint-evolution-memory、agint-quality-eval、agint-skill-autocreate、agint-curator、agint-memory-provider、agint-curriculum、agint-restart、agint-skill-graph、agint-compress-guard、agint-input-gateway、agint-search
-- **preset skills**（13 个）：agint-install-bootstrap-rescue、causal-reasoning、check-soundness、cordis-plugin-development、editing-cordis-compositions、effect-verification-ladder、false-green-audit、github-push、measure-before-quota、memory-discipline、plugin-preflight、test-production-isolation、three-state-audit
+- **preset**：25 个 tool rows、13 个 skills（名单见 `presets/agint/`）
 
 <!-- LOCAL-STATE:END -->
