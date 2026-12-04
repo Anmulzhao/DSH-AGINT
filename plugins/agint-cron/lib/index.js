@@ -789,6 +789,10 @@ function apply(ctx, config) {
       const table = await stateTable();
       await table.put(job.id, record);
     });
+    // 2026-12-05：摘要原本只写进盘，内存态一直是 null ⇒ 本轮刚跑完的 job 在
+    // `cron_list` / `health` 里查不到「刚才做了什么」，要等重启 hydrate 才有值。
+    // 摘要本来就是这次刚算出来的，回填内存没有额外推断，只是让两个出口一致。
+    job.lastResultSummary = record.lastResultSummary;
     // 一次写失败不能把后续写永久堵死；错误仍由 runOne 的 .catch 吞掉。
     stateWriteTail = write.catch(() => {});
     return write;

@@ -15,6 +15,7 @@ import { join } from 'node:path';
 
 import { defaultJobs } from '../lib/jobs.js';
 import { runAgentsRuleAudit, summarizeAudit } from '../lib/agents-rule-audit.js';
+import { apply as applyCron } from '../lib/index.js';
 
 function makeRepo() {
   const root = mkdtempSync(join(tmpdir(), 'ara-job-'));
@@ -135,6 +136,44 @@ test('规则文件缺失：抛错（能力不可用 vs 今天没问题要能分�
       () => runAgentsRuleAudit({ repoRoot: root, evolution: fakeEvolution() }),
       /读不到规则文件/,
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('apply 级：真的跑得起来（services 白名单 → runNow → 进化记忆收到行）', async () => {
+  // 前面的用例直接调 action()，绕过了 index.js 的 services() 快照表 —— 那正是
+  // 2026-10-04 ledger-anchor「测试全绿、生产必报 not available」的洞。
+  // 这里走真实 apply + runNow，把白名单这一环也钉住。
+  const root = makeRepo();
+  try {
+    const evo = fakeEvolution();
+    const provided = {};
+    const ctx = {
+      get: (name) => (name === 'agint.evolution' ? evo : undefined),
+      provide: (n, svc) => { provided[n] = svc; },
+      effect: (fn) => { fn(); },
+      setInterval: (fn) => ({ fn, dispose() {} }),
+      storageDomain: {
+        open: async () => ({
+          table: () => ({ entries: () => [], put: async () => true, get: () => null, delete: async () => true }),
+          close: async () => {},
+        }),
+      },
+    };
+    applyCron(ctx, { repoRoot: root });
+
+    const svc = provided['agint.cron'];
+    assert.ok(svc, 'apply 后应 provide agint.cron');
+    const r = await svc.runNow('agents-rule-audit');
+    assert.equal(r.ok, true, `runNow 失败：${r.lastError}`);
+    assert.equal(r.lastResult.result.summary.warn, 2, '白名单通了，job 才能拿到 repoRoot 并真的核出问题');
+    assert.equal(evo.calls.length, 2, 'addFailure 必须经 services 白名单真的被调到');
+
+    // 落盘摘要：重启后要能回答「这轮查出了什么」
+    const listed = svc.list().find((j) => j.id === 'agents-rule-audit');
+    assert.equal(listed.lastOk, true);
+    assert.match(String(listed.lastResultSummary), /"warn":2/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

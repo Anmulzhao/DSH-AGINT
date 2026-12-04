@@ -5,6 +5,11 @@
 ## [Unreleased]
 
 ### Fixed
+- **`cron_list` / `health` 里刚跑完的 job 摘要恒为 null**：`summarizeResult()` 只在
+  `persistJobState()` 里算，算完只写盘，**没有回填 `job.lastResultSummary`** ⇒ 本轮
+  跑出了什么，在同一个进程内查不到，要等重启 hydrate 才有值。2026-12-05 加
+  `agents-rule-audit` 的 apply 级测试时撞到（断言「落盘摘要可读」直接拿到 `'null'`）。
+  修法是回填那份刚算出来的字符串 —— 不是推断，只是让内存与磁盘两个出口一致。
 - **事件快路径自 2026-11-17 起静默失聪**（提案 268d0850）：`apply` 期只取一次
   `agint.eventBus.subscribe`，宿主里 event-bus 的 provide 晚于本插件 apply ⇒ 取到 null
   ⇒ 桥整个进程生命周期 `attached:false`，只有一行 `console.warn`，**不重试**。
