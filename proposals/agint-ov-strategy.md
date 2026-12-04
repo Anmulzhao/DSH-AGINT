@@ -138,3 +138,33 @@ kill-switch ≠ 默认关）。注意官方全局 `syncTurns:false` 会同时停
       name: ./plugins/agint-ov-strategy/lib/index.js
       config: {}
 ```
+
+---
+
+## 附录 A — OV 1.0.1 适配（2026-12-04，不改写上文 0.5.x 设计史）
+
+上文 §2「消费的官方接口」整张表在 OV 1.0.1 下**全部失效**：官方 bundle 不再
+`ctx.provide('openvikingMemory', runtime)`，改为挂载 MCP 工具面（`mcp.mjs:17-19`，
+`index.mjs` 的 `inject=["agents","sessions","tools"]`）。生产实证：12-03 18:16 升级后
+19:03 起每条投影都是 `bundle-unavailable`。
+
+适配设计与取证记录见 **`proposals/agint-ov-strategy-mcp-1.0.md`（v1.1）**，此处只记三处
+与本稿的**实质差异**，避免读上文时误以为仍然成立：
+
+| 本稿（0.5.x） | 1.0.1 适配后 |
+|---|---|
+| 伪会话 `dsh-agint-<scope>-<trace>` + `enqueueWrite` + `enqueuePending` + `dispose` | `mcp__openviking__write` 写 `viking://~/resources/dsh-agint/projection/<scope>/agint-<scope>-<key>-<date>.md`（`mode:replace`、`wait:true`） |
+| 召回走 `client.fetchJSON('/api/v1/search/search')`，取 `result.entries` | `mcp__openviking__search`，从 `structuredContent.result` 的 `<memory>` 标签解析 entries |
+| 观测镜像 wrap `recallMessage/profileMessage/flush`（三条 `ov.*` topic） | 三条全部下线；只保留 `tools/post-execute → ov.tool.called` |
+
+另外两条本稿的判断在 1.0.1 下需要更新理由（结论不变）：
+
+1. **`mcp__openviking__remember` 仍然禁用**，但理由不再是「不 session-scoped」——
+   1.0.1 的它明确「提交后台抽取、由服务端决定创建/更新哪些记忆」（`session mcp-store-…`）。
+   真实问题是**无 URI、无幂等、抽取结果不可判定**：实测 119ms 返回，5 分钟后按唯一 token
+   检索零命中。R2 要求投影可控可回滚，所以不用它。
+2. **§7 的「OV 侧出现 `dsh-agint-*` 会话」验收项作废**：现在没有伪会话，改看
+   `viking://~/resources/dsh-agint/projection/…` 下的 Markdown 能否被 `search` 命中。
+
+✅ §7 的「闭环级」问句现在可以先验一半：实测写入后 6.6s 即被 `search mode=context`
+命中（score 0.98、`type="resources"`），不再依赖 OV 的 embedding 队列恢复。

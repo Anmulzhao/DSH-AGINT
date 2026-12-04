@@ -1,44 +1,51 @@
 /**
- * agint-ov-strategy — AGINT × OpenViking 策略层（v0.2.0）。
+ * agint-ov-strategy — AGINT × OpenViking 策略层（v0.3.0 / OV 1.0.1 MCP 工具面）。
  *
- * 定位（设计稿 proposals/agint-ov-strategy.md，2026-09-27 老板拍板）：
- *   官方 @openviking/dsh-memory-plugin bundle 已做「传输 + 生命周期」层；
- *   本插件是 AGINT 侧【唯一】消费缝（单缝原则 R1），职责有四件：
+ * 定位（设计稿 proposals/agint-ov-strategy.md，2026-09-27 老板拍板；
+ * 1.0.1 适配见 proposals/agint-ov-strategy-mcp-1.0.md v1.1，2026-12-04）：
+ *   本插件是 AGINT 侧【唯一】消费缝（单缝原则 R1），职责三件：
  *     1. 经验沉淀写入（dream/diagnosis 等产物 → OV，write-through 投影）
  *     2. 按域过滤（scope 白名单 + 长度过滤，噪声不入库）
  *     3. 策略侧召回（不经过 pre-step 的显式查询入口）
- *     4. 观测镜像（v0.2.0）：把 bundle/工具层的 OV 活动镜像进 agint 总线
- *        —— 背景：bus 存量 source 全 agint-*、0 条 ov.*，OV 的
- *        remember/find/search 与 <openviking-context> 注入在 AGINT 侧不可见。
- *        镜像 ≠ 重建：只读观测（R4），失败域与主路径隔离（R3）。
- *        通路 A  ctx.on('tools/post-execute')  → ov.tool.called     （OV MCP 工具调用）
- *        通路 B  wrap runtime.recallMessage    → ov.recall.checked  （pre-step 自动召回）
- *                wrap runtime.profileMessage   → ov.profile.delivered
- *        通路 C  wrap runtime.flush            → ov.session.flushed （提交观测，K112 出口）
+ *   另加一条只读观测：OV MCP 工具调用镜像进 agint 总线（通路 A）。
+ *
+ * 契约变更（0.5.x → 1.0.1）：
+ *   官方 bundle 不再 ctx.provide('openvikingMemory')，改为挂载 MCP 工具面。
+ *   ⇒ 取 runtime 的那套（stateFor/ensureState/enqueueWrite/enqueuePending/dispose、
+ *   伪会话、runtime 方法包装）整族删除；改为 ctx.get('tools') → tools.get(name)。
+ *   证据：OV 1.0.1 `index.mjs` inject=["agents","sessions","tools"]、`mcp.mjs:17-19`。
  *
  * 四条硬规则：
- *   R1 单缝原则    —— 全仓只有本插件 ctx.get('openvikingMemory')，其他插件只消费 agint.ovStrategy
+ *   R1 单缝原则    —— 全仓只有本插件 ctx.get('tools') 调 OV 工具，其他插件只消费 agint.ovStrategy
  *   R2 正本与投影  —— 本插件不持有 storageDomain；数据先由生产者落自己的域，本插件只投影
  *   R3 召回是增益不是依赖 —— recall/remember 全软失败，消费方必须可脱 OV 运转
- *   R4 不重建传输  —— 不直连 OV REST、不自建队列；一切经 runtime.client + enqueueWrite/enqueuePending
+ *   R4 不重建传输  —— 不自建 HTTP 客户端、不自建 drainer；只用官方 MCP 工具 + 有界重试
  *
  * 明确不消费（红线，见设计稿 §2）：
- *   ⛔ runtime.capture()          —— 官方已在真人会话捕获，策略层再走 = 双写
- *   ⛔ mcp__openviking__remember   —— 官方自述不 session-scoped
- *   ⛔ ExternalProvider 插槽       —— 评估稿 §10.7 已拍板不接
+ *   ⛔ mcp__openviking__remember  —— 1.0.1 自述「提交后台抽取」：无 URI、无幂等、
+ *      抽取结果不可判定（2026-12-04 实测：119ms 返回，5 分钟后按唯一 token 检索零命中）
+ *   ⛔ runtime.capture() / ExternalProvider 插槽 —— 前者双写，后者 §10.7 已拍板不接
  *
- * 全软依赖（inject = []）：bundle 的 apply 顺序不保证，runtime 必须调用时取，不许缓存。
+ * 调用约定（与宿主契约的一处偏离，理由见 README）：
+ *   走 `definition.execute(args, { signal })`，不走 `ctx.tools.execute({calls})`。
+ *   后者会过 tools/pre-execute（agint-rules 的 ask/deny 会把背景投影静默丢掉）
+ *   并触发本插件自己的 tools/post-execute（自己观察自己）。dsh 自身的 OV 适配
+ *   （`mcp.mjs` fillHistorySession）也是直接调 definition.execute。
+ *
+ * 全软依赖（inject = []）：tools 与 agint.eventBus.* 都不进 inject，缺席照常 apply。
  * kill-switch：config enabled:false 或 env AGINT_OV_STRATEGY=off；出厂即开（K51）。
  *
- * Loader row（cordis.patch.yml 模板，本文件不挂载，由老板走 safe-update）：
+ * Loader row（cordis.patch.yml 模板，本文件不挂载）：
  *   - insert:
  *       - id: agint-ov-strategy
  *         name: ./plugins/agint-ov-strategy/lib/index.js
  *         config: {}
  */
 
+import { createHash } from 'node:crypto';
+
 const name = 'agint-ov-strategy';
-// 全软依赖：openvikingMemory（官方 bundle）与 agint.eventBus.* 都不进 inject ——
+// 全软依赖：tools（OV 1.0.1 MCP 工具面）与 agint.eventBus.* 都不进 inject ——
 // 二者缺席时本插件必须照常 apply（设计稿 §5 失败域隔离）。
 const inject = [];
 
@@ -51,30 +58,32 @@ const DEFAULT_CONFIG = Object.freeze({
   // 文本长度过滤（§3.1 守卫 5）
   minTextLength: 20,
   maxTextLength: 4000,
-  // 伪会话 cwd；null = process.cwd()。dsh 须从 D:/DSH 启动（peer.id=agint 已写入
-  // D:/DSH/.openviking/config.json）；cwd 漂移时钉死本项（设计稿 §6.4）
-  peerCwd: null,
-  // 观测镜像（v0.2.0）：工具名过滤（大小写不敏感的 RegExp 来源串）
+  // 投影根。`viking://~` 是用户 home 别名（不要写死 viking://user/<uid>）。
+  // 选 ~/resources/dsh-agint/projection 的依据：2026-11-30 存储规约 §2 把 resources
+  // 指派给「文档、方案、索引、归档」，且 ~/resources/dsh-agint/ 已是 AGINT 文档落点；
+  // 账户级 viking://resources/agint 会造出第三个 AGINT 根目录（实测那里已有 dsh-agint/）。
+  projectionRoot: 'viking://~/resources/dsh-agint/projection',
+  // 工具名随服务端升级重同步（OV README 明说），故暴露可覆盖
+  writeTool: 'mcp__openviking__write',
+  searchTool: 'mcp__openviking__search',
+  // wait:true = 写到索引可见才返回（实测 resources 6.6s / events 1.6s）
+  waitForIndex: true,
+  // 有界重试：默认 1 次（共 2 次尝试）。单次上限由 OV 侧 mcpToolCallTimeoutMs（60s）管
+  maxRetries: 1,
+  // 召回预算（对齐 OV search.max_tokens 默认 1600）
+  recallMaxTokens: 1600,
+  // 为真时 recall 传 exclude_uris:[projectionRoot]，避免 AGINT 召回自己写的投影
+  excludeOwnProjection: false,
+  // 观测镜像：OV MCP 工具调用（通路 A，1.0.1 下唯一能看见官方工具流量的窗口）
   observe: true,
   toolNamePattern: 'viking|openviking',
 });
 
-// ── retryable 判定（对齐 bundle shared/retryable.mjs 的保守口径）───────────
-// bundle 内部实现未导出，不能 import；此处按同一语义本地实现：
-// 网络/网关/限流类失败可重试（入 pending 队列等 drainer），4xx 语义错误不重试。
-function isRetryableFailure(response) {
-  if (!response) return true;                       // 无响应 ≈ 网络层失败
-  if (response.ok === true) return false;
-  const status = Number(response.status || 0);
-  return status === 0 || status === 408 || status === 429
-    || (status >= 500 && status <= 599);
-}
-
 // ── 计数器（内存级，status() 出口；重启清零，够用）────────────────────────
 function makeCounters() {
   return {
-    attempted: 0, succeeded: 0, failed: 0, recalled: 0,
-    observedTool: 0, observedRecall: 0, observedProfile: 0, observedFlush: 0,
+    attempted: 0, succeeded: 0, failed: 0, recalled: 0, retried: 0,
+    observedTool: 0,
   };
 }
 
@@ -109,6 +118,136 @@ const TOPIC_SUMMARIZERS = {
   'diagnosis.completed': diagnosisSummary,
 };
 
+// ── 失败分类（1.0.1 下没有 HTTP status 可判）──────────────────────────────
+// MCP 工具失败由 dsh-mcp-client 抛 Error（isError 结果 → throw）。文本形态两类：
+//   ① 业务错误带大写码前缀：`INVALID_URI: Invalid URI: …` / `NOT_FOUND: …`（确定性）
+//   ② 参数校验：`Error executing tool write: 1 validation error for writeArguments`（确定性）
+// 其余（超时/网络/EPIPE/进程挂了）按可重试处理。两类都只在同一工具上重试，不算重建传输。
+const CODE_PREFIX_RE = /^([A-Z][A-Z_]{2,}):/;
+
+function errorText(err) {
+  return String(err?.message ?? err ?? '').trim();
+}
+
+function isDeterministicError(err) {
+  const t = errorText(err);
+  if (CODE_PREFIX_RE.test(t)) return true;
+  return /validation error/i.test(t);
+}
+
+function errorCode(err) {
+  const t = errorText(err);
+  const hit = t.match(CODE_PREFIX_RE);
+  if (hit) return hit[1].toLowerCase().replace(/_/g, '-');
+  if (/validation error/i.test(t)) return 'invalid-args';
+  if (/abort/i.test(t)) return 'aborted';
+  return 'unknown';
+}
+
+// ── 投影 URI 与正文 ──────────────────────────────────────────────────────
+// 幂等键 = scope + (traceId | sha256(text) 前 12 位)；日期只进文件名 ⇒ **同日内** replace
+// 幂等（跨天重投影会落第二份，边界见 README）。为什么不全用日期做目录：每天一个目录会
+// 按天膨胀，且与既有 ~/resources/dsh-agint/ 的平铺习惯不一致（存储规约 §6 是「主题在前、
+// 日期在后」的文件名，不是日期目录）。
+function sanitizeSegment(value, max) {
+  const s = String(value ?? '')
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return s.slice(0, max) || 'na';
+}
+
+function todayLocal(now) {
+  const d = now instanceof Date ? now : new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function makeProjectionKey(scope, text, traceId) {
+  if (typeof traceId === 'string' && traceId.trim()) return sanitizeSegment(traceId, 60);
+  return createHash('sha256').update(`${scope}\0${text}`).digest('hex').slice(0, 12);
+}
+
+function buildProjectionUri(cfg, scope, key, now) {
+  const root = String(cfg.projectionRoot || DEFAULT_CONFIG.projectionRoot).replace(/\/+$/, '');
+  const s = sanitizeSegment(scope, 24);
+  return `${root}/${s}/agint-${s}-${key}-${todayLocal(now)}.md`;
+}
+
+function renderProjectionDoc({ scope, text, key, traceId, at }) {
+  return [
+    '<!-- agint-ov-strategy projection',
+    `  来源: AGINT agint.ovStrategy.remember（scope=${scope}）`,
+    `  key: ${key}${traceId ? `；traceId: ${traceId}` : ''}`,
+    `  生成: ${at}`,
+    '  正本: AGINT 自己的存储域；本文件只是投影，不是正本（R2）',
+    '-->',
+    '',
+    `# agint-${scope} ${key}`,
+    '',
+    `[${scope}] ${String(text).trim()}`,
+    '',
+  ].join('\n');
+}
+
+// ── MCP 工具返回值 → 文本 ────────────────────────────────────────────────
+// 实测：write/search 的 outputSchema 是 {result:string} ⇒ dsh 侧 value 形如
+//   { content:[{type:'text',text}], structuredContent:{ result: '…', error?: {code,…} } }
+// read 这类没有 outputSchema 的工具则只有 content。
+function valueText(value) {
+  if (!value || typeof value !== 'object') return '';
+  const sc = value.structuredContent;
+  if (sc && typeof sc === 'object' && typeof sc.result === 'string') return sc.result;
+  const blocks = Array.isArray(value.content) ? value.content : [];
+  return blocks
+    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text)
+    .join('\n');
+}
+
+// 业务错误可能以「成功结果 + structuredContent.error」出现（实测 isError 已置真，
+// 但仍做防御：只认显式 error.code，不按文本猜）。
+function valueError(value) {
+  const sc = value?.structuredContent;
+  if (!sc || typeof sc !== 'object') return null;
+  const e = sc.error;
+  if (!e || typeof e !== 'object') return null;
+  return { code: typeof e.code === 'string' ? e.code : 'unknown', message: typeof e.message === 'string' ? e.message : '' };
+}
+
+// ── 召回结果解析（XML 风格标签，不是 JSON）─────────────────────────────────
+// 实测 mode:'context' 返回形如：
+//   <memory uri="…" type="resources" score="0.98" detail="uri" />
+//   <memory uri="…" type="events" score="0.98" detail="full">\n# 标题\n正文…\n</memory>
+// detail="uri" 时是自闭合、无正文；目录 URI 也会作为条目返回（消费方需容忍）。
+const MEMORY_TAG_RE = /<memory\b([^>]*?)\/>|<memory\b([^>]*?)>([\s\S]*?)<\/memory>/g;
+
+function tagAttr(attrs, key) {
+  const m = String(attrs).match(new RegExp(`${key}\\s*=\\s*"([^"]*)"`));
+  return m ? m[1] : null;
+}
+
+function parseRecallEntries(text) {
+  const out = [];
+  if (typeof text !== 'string' || !text) return out;
+  for (const m of text.matchAll(MEMORY_TAG_RE)) {
+    const attrs = m[1] ?? m[2] ?? '';
+    const body = m[3] ?? '';
+    const uri = tagAttr(attrs, 'uri');
+    if (!uri) continue;                             // 畸形标签直接跳过（不猜）
+    const score = Number(tagAttr(attrs, 'score'));
+    const title = body ? (body.match(/^#\s+(.+)$/m)?.[1]?.trim() || null) : null;
+    out.push({
+      uri,
+      type: tagAttr(attrs, 'type'),
+      score: Number.isFinite(score) ? score : null,
+      detail: tagAttr(attrs, 'detail'),
+      ...(title ? { title } : {}),
+    });
+  }
+  return out;
+}
+
 function apply(ctx, config) {
   const cfg = { ...DEFAULT_CONFIG, ...(config || {}) };
   // kill-switch（K51：kill-switch ≠ 默认关；env 只做总闸，不做配置面）
@@ -117,11 +256,10 @@ function apply(ctx, config) {
   }
 
   let disposed = false;
+  let busWired = false;
+  let hookWired = false;
   const counters = makeCounters();
   const unsubscribers = [];
-  // 2026-10-07：总线订阅的晚挂幂等位。与 wrappedRuntimes（WeakSet）同一职责 ——
-  // 声明提前到 apply 早期，避免函数声明提升带来的 TDZ。
-  let busWired = false;
 
   ctx.effect(() => () => {
     disposed = true;
@@ -131,17 +269,51 @@ function apply(ctx, config) {
     unsubscribers.length = 0;
   });
 
-  // ── runtime 探测：调用时取，绝不缓存（bundle apply 顺序不保证）─────────
-  const runtimeRaw = () => (
-    typeof ctx.get === 'function' ? ctx.get('openvikingMemory') : null
-  );
-  // 带「观测补挂」的取用口：每次取 runtime 顺带尝试挂镜像（WeakSet 幂等；
-  // ensureObserver 是函数声明，提升可用）。bundle 晚于本插件 apply 时由此补挂。
-  const runtimeNow = () => {
-    const rt = runtimeRaw();
-    if (rt) ensureLateAttach();
-    return rt;
-  };
+  // ── 工具面取用：调用时取，绝不缓存（OV 工具表随服务端升级重同步）─────────
+  const toolsService = () => (typeof ctx.get === 'function' ? ctx.get('tools') : null);
+
+  /** @returns {{def?: object, reason?: string}} */
+  function resolveTool(toolName) {
+    const tools = toolsService();
+    if (!tools || typeof tools.get !== 'function') return { reason: 'tools-unavailable' };
+    let def = null;
+    try { def = tools.get(toolName); } catch { def = null; }
+    if (!def || typeof def.execute !== 'function') return { reason: `tool-missing:${toolName}` };
+    return { def };
+  }
+
+  // 单次工具调用（不重试；重试策略在调用方，便于把 attempts 记进事件）
+  async function callTool(toolName, args) {
+    const resolved = resolveTool(toolName);
+    if (resolved.reason) {
+      return { ok: false, reason: resolved.reason, deterministic: true, attempts: 0 };
+    }
+    const controller = new AbortController();
+    try {
+      // 只传 { signal }：MCP 工具正文结果只读 exec.signal；图片结果才需要 exec.agent
+      //（本插件不产生图片）。理由与代价见文件头「调用约定」。
+      const value = await resolved.def.execute(args, { signal: controller.signal });
+      const bizErr = valueError(value);
+      if (bizErr) {
+        return {
+          ok: false,
+          reason: `tool-call-failed:${String(bizErr.code).toLowerCase().replace(/_/g, '-')}`,
+          message: bizErr.message,
+          deterministic: true,
+          attempts: 1,
+        };
+      }
+      return { ok: true, value, attempts: 1 };
+    } catch (err) {
+      return {
+        ok: false,
+        reason: `tool-call-failed:${errorCode(err)}`,
+        message: errorText(err).slice(0, 300),
+        deterministic: isDeterministicError(err),
+        attempts: 1,
+      };
+    }
+  }
 
   // ── 观测出口（软依赖 event-bus，降级不抛；与全仓消费方同策略）──────────
   async function publishEvent(topic, payload) {
@@ -157,117 +329,22 @@ function apply(ctx, config) {
 
   const scopeAllowed = (scope) => Array.isArray(cfg.scopes) && cfg.scopes.includes(scope);
 
-  // ══ 观测镜像（v0.2.0，设计稿 §3.4）═══════════════════════════════════════
-  // 只读观测：不改传输（R4）、不改执行（next 恒放行）、失败不反噬（R3）。
-  // runtime 包装走「对象方法替换」：bundle 内部在事件时刻按属性查找调用
-  // （index.mjs: runtime.recallMessage(...)），同一对象引用 ⇒ 包装生效；
-  // 若 provider 被冻结则赋值抛 TypeError，被捕获降级（观测缺席但主路径无损）。
-  const wrappedRuntimes = new WeakSet();
-  const wrapState = { recallMessage: false, profileMessage: false, flush: false };
-
-  const jsonSize = (v) => {
-    try { return v ? JSON.stringify(v).length : 0; } catch { return 0; }
-  };
-  // 查询规模代理：只取最后一条消息的文本长度（每步一次，不做全量 stringify）
-  const lastMessageSize = (messages) => {
-    try {
-      if (!Array.isArray(messages) || messages.length === 0) return 0;
-      const c = messages[messages.length - 1]?.content;
-      return typeof c === 'string' ? c.length : jsonSize(c);
-    } catch { return 0; }
-  };
-  // 工具参数只记键名（内容可能携带记忆正文，不入总线）
+  // ══ 观测通路 A：镜像 dsh 里的 OV MCP 工具调用 ═════════════════════════════
+  // 1.0.1 下 runtime 没了，这条是 AGINT 侧唯一能看见「模型真的在调 OV 工具」的窗口。
+  // 因为策略层自己走 definition.execute（不过管线），不会把自己算成 OV 流量。
+  // 签名对齐 bundle uri-guard.mjs 的 noticeVikingUri：(exec, result, next)，恒 next() 放行。
   const argKeys = (args) => {
     if (!args || typeof args !== 'object') return [];
     try { return Object.keys(args).slice(0, 8); } catch { return []; }
   };
-  // C3（2026-10-19，路线图 2.1 检索质量半侧）：从召回结果里提取命中的记忆 URI。
-  // 为什么是 URI 不是 id：OV 的记忆身份就是 `viking://…` 路径（recall-core.mjs:17-18
-  // 的检索桶、profile-inject.mjs:381 的 profileUri 都是它），runtime 不另发数字 id。
-  // ⛔ 只提 URI 路径（身份），正文一个字符都不带 —— 与 argKeys 同一红线。
-  // 上限 8 条：召回块设计上一屏读完（quota 封顶），8 是防御性上限，防畸形结果撑爆事件。
-  const RECALL_URI_RE = /viking:\/\/[A-Za-z0-9\-_.~\/%@]+/g;
-  const recallHitUris = (result) => {
-    if (!result) return [];
-    try {
-      const text = typeof result === 'string' ? result : JSON.stringify(result);
-      const m = text.match(RECALL_URI_RE);
-      return m ? [...new Set(m)].slice(0, 8) : [];
-    } catch { return []; }
-  };
 
-  function wrapMethod(obj, key, after) {
-    const orig = obj?.[key];
-    if (typeof orig !== 'function') return false;
-    const wrapped = function (...args) {
-      const p = orig.apply(this, args);          // 永远先委托，结果原样返回
-      Promise.resolve(p).then(
-        (result) => { try { after(args, result, null); } catch { /* 观测互不连坐 */ } },
-        (err) => { try { after(args, null, err); } catch { /* 同上 */ } },
-      );
-      return p;
-    };
-    try {
-      obj[key] = wrapped;
-      return true;
-    } catch {
-      return false;                              // frozen/readonly → 观测降级
-    }
-  }
-
-  // 挂载时机不敏感：apply 时试一次；之后每次 runtimeNow / 工具调用都会再试
-  //（WeakSet 保证幂等）。bundle apply 晚于本插件时由此补挂。
-  function ensureObserver() {
-    if (disposed || !cfg.enabled || !cfg.observe) return;
-    const rt = runtimeRaw();
-    if (!rt || wrappedRuntimes.has(rt)) return;
-    wrappedRuntimes.add(rt);
-    wrapState.recallMessage = wrapMethod(rt, 'recallMessage', (args, result, err) => {
-      counters.observedRecall += 1;
-      publishEvent('ov.recall.checked', {
-        // A6（2026-10-03）：补sessionId —— 检索质量分析原本做不了，因为
-        // 一条 ov.recall.checked 不指向任何会话，只能看全局比率。
-        // 身份来源与 ov.session.flushed **完全同源**（同一 runtime 方法族的
-        // 第 0 个入参就是会话对象），不是另找一条推断路径。
-        // ⛔ 兜底口径照抄 flushed 那行（`?? null`）：拿不到就报 null，
-        // 绝不拿 args[1] 的消息内容去"猜"会话 —— 那是自造字段名，
-        // 下游按 sessionId 分组时会把一堆猜测值聚成假簇。
-        sessionId: args?.[0]?.id ?? null,
-        injected: !err && Boolean(result),
-        querySize: lastMessageSize(args[1]),
-        blockSize: err ? 0 : jsonSize(result),
-        error: err ? String(err?.message || err) : null,
-        // C3（2026-10-19，路线图 2.1）：命中记忆的身份 = 召回块里的 viking:// URI。
-        // 上游 recall-core.mjs:396 每条 hit 都渲染 item.uri ⇒ 从 result 文本提取即可。
-        // 有了它「注入了」才能 join 到「注入了哪几条」；空数组 = 查了但 0 命中（如实）。
-        hitUris: err ? [] : recallHitUris(result),
-      });
-    });
-    wrapState.profileMessage = wrapMethod(rt, 'profileMessage', (args, result, err) => {
-      if (err || !result) return;                // profile 每会话至多注入一次，只记成功
-      counters.observedProfile += 1;
-      publishEvent('ov.profile.delivered', { blockSize: jsonSize(result) });
-    });
-    wrapState.flush = wrapMethod(rt, 'flush', (args, result, err) => {
-      counters.observedFlush += 1;
-      publishEvent('ov.session.flushed', {
-        sessionId: args?.[0]?.id ?? null,
-        ok: !err,
-        error: err ? String(err?.message || err) : null,
-      });
-    });
-  }
-
-  // 通路 A：镜像 dsh 里的 OV MCP 工具调用（remember/find/search 走的通道）。
-  // 签名对齐 bundle uri-guard.mjs 的 noticeVikingUri：(exec, result, next)，
-  // 恒 next() 放行——镜像绝不拦截执行。
   function wireToolObserver() {
-    if (!cfg.enabled || !cfg.observe) return;
-    if (typeof ctx.on !== 'function') return;    // 宿主无钩子面 → 观测缺席
+    if (hookWired || !cfg.enabled || !cfg.observe) return;
+    if (typeof ctx.on !== 'function') return;       // 宿主无钩子面 → 观测缺席
     try {
       const re = new RegExp(cfg.toolNamePattern, 'i');
       const unsub = ctx.on('tools/post-execute', async (exec, result, next) => {
-        ensureLateAttach();                      // 每次工具调用都是一次补挂机会
+        wireBusSubscriptions();                     // 每次工具调用都是一次补挂机会
         const toolName = String(exec?.name || '');
         if (re.test(toolName)) {
           counters.observedTool += 1;
@@ -282,6 +359,7 @@ function apply(ctx, config) {
         return next();
       });
       if (typeof unsub === 'function') unsubscribers.push(unsub);
+      hookWired = true;
     } catch {
       // 注册失败不抛（§5 失败域隔离）
     }
@@ -290,10 +368,16 @@ function apply(ctx, config) {
   // ── 核心：经验沉淀写入（§3.1）───────────────────────────────────────────
   async function remember(input) {
     counters.attempted += 1;
-    const fail = async (reason) => {
+    const fail = async (reason, extra = {}) => {
       counters.failed += 1;
-      await publishEvent('ov.strategy.write-failed', { scope: input?.scope, reason });
-      return { ok: false, reason };
+      await publishEvent('ov.strategy.write-failed', {
+        scope: input?.scope ?? null,
+        traceId: input?.traceId ?? null,
+        reason,
+        attempts: extra.attempts ?? 0,
+        ...(extra.message ? { message: extra.message } : {}),
+      });
+      return { ok: false, reason, attempts: extra.attempts ?? 0 };
     };
 
     if (disposed) return fail('disposed');
@@ -305,52 +389,43 @@ function apply(ctx, config) {
     if (typeof text !== 'string' || text.trim().length < cfg.minTextLength) return fail('too-short');
     if (text.length > cfg.maxTextLength) return fail('too-long');
 
-    const rt = runtimeNow();
-    if (!rt || typeof rt.stateFor !== 'function' || !rt.client) return fail('bundle-unavailable');
+    const key = makeProjectionKey(scope, text, traceId);
+    const at = new Date().toISOString();
+    const uri = buildProjectionUri(cfg, scope, key, new Date(at));
+    const content = renderProjectionDoc({ scope, text, key, traceId, at });
 
-    // 伪会话：OV 侧落成 dsh-agint-<scope>-<trace|ts>，与真人会话天然区分（§2）
-    const pseudoId = `agint-${scope}-${traceId || Date.now()}`;
-    const pseudo = { id: pseudoId, header: { cwd: cfg.peerCwd || process.cwd() } };
-    const state = rt.stateFor(pseudo);
-    await rt.ensureState(state);
-    if (!state.ready) {
-      // retryable（网络类）→ 理论上该走 capture 路径，但 capture 是红线；
-      // 这里直接软失败，等下次投影时 ensureState 会重试（官方 ensureState 幂等）。
-      return fail(state.initializationRetryable ? 'ov-unreachable' : 'ov-not-ready');
-    }
-
-    // payload 形状对齐 bundle capture.mjs:92（role + content；peer_id 随行）
-    const payload = {
-      role: 'user',
-      content: `[${scope}] ${text.trim()}`,
-      peer_id: state.config.peerId,
-    };
-
-    let result = null;
-    rt.enqueueWrite(state, async () => {
-      const r = await rt.client.addMessage(state.ovSessionId, payload, state.config.peerId);
-      if (!r?.ok && isRetryableFailure(r)) {
-        // 失败入 pending 队列，drainer（60s tick）自动重放（R4：不重建传输）
-        await rt.enqueuePending(state, 'addMessage', payload);
-      }
-      result = r;
-    });
-    await state.writes;                             // enqueueWrite 不回抛，等队列落定
-
-    const ok = Boolean(result?.ok);
-    // dispose：官方 teardown commit（受全局 syncTurns 门控）+ 清 states Map（§6.1）
-    if (typeof rt.dispose === 'function') {
-      try { await rt.dispose(pseudo); } catch { /* 清理失败不反噬返回值 */ }
-    }
-
-    if (ok) {
-      counters.succeeded += 1;
-      await publishEvent('ov.strategy.remembered', {
-        scope, ovSessionId: state.ovSessionId, traceId: traceId || null,
+    const maxAttempts = 1 + Math.max(0, Number(cfg.maxRetries) || 0);
+    let attempts = 0;
+    let last = null;
+    while (attempts < maxAttempts) {
+      attempts += 1;
+      const r = await callTool(cfg.writeTool, {
+        uri,
+        content,
+        mode: 'replace',
+        wait: Boolean(cfg.waitForIndex),
       });
-      return { ok: true, ovSessionId: state.ovSessionId };
+      if (r.ok) {
+        counters.succeeded += 1;
+        await publishEvent('ov.strategy.remembered', {
+          scope,
+          uri,
+          key,
+          traceId: traceId ?? null,
+          bytes: Buffer.byteLength(content, 'utf8'),
+          attempts,
+          api: 'mcp-1.0',
+        });
+        return { ok: true, uri, attempts };
+      }
+      last = r;
+      if (r.deterministic) break;                   // 确定性失败重试无意义
+      if (attempts < maxAttempts) counters.retried += 1;
     }
-    return fail(`add-message-failed:${result?.status || result?.error?.code || 'unknown'}`);
+    return fail(last?.reason || 'tool-call-failed:unknown', {
+      attempts,
+      message: last?.message,
+    });
   }
 
   // ── 策略侧召回（§3.2）：软失败是契约（R3）────────────────────────────────
@@ -358,39 +433,53 @@ function apply(ctx, config) {
     if (disposed) return { ok: false, reason: 'disposed' };
     if (!cfg.enabled) return { ok: false, reason: 'disabled' };
     if (typeof query !== 'string' || !query.trim()) return { ok: false, reason: 'bad-query' };
-    const rt = runtimeNow();
-    if (!rt || !rt.client || typeof rt.client.fetchJSON !== 'function') {
-      return { ok: false, reason: 'bundle-unavailable' };
+
+    const args = { query: query.trim(), mode: 'context' };
+    const budget = Number(cfg.recallMaxTokens);
+    if (Number.isFinite(budget) && budget > 0) args.max_tokens = budget;
+    if (cfg.excludeOwnProjection && cfg.projectionRoot) {
+      args.exclude_uris = [String(cfg.projectionRoot)];
     }
-    try {
-      const res = await rt.client.fetchJSON('/api/v1/search/search', {
-        method: 'POST',
-        body: JSON.stringify({ query: query.trim(), mode: 'context' }),
-      });
-      if (!res?.ok) return { ok: false, reason: `search-failed:${res?.status || 0}` };
-      const result = res.result || {};
-      counters.recalled += 1;
-      return {
-        ok: true,
-        entries: Array.isArray(result.entries) ? result.entries : [],
-        digest: result.digest ?? null,
-      };
-    } catch (e) {
-      return { ok: false, reason: `search-error:${e?.message || e}` };
+
+    const r = await callTool(cfg.searchTool, args);
+    if (!r.ok) {
+      // 工具缺失/服务缺失照原样透出；调用失败统一叫 search-failed（口径对齐旧版）
+      const reason = r.reason.startsWith('tool-call-failed:')
+        ? r.reason.replace('tool-call-failed:', 'search-failed:')
+        : r.reason;
+      return { ok: false, reason };
     }
+    const digest = valueText(r.value);
+    counters.recalled += 1;
+    return {
+      ok: true,
+      entries: parseRecallEntries(digest),
+      digest: digest || null,
+    };
   }
 
   // ── 状态出口（§3.3）──────────────────────────────────────────────────────
+  function toolsAvailable() {
+    const tools = toolsService();
+    const has = (n) => {
+      try { return Boolean(tools && typeof tools.get === 'function' && tools.get(n)); } catch { return false; }
+    };
+    return { write: has(cfg.writeTool), search: has(cfg.searchTool) };
+  }
+
   function status() {
+    ensureLateAttach();                             // 晚挂的唯一触发口（status 不缓存）
     return {
       name,
       enabled: cfg.enabled,
-      runtimeAvailable: Boolean(runtimeNow()),
+      api: 'mcp-1.0',
+      toolsAvailable: toolsAvailable(),
+      projectionRoot: cfg.projectionRoot,
       scopes: (cfg.scopes || []).slice(),
       autoTopics: (cfg.autoTopics || []).slice(),
       observer: {
         enabled: cfg.enabled && cfg.observe,
-        wraps: { ...wrapState },
+        hook: hookWired,
       },
       counters: { ...counters },
       disposed,
@@ -398,10 +487,8 @@ function apply(ctx, config) {
   }
 
   // ── 总线自动沉淀（§4）：async 订阅（sync 配额 ≤3 属门禁边，本插件不占）──
-  // 2026-10-07 修：原来只在 apply 末尾调一次。agint-ov-strategy 与 agint-event-bus
-  // 的 apply 顺序不保证 —— bus 缺席时下面那句 `return` 静默降级，**订阅此后再也不会
-  // 建立**。实测：dream.completed（countPromoted=14）发出后，订阅者列表里没有本插件，
-  // 投影 0 触发，而 ov.recall.checked 等观测事件却在正常发布（那条走 ensureObserver 晚挂）。
+  // 2026-10-07 修：agint-ov-strategy 与 agint-event-bus 的 apply 顺序不保证 ——
+  // bus 缺席时静默 return，订阅此后再也不会建立（实测梦 sweep 投影 0 触发）。
   // 对齐 R3「全软依赖，调用时取，不许缓存」：幂等 + 由 ensureLateAttach 反复补挂。
   function wireBusSubscriptions() {
     if (busWired || disposed || !cfg.enabled) return;
@@ -426,19 +513,30 @@ function apply(ctx, config) {
     }
   }
 
-  // 晚挂总闸：OV runtime 包装与总线订阅**同一条补挂路径**。
-  // 两者的依赖（bundle / event-bus）都不保证先于本插件 apply，
-  // 只补一半就会出现「观测在发、投影不发」这种半死不活的形态（2026-10-07 实测）。
+  // 晚挂总闸：总线订阅与工具钩子的依赖都不保证先于本插件 apply。
+  // 触发口：apply 末、status()、每次 tools/post-execute。
   function ensureLateAttach() {
     wireBusSubscriptions();
-    ensureObserver();
+    wireToolObserver();
   }
 
   wireBusSubscriptions();
   wireToolObserver();
-  ensureLateAttach();   // 初始补挂一次；bundle / bus 晚 apply 时由 runtimeNow/工具 hook 再补
 
   ctx.provide('agint.ovStrategy', { remember, recall, status });
 }
 
-export { name, inject, apply, DEFAULT_CONFIG, isRetryableFailure, TOPIC_SUMMARIZERS };
+export {
+  name,
+  inject,
+  apply,
+  DEFAULT_CONFIG,
+  TOPIC_SUMMARIZERS,
+  isDeterministicError,
+  errorCode,
+  makeProjectionKey,
+  buildProjectionUri,
+  renderProjectionDoc,
+  valueText,
+  parseRecallEntries,
+};

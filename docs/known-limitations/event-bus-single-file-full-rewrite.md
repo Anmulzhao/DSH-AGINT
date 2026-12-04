@@ -112,6 +112,14 @@ N 条事件 = N 次整文件重写。
 **每次 flush 调用一条**（`agint-ov-strategy/lib/index.js:252` 的
 `wrapState.flush = wrapMethod(rt, 'flush', ...)`）。这是它占 75% 的原因。
 
+> **2026-12-04 更新（本节数字已成历史）**：OV 插件升级到 1.0.1 后不再暴露
+> `openvikingMemory` runtime，`agint-ov-strategy` 已改为直接调 MCP 工具面，
+> 同时**下线** `ov.session.flushed` / `ov.recall.checked` / `ov.profile.delivered`
+> 三条（它们本是 runtime 方法包装的产物）。⇒ 上文 93.1% 的 OV 噪声不再新增，
+> 本仓总线的日写入量应下降一个数量级。估算容量时**不要再用本节的占比**，
+> 也**不要**据此认为「总线容量问题已解决」—— 剩余 6.9% 仍会写满单文件。
+> 依据：`proposals/agint-ov-strategy-mcp-1.0.md` v1.1 §0 C6。
+
 ⇒ 后果：**总线的信噪比 93:7。** 想回答「进化链路今天跑了什么」，
 要在 29,185 条里翻 2,004 条。而 `check-wiring` 的生产数据对账
 （查 C）正是数总线行数 —— 噪声主题越多，越容易把「有数据」误读成「链路通电」。

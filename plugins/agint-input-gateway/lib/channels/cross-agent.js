@@ -112,7 +112,11 @@ async function ovCrossAgentDiff(ctx, state) {
     topHits: fresh.slice(0, 3).map((e) => ({
       id: e?.id ?? e?.uri ?? null,
       title: typeof e?.title === 'string' ? e.title.slice(0, 200) : null,
-      source: typeof e?.source === 'string' ? e.source.slice(0, 80) : null,
+      // 2026-12-04（ov-strategy 适配 OV 1.0.1 MCP 工具面）：新 entries 没有 source，
+      // 只有 OV 侧类型（events/resources/experiences）。回落 type 而不是报 null，
+      // 否则 crossPresetDiff 的 sources 分组会全变 (unknown) —— 渠道有值但分组空。
+      source: typeof e?.source === 'string' ? e.source.slice(0, 80)
+        : (typeof e?.type === 'string' ? e.type.slice(0, 80) : null),
     })),
   };
 }
@@ -140,7 +144,8 @@ function crossPresetDiff(ovDiff) {
   if (!ovDiff || ovDiff.skipped) return null;
   const sources = {};
   for (const e of ovDiff.entries) {
-    const src = typeof e?.source === 'string' ? e.source : '(unknown)';
+    const src = typeof e?.source === 'string' ? e.source
+      : (typeof e?.type === 'string' ? e.type : '(unknown)');
     sources[src] = (sources[src] || 0) + 1;
   }
   return { sources, note: 'OV 检索到外部 preset 知识条目，同步动作由 agent 决策（本通道只读）' };
