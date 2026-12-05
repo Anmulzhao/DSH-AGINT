@@ -230,7 +230,10 @@
 |---|---|---|---|
 | `rule_search` | 未消费 | 纳入 | 12-05 拉到的 `bin/agents-rule-audit.mjs`（6 类判定）目前只读本地文件；OV 侧已有「按任务上下文取适用规则」的正式通道，可把静态体检升级为服务端口径。⚠️ 返回的是**约束不是证据**，必须逐条判 `applies_when` / `exception` |
 | `add_skill` | 未消费 | 纳入 | 这是 OV 上创建/替换技能包的**唯一**入口；用 `write` 写进 `skills/` 会让 abstract/overview 元数据失真。`agint-skill-autocreate` / `agint-skill-graph` 若要把技能推去 OV，只能走这条 |
-| `privacy_tree` / `privacy_resolve` | 未消费 | 纳入（只读侧） | 凭据不再落配置文件。`privacy_resolve` 会返回明文，**禁止回显到对话或日志**，只在调用时即时使用 |
+| `privacy_tree` | 未消费 | 纳入 | 凭据不再落配置文件：目录侧只给引用名与分类，返回的是「有什么」，不是内容 |
+| `privacy_resolve` | 未消费 | 纳入但**默认关**（`allowPrivacyResolve: false`） | 解一次就是一次明文分发。原表写「纳入（只读侧）」只约束了「不回显」，没约束「谁能解」——服务面默认能解，缝隙就从「一处使用」变成「谁拿到服务谁能解」。⇒ 工具在、开关关 |
+
+**裁决（2026-12-05，用户定）**：`privacy_resolve` 取「纳入 + 默认拒绝」，比本表原写法更紧，属刻意偏离。落地形态：`agint.ovStrategy.privacyResolve(ref)` 在 `allowPrivacyResolve:false` 时**一次工具都不调**，直接返回 `privacy-resolve-disabled`；`status().toolsAvailable` 给它单列一格，表示「工具在 ≠ 允许用」。要用的业务侧显式打开，按调用点一次性解、不缓存、不落日志。
 
 ### 8.4 明确不纳入
 
