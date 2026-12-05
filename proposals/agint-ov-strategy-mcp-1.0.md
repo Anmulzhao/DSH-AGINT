@@ -1,12 +1,15 @@
-# agint-ov-strategy 适配 OpenViking 插件 1.0.1（设计提案 v1.1）
+# agint-ov-strategy 适配 OpenViking 插件 1.0.1（设计提案 v1.2）
 
 - 状态：待确认（本文件只写设计，尚未改插件代码）
-- 日期：2026-12-04（v1.0 初稿）／2026-12-04 晚 v1.1 修订
+- 日期：2026-12-04（v1.0 初稿）／2026-12-04 晚 v1.1 修订／2026-12-05 v1.2 增补工具面实测
 - 范围：`plugins/agint-ov-strategy/**`、`cordis.patch.yml` 中的插件注释、相关文档；不改 AGINT bundle 边界，不引入 OV 官方包作为 AGINT 依赖
 - 前置决策：OV 官方插件与 AGINT **保持相互独立安装**；本提案只改 AGINT 侧单缝插件
 
 > v1.1 的每一处改动都来自**对真实服务的实测**，不是读 README 推的。
 > 取证命令与原始返回见文末 §7。凡是 v1.0 写错的地方，§0 逐条列明。
+>
+> v1.2 只增补、不改写 v1.1 的结论。新增内容见 §8：**另一条 MCP 连接器**上的工具面实测，
+> 以及它对 §4.2「版本范围只作代理指标」这条警告的升级。**未改动任何插件代码。**
 
 ## 0. v1.0 → v1.1 的修改清单（先看这里）
 
@@ -188,3 +191,75 @@
 | `list viking://~/resources` | 既有 AGINT 目录两个：`agint/`、`dsh-agint/` |
 
 存储规约依据：`viking://~/resources/openviking-存储结构与使用规约-20261130.md` v2.1（2026-11-30）§0/§2/§3/§6/§9。
+
+## 8. v1.2 增补：工具面二次实测（2026-12-05，豆包侧 MCP 连接器）
+
+### 8.0 先说两件影响读法的事
+
+1. **取证环境已经变了**。§7 记的是 `http://192.168.1.88:1933`。2026-12-05 读 `~/.openviking/ovcli.conf`，`url` 已是 `https://3420mr6102gr.vicp.fun`（内网穿透）。§7 的数字仍是当时的真实读数，但**不能再当"当前服务"描述**。
+2. **§7 的 28 个工具与本节的可调用数，是两个不同服务端的数，不能相减**。§7 是 `tools/list` 全量；本节是"按名探测、逐个确认可调用"。两者都远多于适配层消费的 2 个 —— 这个结论两边一致。
+
+### 8.1 实测可调用工具（21 个）
+
+| 组 | 工具 | 与适配层关系 |
+|---|---|---|
+| 检索 | `find`、`search`、`rule_search` | `search` 已消费；`find` 未用；`rule_search` 未用 |
+| 读取 | `read`、`list`、`tree`、`glob`、`grep`、`download` | 未用 |
+| 写入 | `write`、`edit` | `write` 已消费；`edit` 未用 |
+| 入库 | `add_resource`、`add_skill` | 未用 |
+| 记忆 | `remember`、`forget` | 明确禁写（§2 第 5 条） |
+| 权限 | `set_acl`、`privacy_tree`、`privacy_resolve` | 未用 |
+| 订阅 | `list_watches`、`cancel_watch` | 未用 |
+| 运维 | `health` | 未用 |
+
+计数口径：按名逐个探测，只能确认**至少 21 个**，不是服务端全量清单。
+`write` 正文提到的 `reindex`、`privacy_tree` 正文提到的 `ov privacy run`，都**不是**本连接器暴露的工具。
+
+### 8.2 直接影响 §4 的四处接口细节
+
+1. `write.timeout` 已标 **deprecated（接受并忽略）**。§4.1 的调用没传它 ⇒ 无风险，但实现时**不要新增**。
+2. `write` 新增 `resolve_conflicts`、`defer_processing`、`use_snapshot`、`acl`。
+   - `resolve_conflicts` 与「同日 replace 幂等」相容，可选。
+   - ⛔ **不要用 `defer_processing`**：它要求之后跑 `reindex`，而 `reindex` 不在工具面上 ⇒ 写完即搜不到，正好打掉 §4.2 的 `waitForIndex`。
+3. `search` 的 `exclude_uris` 与 §4.2 的 `excludeOwnProjection` **参数名一致**，落地不用改设计；另有 `quotas` / `purpose` / `dedup_turns` / `peer_scope` / `rewrite` 留作调优口。
+4. `find`（快、无会话上下文）与 `search`（可组装上下文）是两条独立通道。§4.1 的 `recall` 用 `search` 是对的，**不必换**。
+
+### 8.3 建议纳入范围的三项
+
+| 工具 | 现状 | 建议 | 理由 |
+|---|---|---|---|
+| `rule_search` | 未消费 | 纳入 | 12-05 拉到的 `bin/agents-rule-audit.mjs`（6 类判定）目前只读本地文件；OV 侧已有「按任务上下文取适用规则」的正式通道，可把静态体检升级为服务端口径。⚠️ 返回的是**约束不是证据**，必须逐条判 `applies_when` / `exception` |
+| `add_skill` | 未消费 | 纳入 | 这是 OV 上创建/替换技能包的**唯一**入口；用 `write` 写进 `skills/` 会让 abstract/overview 元数据失真。`agint-skill-autocreate` / `agint-skill-graph` 若要把技能推去 OV，只能走这条 |
+| `privacy_tree` / `privacy_resolve` | 未消费 | 纳入（只读侧） | 凭据不再落配置文件。`privacy_resolve` 会返回明文，**禁止回显到对话或日志**，只在调用时即时使用 |
+
+### 8.4 明确不纳入
+
+- `remember`：禁令维持。本次无新证据推翻 C9，§7 的「5 分钟后零命中」反而支持它。
+- `add_resource` + `watch_interval`：每次刷新全量重嵌，成本高；AGINT 目前没有需要持续同步的外部源。
+- `forget`：§7 已证能删 `viking://resources/…`，但 AGINT 侧不做删除，保持只写不改删。
+
+### 8.5 对 §4.2「版本范围」的升级
+
+§4.2 把 `softDependencies: ">=1.0.0 <2.0.0"` 标为"代理指标"。v1.2 **升级为结论：版本范围不能作为判据**。两条新证据：
+
+- 本机 `D:\DSH\AGINT-date\profiles\desktop\node_modules\@openviking\dsh-memory-plugin` 装的包版本是 **0.5.44**，其 `skills/` 目录里已有 `openviking-rule-search` ⇒ 该能力早于 1.0.x 就存在，"1.0.1 才有新工具面"这个假设不成立。
+- 同一台机器上，MCP 工具面已带 `add_skill` / `set_acl` / `privacy_*`，这三个在 AGINT 全仓文档里从未出现过。
+
+⇒ 判据只能是运行时探测：`tools.get(name)` 存在即用，缺失即 `tool-missing:<name>`（§4.1 已实现）。版本范围写进 README 当提示即可，**不得写进任何门禁判定**。
+
+⚠️ 待确认：`dsh-memory-plugin` 的 `0.5.44` 与 AGINT 文档里的 `1.0.1` 是什么对应关系，本次**未核实**，不要在这两个数之间做换算。
+
+### 8.6 验收口径追加
+
+- 启动后 `status().toolsAvailable.{write,search}` 均为 true（已有）。
+- 若纳入 §8.3，追加 `toolsAvailable.ruleSearch`；缺失时**软失败不阻断**（沿用 R3）。
+
+### 8.7 取证记录（2026-12-05，可复现）
+
+| 动作 | 结果 |
+|---|---|
+| `health` | `OpenViking is healthy (service initialized, storage: VikingFS)` |
+| `list viking://` | `agent` / `resources` / `system` / `user` |
+| `find("AGINT 插件开发", limit=5)` | 4 条命中，最高 97%；含 `viking://user/dayu/peers/…/memories/events/2026/10/27/插件升级.md`（memory 95%） |
+| `rule_search(task_context=…)` | `Matched 0 active Rule(s)` —— 当前无已编译规则过阈值，**不表示接口不可用** |
+| 工具名逐个探测 | 见 §8.1 |
