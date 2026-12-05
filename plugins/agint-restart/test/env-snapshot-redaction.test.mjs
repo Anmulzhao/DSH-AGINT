@@ -62,9 +62,13 @@ test('不该剥的必须留下：SSH_AUTH_SOCK / 普通键（防误伤）', asyn
     AGINT_TEST_PLAIN_KEY: 'not-a-secret-value', // 含 KEY 但不是密钥类命名
   }, () => {
     const snap = snapshotEnv();
+    // Windows 的环境变量键名是 `Path` 不是 `PATH`（process.env 大小写不敏感，
+    // 但快照按真实键名落），所以按大小写不敏感取值 —— 本用例要证的是「没被剥」，
+    // 不是「键名恰好全大写」。
+    const pick = (k) => Object.entries(snap).find(([n]) => n.toUpperCase() === k)?.[1];
     assert.ok(snap.SSH_AUTH_SOCK, 'SSH_AUTH_SOCK 是 socket 路径不是密钥，剥掉会断掉 ssh-agent 转发');
-    assert.equal(snap.PATH, '/usr/bin:/bin');
-    assert.equal(snap.HOME, '/home/kylin');
+    assert.equal(pick('PATH'), '/usr/bin:/bin');
+    assert.equal(pick('HOME'), '/home/kylin');
     assert.equal(snap.CODEBUDDY_HOST, 'workbuddy-desktop');
     assert.equal(snap.AGINT_TEST_PLAIN_KEY, 'not-a-secret-value');
   });

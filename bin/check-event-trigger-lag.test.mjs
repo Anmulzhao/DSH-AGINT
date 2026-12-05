@@ -331,7 +331,9 @@ test('默认基线文件落地且时间可核对（不许被悄悄前移）', ()
   const r = loadActivation();
   assert.ok(r, `${ACTIVATION_FILE} 必须存在且可解析`);
   assert.equal(r.at, Date.parse('2026-11-12T04:15:38.852Z'));
-  assert.ok(r.path.endsWith('docs/event-trigger-activation.json'));
+  // path 是平台原生形态（Windows 下是 `docs\event-trigger-activation.json`），
+  // 断言前统一成 `/`，否则 Windows 必假红。
+  assert.ok(r.path.replace(/\\/g, '/').endsWith('docs/event-trigger-activation.json'));
 });
 
 test('main：带基线 → OK；--no-baseline 复现全量严格口径 → TERMINAL_MISSING', () => withTmp((dir) => {

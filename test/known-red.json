@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02T11:44:15.243Z",
-  "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。",
+  "updatedAt": "2026-12-05T12:24:32.168Z",
+  "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
       "file": "bin/attribute-eval-fails.test.mjs",
@@ -36,14 +36,6 @@
       "since": "2026-12-02"
     },
     {
-      "file": "bin/check-dsh-compat.test.mjs",
-      "test": "判据版本锚定宿主 asar 的 dsh 运行时，不是仓内副本",
-      "disposition": "env",
-      "reason": "本机 dsh 是 nvm 全局 CLI 安装（非 Electron asar），用例要求判据指向宿主 asar ⇒ 只能回落到仓内副本。桌面版宿主上才成立。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
       "file": "bin/check-llm-selection-parity.test.mjs",
       "test": "兜底常量与宿主目录漂移 ⇒ STALE_MODEL_LITERAL",
       "disposition": "fix",
@@ -69,6 +61,14 @@
     },
     {
       "file": "bin/check-protocol-gates.test.mjs",
+      "test": "⛔ 回归：生成器与一致性门禁的「非规范文件」判据必须同源",
+      "disposition": "fix",
+      "reason": "同上，这条就是专门守\"两处判据必须同源\"的回归用例，现在是它自己在红。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-protocol-gates.test.mjs",
       "test": "build-spec-index 生成后 --check 应通过",
       "disposition": "fix",
       "reason": "沙箱内刚生成的索引 --check 仍失败（2 处）⇒ 生成器与一致性门禁对\"非规范文件\"的判据分叉。",
@@ -80,14 +80,6 @@
       "test": "check-spec-consistency：兼容矩阵缺升级策略时阻塞",
       "disposition": "fix",
       "reason": "缺矩阵时给的是 WARN（1 !== 0），与用例期望\"阻塞\"相反；判据与文档约定漂移。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-protocol-gates.test.mjs",
-      "test": "⛔ 回归：生成器与一致性门禁的「非规范文件」判据必须同源",
-      "disposition": "fix",
-      "reason": "同上，这条就是专门守\"两处判据必须同源\"的回归用例，现在是它自己在红。",
       "owner": "",
       "since": "2026-12-02"
     },
@@ -148,22 +140,6 @@
       "since": "2026-12-02"
     },
     {
-      "file": "bin/verify-event-topics.test.mjs",
-      "test": "--json 输出结构完整",
-      "disposition": "fix",
-      "reason": "同上连带（校验失败时 --json 结构走的是错误分支）。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/verify-event-topics.test.mjs",
-      "test": "真实仓库校验通过（退出 0）",
-      "disposition": "fix",
-      "reason": "门禁 rc=1：6 个 topic 未登记 + 8 个\"生产有、清单无\"。新增主题必须刻意登记，这条是真缺口。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
       "file": "plugins/agint-aesthetic-oracle/test/capability-vector.test.js",
       "test": "⛔ 硬判据：FORMULA_VERSION=r4 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动",
       "disposition": "fix",
@@ -181,9 +157,9 @@
     },
     {
       "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "attach 之后的新写入直接走真实表（不再进暂存）",
+      "test": "多条启动期事件按发布顺序全部补刷，不丢不重",
       "disposition": "fix",
-      "reason": "正常路径也是 0（0 !== 1）⇒ 不只是补刷段，写入路径本身没落盘。",
+      "reason": "13 条启动期事件一条都没补（0 !== 13）。同上。",
       "owner": "",
       "since": "2026-12-02"
     },
@@ -197,17 +173,9 @@
     },
     {
       "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "多条启动期事件按发布顺序全部补刷，不丢不重",
+      "test": "attach 之后的新写入直接走真实表（不再进暂存）",
       "disposition": "fix",
-      "reason": "13 条启动期事件一条都没补（0 !== 13）。同上。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-family-panel/test/v2-scan.test.mjs",
-      "test": "<整文件失败>",
-      "disposition": "fix",
-      "reason": "模块级断言直接抛错（整文件失败，没有用例包装）：家族键 code 计数漂移超容差 258 vs 基线 227，需重新对账并更新冻结基线。258 里含 2026-12-02 本插件新增的 agint.selfModel 消费边（+1，v0.1.0 时为 257），其余为存量漂移，不是本次引入。",
+      "reason": "正常路径也是 0（0 !== 1）⇒ 不只是补刷段，写入路径本身没落盘。",
       "owner": "",
       "since": "2026-12-02"
     },
@@ -220,26 +188,10 @@
       "since": "2026-12-02"
     },
     {
-      "file": "plugins/agint-restart/test/desktop-shell-respawn.test.mjs",
-      "test": "detectDesktopShell: win32 桌面 host argv → 认出 GUI",
-      "disposition": "env",
-      "reason": "断言的是 win32 进程表/argv 行为，POSIX 上没 skip。属测试缺陷（应补 platform 跳过），但只在平台维度红。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-restart/test/desktop-shell-respawn.test.mjs",
-      "test": "detectDesktopShell: 入口不在 argv[1]（前面插了 --expose-internals）也要认出",
-      "disposition": "env",
-      "reason": "同上，win32 专用夹具。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-restart/test/desktop-shell-respawn.test.mjs",
-      "test": "killDesktopShell: 映像名对得上但其实是 headless host（命令行含入口脚本）→ 不当 GUI 杀",
-      "disposition": "env",
-      "reason": "同上，win32 专用夹具。",
+      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
+      "test": "红线：bus 完全缺席时，规则操作照常成功",
+      "disposition": "fix",
+      "reason": "同上：操作本身被 deny 不可变拦下，没走到\"bus 缺席\"这条红线。",
       "owner": "",
       "since": "2026-12-02"
     },
@@ -256,14 +208,6 @@
       "test": "setEnabled() 发布，且区分启用与停用",
       "disposition": "fix",
       "reason": "同上：deny 规则不可停用，夹具前提失效。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "红线：bus 完全缺席时，规则操作照常成功",
-      "disposition": "fix",
-      "reason": "同上：操作本身被 deny 不可变拦下，没走到\"bus 缺席\"这条红线。",
       "owner": "",
       "since": "2026-12-02"
     },

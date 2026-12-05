@@ -55,7 +55,9 @@ function tmpLedger() {
 test('defaultLedgerPath：有 DSH_HOME 时落数据目录旁，绝不进 storages 或仓库', () => {
   const home = '/home/kylin/projects/DSH/AGINT-data';
   const p = defaultLedgerPath({ DSH_HOME: home, AGINT_DATA_HOME: home });
-  assert.equal(p, join(home, '.oracle-live', 'live-ledger.jsonl'));
+  // 期望值用 resolve 现算：defaultLedgerPath 也走 resolve，Windows 上结果是
+  // `D:\home\kylin\…`，写死 join 出来的 POSIX 形态必假红。
+  assert.equal(p, resolve(home, '.oracle-live', 'live-ledger.jsonl'));
   assert.ok(!p.startsWith(`${PROD}/`));
   assert.ok(!p.includes('DSH-AGINT'));
   // 无 DSH_HOME 时回落到仓库内，但仍不在 storages 内

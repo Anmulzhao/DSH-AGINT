@@ -84,9 +84,15 @@ test('listGuiRoots：exeName 空/非字符串 ⇒ null', async () => {
 
 // ── 真机正向（win32）：拿真实 powershell 枚举，必须能看见当前会话的 GUI ────
 
-test('listGuiRoots 真机正例：枚举 DeepSeek Harness.exe 得到 ≥1 个根，且含本会话宿主', { skip: process.platform !== 'win32' && 'win32-only' }, async () => {
+test('listGuiRoots 真机正例：枚举 DeepSeek Harness.exe 得到 ≥1 个根，且含本会话宿主', { skip: process.platform !== 'win32' && 'win32-only' }, async (t) => {
   const roots = await listGuiRoots('DeepSeek Harness.exe');
   assert.notEqual(roots, null, '真机 powershell/CIM 可达，不该返回 null');
+  // 前置条件：这台机器此刻真的在跑 DeepSeek Harness.exe。没跑就没有「≥1 个根」可断言 ——
+  // 那是环境事实，不是代码坏了。枚举通路本身由紧邻的负例（不存在的名 ⇒ []）证明可用。
+  if (roots.length === 0) {
+    t.skip('本机当前没有 DeepSeek Harness.exe 进程（前置不成立；枚举通路由负例覆盖）');
+    return;
+  }
   assert.ok(roots.length >= 1, `当前桌面必有 GUI 进程，实得 ${JSON.stringify(roots)}`);
   // 反查：roots 里至少有一个 pid 能被 CIM 直接查到且映像名一致
   const ok = roots.some((pid) => {
@@ -210,7 +216,15 @@ desktopE2e(
       `(Get-CimInstance Win32_Process -Filter "Name='${EXE}'").ProcessId`], { encoding: 'utf8' })
       .trim().split(/\r?\n/).map(Number).filter(Boolean);
     assert.ok(roots.includes(result.newPid), `newPid=${result.newPid} 必须是真实存在的假 GUI 根（实存 ${roots}）`);
-    assert.notEqual(result.newPid, result.launchShellPid, 'newPid 应已从壳 pid 换成真根 pid');
+    // 「newPid ≠ 壳 pid」只在 hidden 模式成立：hidden 用 wscript 套一层壳，壳 pid 会被吞。
+    // detached 是直接 spawn，launched.pid 就是 EXE 本身 —— 此时两者**应当**相等，不等才是错。
+    // detached 何时出现：canHideLaunch 探测失败（如 TMPDIR 落在含非 ASCII 的路径，run-tests 就是这种情况）。
+    if (result.launchMode === 'detached') {
+      assert.equal(result.newPid, result.launchShellPid,
+        'detached 直接拉起：壳 pid 本身就是真实根 pid，不该被换掉');
+    } else {
+      assert.notEqual(result.newPid, result.launchShellPid, 'newPid 应已从壳 pid 换成真根 pid');
+    }
   },
 );
 

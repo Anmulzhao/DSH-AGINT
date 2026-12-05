@@ -282,12 +282,22 @@ export function packageRootOf(spec) {
   return s.split('/')[0];
 }
 
-/** 裸包名按 Node 的向上查找规则验一次 node_modules。 */
-export function resolveBareSpecifier(spec, fromDir, exists) {
+/**
+ * 裸包名按 Node 的向上查找规则验一次 node_modules。
+ *
+ * ⛔ `stopAt` 必须传被测仓库根：判定问的是「**这个仓库**依赖齐不齐」，不是「这台机器
+ * 能不能 resolve 到」。越过仓库根继续向上找，会让两种假绿同时成立：
+ *   1. 仓库被放在别人仓里（`<repo>/.tmp-test/...`、`<repo>/.worktrees/x`），
+ *      向上撞到外层仓库的 node_modules ⇒ 裸工作树被判成「依赖齐全」；
+ *   2. 机器上任意一层 node_modules 都能替被测仓库兜底 ⇒ 假基线照旧。
+ */
+export function resolveBareSpecifier(spec, fromDir, exists, stopAt = null) {
   const pkg = packageRootOf(spec);
+  const limit = stopAt ? pathResolve(stopAt) : null;
   let dir = fromDir;
   for (let i = 0; i < 64; i += 1) {
     if (exists(join(dir, 'node_modules', pkg))) return true;
+    if (limit && pathResolve(dir) === limit) return false;
     const parent = dirname(dir);
     if (parent === dir) return false;
     dir = parent;
@@ -360,7 +370,7 @@ export async function collectTestDependencies({
         if (depth + 1 <= maxDepth) queue.push({ abs: pathResolve(dirname(abs), spec), depth: depth + 1 });
         continue; // 存在性由下一轮 read 判定，读不出来会进 unreadable
       }
-      if (!resolveBareSpecifier(spec, dirname(abs), exists)) {
+      if (!resolveBareSpecifier(spec, dirname(abs), exists, root)) {
         missing.push({ spec, file: rel(abs), package: packageRootOf(spec) });
       }
     }

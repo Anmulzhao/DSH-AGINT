@@ -60,6 +60,23 @@ test('parseTap：叶子失败按 location 归到测试文件，多行 error 压�
   assert.deepEqual(summary, { tests: 3, pass: 1, fail: 2, skipped: 1 });
 });
 
+test('parseTap：Windows 路径的 YAML 转义要还原（否则基线键永远对不上）', () => {
+  // TAP 把 location 写成 YAML 单引号串，Windows 的 `\` 在里面是 `\\`。
+  // 不还原 ⇒ file 变成 `D://repo//bin//x.test.mjs` ⇒ 与基线相对路径永不相等 ⇒
+  // 「所有红 = 新增红、所有基线 = 已转绿」。2026-12-05 本机实测 39 红 / 36 绿全错位。
+  const tap = String.raw`# Subtest: D:\repo\bin\x.test.mjs
+not ok 1 - 某条失败
+  ---
+  duration_ms: 1
+  location: 'D:\\repo\\bin\\x.test.mjs:3:1'
+  error: 'boom'
+  ...
+`;
+  const { leafFailures } = parseTap(tap, { repoRoot: 'D:/repo' });
+  assert.equal(leafFailures.length, 1);
+  assert.equal(leafFailures[0].file, 'bin/x.test.mjs');
+});
+
 test('parseTap：没有 location 的失败回落到最近一次文件头', () => {
   const tap = `# Subtest: plugins/c/test/c.test.mjs
 not ok 1 - 无 location 的失败

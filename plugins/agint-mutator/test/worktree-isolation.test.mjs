@@ -18,7 +18,7 @@ import * as plugin from '../lib/index.js';
 import { runIsolatedWrite, resolveInside, readHead } from '../lib/worktree-isolation.js';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -249,7 +249,9 @@ test('A4 服务缺失 ⇒ 返回具体 reason，不抛错（降级必须可解�
 });
 
 test('A5 resolveInside 挡路径逃逸（targetPath 是拼出来的，不假设它干净）', () => {
-  assert.equal(resolveInside('/repo', 'plugins/a/b.md'), '/repo/plugins/a/b.md');
+  // 期望值用 resolve 现算，不写 '/repo/plugins/a/b.md' 字面量：
+  // Windows 上 resolve('/repo', …) 会带盘符（D:\repo\…），写死 POSIX 形态必假红。
+  assert.equal(resolveInside('/repo', 'plugins/a/b.md'), resolve('/repo', 'plugins/a/b.md'));
   assert.throws(() => resolveInside('/repo', '../etc/passwd'), /越出 worktree 根/);
   assert.throws(() => resolveInside('/repo', 'plugins/../../etc/x'), /越出 worktree 根/);
   assert.throws(() => resolveInside('/repo', '/etc/passwd'), /绝对路径/);

@@ -16,6 +16,40 @@ import { applyCorrection, applySample, applyUpgradeRequest } from './prior.js';
 
 const CACHE_LIMIT = 4096;
 
+/** Windows 上 rename 撞到瞬时句柄的码：不是数据问题，是「再等几毫秒」的问题。 */
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * 同目录 tmp → rename，遇瞬时锁按退避重试。
+ *
+ * Windows 上 rename 覆盖既有文件，若目标此刻被杀软扫描或别的读者握着句柄，
+ * 会抛 EPERM/EACCES/EBUSY。实测：全仓并发跑测试时偶发一次
+ * （agint-budget-prior wiring「观察模式：命中先验也只记审计」），单跑 3/3 不复现。
+ * 重试有上限，超了照抛 —— 真锁死必须暴露，不许吞成成功。
+ *
+ * @param {string} from 源（同目录 tmp）
+ * @param {string} to 目标
+ * @param {{renameFn?: Function, tries?: number, sleep?: Function}} [opts] 仅测试注入用
+ */
+export async function renameWithRetry(from, to, opts = {}) {
+  const renameFn = opts.renameFn ?? rename;
+  const tries = opts.tries ?? 8;
+  const sleep = opts.sleep ?? ((ms) => new Promise((r) => { setTimeout(r, ms); }));
+  for (let i = 0; ; i += 1) {
+    try {
+      await renameFn(from, to);
+      return;
+    } catch (err) {
+      if (!RENAME_RETRY_CODES.has(err?.code) || i >= tries - 1) {
+        // 留垃圾不如留错误：清掉自己的 tmp，再把原始错误抛上去
+        try { await unlink(from); } catch { /* 已经不在 */ }
+        throw err;
+      }
+      await sleep(15 * (i + 1));
+    }
+  }
+}
+
 export class BudgetStore {
   /**
    * @param {string} root 先验库根目录（$DSH_HOME/budget-prior）
@@ -95,7 +129,7 @@ export class BudgetStore {
     } finally {
       await fh.close();
     }
-    await rename(tmp, path);
+    await renameWithRetry(tmp, path);
   }
 
   cacheSet(cacheKey, prior) {

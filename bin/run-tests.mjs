@@ -112,7 +112,14 @@ export function parseTap(text, opts = {}) {
       const l = lines[j];
       if (l.trim() === '...') break;
       const loc = l.match(/^\s+location: '(.+)'$/);
-      if (loc && location === null) location = loc[1].replace(/:\d+:\d+$/, '');
+      if (loc && location === null) {
+        // TAP 的 location 是 YAML 单引号串，Windows 路径里的 `\` 被转义成 `\\`。
+        // 不还原就会得到 `D:\\DSH\\…`，再经 relPath 的 `\`→`/` 变成 `D://DSH//…`，
+        // 与基线里的相对路径永远对不上 ⇒ 所有红都误判成「新增红」、所有基线都误判成
+        // 「已转绿」（2026-12-05 在本机实测：39 红 / 36 绿全错位）。
+        const raw = loc[1].replace(/\\\\/g, '\\');
+        location = raw.replace(/:\d+:\d+$/, '');
+      }
       if (error === '') {
         const inline = l.match(/^\s+error: (.*)$/);
         if (inline) {

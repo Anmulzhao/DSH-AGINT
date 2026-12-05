@@ -11,7 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   buildRuntimePlan, evaluateProductionPrerequisites, runProductionDelivery,
@@ -162,8 +162,10 @@ test('审计台账：追加可回读，⛔ 生产 storages 内路径直接抛错
 test('defaultDeliveryAuditPath：落 DSH_HOME 旁，绝不进生产 storages 或仓库', () => {
   const home = '/home/kylin/projects/DSH/AGINT-data';
   const p = defaultDeliveryAuditPath({ DSH_HOME: home });
-  assert.equal(p, join(home, '.oracle-live', DELIVERY_AUDIT_NAME));
-  assert.ok(!p.startsWith(`${join(home, 'storages')}/`));
+  // 期望值用 resolve 现算（同 defaultDeliveryAuditPath 内部）：Windows 上带盘符，
+  // 写死 join 出来的 POSIX 形态必假红。
+  assert.equal(p, resolve(home, '.oracle-live', DELIVERY_AUDIT_NAME));
+  assert.ok(!p.startsWith(`${resolve(home, 'storages')}${sep}`));
   assert.ok(!p.includes('DSH-AGINT'));
   assert.equal(defaultDeliveryAuditPath({}), null);
 });

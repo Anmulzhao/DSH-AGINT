@@ -14,8 +14,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+/** 本仓库根（test/ 往上三级）：正例要用真根，不能写死某台机的路径。 */
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 import {
   buildPrediction, findBackfillTargets, evaluateOutcome, summarizeCalibration, calibrationForQuality,
@@ -268,12 +272,17 @@ test('calibrationForQuality 有漏报时出 warn（漏报比误报严重）', ()
 
 // ── 7. 扫描根解析（防「依赖面恒为空」的静默假绿）──
 test('resolveAgintRoot 优先 AGINT_REPO_ROOT，且校验是真根', () => {
-  const r = resolveAgintRoot({ AGINT_REPO_ROOT: '/home/kylin/projects/DSH/DSH-AGINT' });
+  // 正例必须用**本机真实存在**的仓库根：写死 /home/kylin/… 在别的机器上不可达，
+  // isRoot 校验会否掉 env，直接回落 self-path（本机实测 'self-path' !== 'env'）。
+  const r = resolveAgintRoot({ AGINT_REPO_ROOT: REPO_ROOT });
   assert.equal(r.source, 'env');
-  assert.equal(r.root, '/home/kylin/projects/DSH/DSH-AGINT');
+  assert.equal(r.root, REPO_ROOT);
   // ⛔ 阴性对照：指到一个没有 cordis.patch.yml + plugins 的目录时不能采信
-  const bad = resolveAgintRoot({ AGINT_REPO_ROOT: '/tmp' });
-  assert.notEqual(bad.source, 'env');
+  const notRoot = mkdtempSync(join(tmpdir(), 'agint-not-root-'));
+  try {
+    const bad = resolveAgintRoot({ AGINT_REPO_ROOT: notRoot });
+    assert.notEqual(bad.source, 'env');
+  } finally { rmSync(notRoot, { recursive: true, force: true }); }
 });
 
 test('resolveAgintRoot 能从不存在的 env 退回自路径（部署位可用）', () => {

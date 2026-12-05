@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile, readdir, mkdir } from 'node:fs/promises';
+import { writeFile, readdir, mkdir, mkdtemp, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BudgetStore } from '../lib/store.js';
+import { tmpdir } from 'node:os';
+import { BudgetStore, renameWithRetry } from '../lib/store.js';
 import { normalizeConfig } from '../lib/config.js';
 import { tmpRoot } from './_helpers.mjs';
 import { SCHEMA_VERSION } from '../lib/constants.js';
@@ -193,4 +194,39 @@ test('pathFor 拒绝未知层级（防止键落到别层目录）', async () => 
     assert.throws(() => store.pathFor('L9', 'k'), /unknown level/);
     await mkdir(join(store.root, 'priors', 'L1'), { recursive: true });
   } finally { await cleanup(); }
+});
+
+// ── 原子写的 Windows 瞬时锁重试（2026-12-05：全仓并发跑时的偶发 EPERM）──
+// 只测重试语义，不测真锁：真锁不可控、不可复现。用一个会抛错的 renameFn 顶替。
+test('renameWithRetry：瞬时 EPERM 退避后成功，且不抛', async () => {
+  let calls = 0;
+  const slept = [];
+  const renameFn = async () => {
+    calls += 1;
+    if (calls < 3) { const e = new Error('busy'); e.code = 'EPERM'; throw e; }
+  };
+  await renameWithRetry('from', 'to', { renameFn, sleep: async (ms) => { slept.push(ms); } });
+  assert.equal(calls, 3, '第三次才成功 ⇒ 一共调 3 次');
+  assert.deepEqual(slept, [15, 30], '退避是递增的，不是死循环空转');
+});
+
+test('renameWithRetry：一直 EPERM 到上限就抛，且清掉自己的 tmp', async () => {
+  const from = join(await mkdtemp(join(tmpdir(), 'rename-retry-')), 'x.tmp');
+  await writeFile(from, 'half', 'utf8');
+  const renameFn = async () => { const e = new Error('locked'); e.code = 'EPERM'; throw e; };
+  await assert.rejects(
+    () => renameWithRetry(from, `${from}.final`, { renameFn, tries: 3, sleep: async () => {} }),
+    /locked/,
+  );
+  await assert.rejects(() => stat(from), /ENOENT/, '失败要清 tmp，不留 .tmp- 垃圾');
+});
+
+test('renameWithRetry：非锁类错误（如 EXDEV）立即抛，不做无意义重试', async () => {
+  let calls = 0;
+  const renameFn = async () => { calls += 1; const e = new Error('cross-device'); e.code = 'EXDEV'; throw e; };
+  await assert.rejects(
+    () => renameWithRetry('from', 'to', { renameFn, sleep: async () => {} }),
+    /cross-device/,
+  );
+  assert.equal(calls, 1, 'EXDEV 重试也没用 ⇒ 只调一次');
 });
