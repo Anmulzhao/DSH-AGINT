@@ -52,6 +52,24 @@ dsh 的出片节奏是 1–2 天一个版本。2026-10-28 那天同时发了 `0.
 不给这个区分的话，`dsh-tools` 删 60 个导出（其中 0 个是 AGINT 用的）会被报成
 「重度风险」—— 喊三次狼来了，这功能就没人看了。
 
+### 第三个源：包内迁移说明（`docs/upgrade-guide/**`，0.3.2 新增）
+
+`.d.ts` 面能看见「符号消失 / 签名变窄」，看不见**「方法还在、用法被删」**。
+上面那个 2026-10-28 的例子后来就翻转了：`register(def, options?)` 的**可选第二参**
+在 0.2.3-alpha.2 被移除，而 `register` 方法本身还在 ⇒ 导出面 diff 与 release body 都看不出，
+只有包里的 `docs/upgrade-guide/<version>/<topic>/guide.md` 写着「`register(tool, { when })` … 均已移除」。
+
+所以段 1 多了第三个源，仍在**同一个 tarball** 里（不需要新域名、不需要二次请求）：
+
+1. 解出所有 `docs/upgrade-guide/*/*/guide[.zh].md`，按版本排序、中英同主题合并；
+2. 从「变更 / 迁移」两段里抽**被点名移除**与**被点名改名**的标识符；
+3. 与仓库**可运行代码**（`plugins/*/lib`、`bin/`、`presets/`、`install/`、根 `package.json` /
+   `cordis.patch.yml`）求交集 ⇒ `hostFace.migration.usage.hits`。
+
+产物定位是**候选，不是判据**：规则是中英双语启发式，抽不到不等于没影响；它**从不给"无影响"的结论**。
+实测（0.2.3-alpha.3 / 6 版 / 83 篇）抽出移除项 227 个、交集 20 条，其中约 3/4 是真线索，
+其余是 `Config` / `JSON.stringify` 这类通用名，需人过一遍。
+
 ## 三条硬边界
 
 1. **不装、不升 dsh。** 那是宿主环境动作，AGENTS.md 红线。终局形态是

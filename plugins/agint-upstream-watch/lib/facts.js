@@ -17,8 +17,9 @@ import {
   classifyLevel, preStageChange, normalizeTag, parseVersion,
 } from './version.js';
 import {
-  scanDependencyFace, probePackageApi, resolveDshRoot,
+  scanDependencyFace, probePackageApi, resolveDshRoot, fetchNpmTarball,
 } from './depface.js';
+import { summarizeGuides, loadCorpus, findUsageHits } from './migration-guides.js';
 
 /**
  * 宿主主包名。AGINT 从不 import 它，所以它不在 `scanDependencyFace` 的依赖面里 ——
@@ -249,6 +250,19 @@ export async function collectFacts({
     };
   }
 
+  /**
+   * 迁移说明源（`docs/upgrade-guide/**`，随 npm 包发布，离线可读）。
+   *
+   * 为什么单列：API 面 diff 只能看见"符号消失/签名变窄"，看不见
+   * 「方法还在、但第二个参数被删」这类**用法级破坏**。2026-12-05 实证：
+   * dsh 0.2.3-alpha.2 移除了 `register(tool, { when })` 的 options 参数，
+   * 导出面不变，只有迁移说明里写着 —— 这类变更靠 release body 与 `.d.ts` 都会漏。
+   *
+   * 产物是**候选**：`usage.hits` 是"迁移说明点名的标识符" ∩ "仓库里真的出现过"，
+   * 供人和结论段参考，不给"无影响"的判断。
+   */
+  hostFace.migration = await collectMigration({ toVersion: targetVersion, repoRoot, env });
+
   /** 汇总按 `overallImpact` 计（v0.2）。`blocking` 与 `breaking` 分开数 —— 前者与
    *  「用没用到」无关，是装不装得上的问题。 */
   const impactSummary = {
@@ -309,6 +323,56 @@ export async function collectFacts({
  *
  * ⛔ 只陈述数字，不加「严重」「建议」这类判断词 —— 判断在段 2。
  */
+/**
+ * 拉宿主主包 tarball、抽迁移说明、与仓库用法求交集。永不抛：失败只标 `status`。
+ *
+ * @param {{toVersion: string, repoRoot?: string, env?: object}} opts
+ * @returns {Promise<object>} `{status, reason?, counts, versions, usage}` —— 体积已截断
+ */
+/** 同一进程内同版本的 tarball 只拉一次：`probePackageApi` 刚为宿主包拉过一份 2.5MB。 */
+const TARBALL_CACHE = new Map();
+
+async function collectMigration({ toVersion, repoRoot, env = process.env }) {
+  const empty = {
+    status: 'unavailable', reason: '', counts: { versions: 0, topics: 0, removed: 0, renamed: 0 }, versions: [], usage: { hits: [], scanned: 0 },
+  };
+  if (!toVersion) return { ...empty, reason: '目标版本未知' };
+
+  let got;
+  try {
+    const cached = TARBALL_CACHE.get(toVersion);
+    if (cached) got = { ok: true, buf: cached };
+    else {
+      got = await fetchNpmTarball(HOST_PKG, toVersion, { timeoutMs: 20_000 });
+      if (got?.ok) {
+        if (TARBALL_CACHE.size >= 3) TARBALL_CACHE.clear();
+        TARBALL_CACHE.set(toVersion, got.buf);
+      }
+    }
+  } catch (e) {
+    return { ...empty, reason: `拉包异常：${e?.message ?? e}` };
+  }
+  if (!got?.ok) return { ...empty, reason: `拉包失败：${got?.reason ?? 'unknown'}` };
+
+  let guides;
+  try {
+    guides = summarizeGuides(got.buf);
+  } catch (e) {
+    return { ...empty, reason: `解析异常：${e?.message ?? e}` };
+  }
+  if (guides.status !== 'ok') return { ...empty, reason: guides.reason ?? '解析失败' };
+
+  let usage = { hits: [], scanned: 0 };
+  if (repoRoot) {
+    try {
+      usage = findUsageHits(guides, loadCorpus(repoRoot));
+    } catch (e) {
+      usage = { hits: [], scanned: 0, error: String(e?.message ?? e) };
+    }
+  }
+  return { status: 'ok', counts: guides.counts, versions: guides.versions, usage };
+}
+
 export function summarizeFacts(facts) {
   const parts = [];
   if (facts.installedVersion) parts.push(`本机 dsh ${facts.installedVersion}`);
@@ -324,6 +388,14 @@ export function summarizeFacts(facts) {
   const semTotal = (sem.blocker ?? 0) + (sem.warn ?? 0) + (sem.info ?? 0);
   if (semTotal > 0) {
     parts.push(`语义面 ${semTotal} 条（阻断 ${sem.blocker ?? 0} / 警示 ${sem.warn ?? 0} / 提示 ${sem.info ?? 0}）`);
+  }
+  const mig = facts.hostFace?.migration;
+  if (mig?.status === 'ok') {
+    const c = mig.counts ?? {};
+    const hits = mig.usage?.hits?.length ?? 0;
+    parts.push(`迁移说明 ${c.topics ?? 0} 篇 / 点名移除 ${c.removed ?? 0} 个标识符${hits > 0 ? `，其中 ${hits} 个在本仓出现` : ''}`);
+  } else {
+    parts.push(`迁移说明未取到（${mig?.reason ?? '未知'}）`);
   }
   return parts.join('；');
 }

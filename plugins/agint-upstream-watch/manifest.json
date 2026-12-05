@@ -1,7 +1,7 @@
 {
   "$schema": "../../docs/plugins/PLUGIN-SPEC.md#manifest-schema",
   "name": "agint-upstream-watch",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "上游判读器。跟踪 dsh 发行记录，两段式判读（事实与结论分离）+ 语义面 + 判读质量仪器（升级后回填对拍）。所有提案 autoExecutable=false。",
   "main": "lib/index.js",
   "agint": {
@@ -69,7 +69,7 @@
     },
     "tests": {
       "entry": "test/smoke.mjs",
-      "command": "node --import ./test/_stub-register.mjs --test test/smoke.mjs test/upstream-watch.test.mjs test/semantics.test.mjs test/calibration.test.mjs test/depface-resolve.test.mjs",
+      "command": "node --import ./test/_stub-register.mjs --test test/smoke.mjs test/upstream-watch.test.mjs test/semantics.test.mjs test/calibration.test.mjs test/depface-resolve.test.mjs test/migration-guides.test.mjs",
       "expectedExit": 0
     },
     "docs": {

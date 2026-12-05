@@ -1,5 +1,52 @@
 # Changelog — agint-upstream-watch
 
+## [0.3.2] — 2026-12-05 — 新增第三个事实源：包内迁移说明（`docs/upgrade-guide/**`）
+
+**为什么**：原来只探两处 —— GitHub release body（人写的摘要）与 npm 上的 `.d.ts` 依赖面（API 形状）。
+2026-12-05 分析 dsh 0.2.3-alpha.3 时发现这两处都会漏同一类变更：**API 还在、用法被删**。
+典型例子是 `ctx.tools.register(tool, { when })` 的第二个参数被移除 —— `register` 方法本身还在，
+导出面 diff 看不出来，release body 也没写，**只有包内
+`docs/upgrade-guide/v0.2.3-alpha.2/tool-registry-roots/guide.md` 写着「已移除」**。
+该文档随 npm 包发布，同一份 tarball 里就有，不需要新域名、不需要二次请求。
+
+**新增**（`lib/migration-guides.js`，纯函数，零依赖）
+- `summarizeGuides(gzBuf)` / `summarizeGuideFiles(files)`：解出 `docs/upgrade-guide/<version>/<topic>/guide[.zh].md`，
+  按版本排序（最多 6 版）、中英同主题合并、抽 frontmatter 的 `kind`/`description`，
+  并从「变更 / 迁移」两段里抽**被点名移除**与**被点名改名**的标识符（带帽截断）。
+- `findUsageHits(guides, corpus)`：把这些标识符与仓库**可运行代码**求交集（`plugins/*/lib`、`bin/`、
+  `presets/`、`install/`、根 `package.json` 与 `cordis.patch.yml`），给出「可能受影响的位置」。
+- `loadCorpus(repoRoot)`：语料刻意排除 `docs/`、`archived-plugins/`、`*.md` 与测试 ——
+  基线 JSON 把所有符号列了一遍，在里面命中不能说明任何问题（实测：不排除时 20 条交集里 11 条来自
+  `docs/dsh-surface-baseline.json`）。
+
+**接入**（`lib/facts.js`）
+- `collectFacts()` 的宿主段新增 `hostFace.migration`（属于**段 1 确定性事实**，不调模型、可复算）；
+  拉包或解析失败时只标 `status:'unavailable'` + `reason`，**不阻断判读主链**。
+- `summarizeFacts()` 增一句「迁移说明 N 篇 / 点名移除 M 个标识符，其中 K 个在本仓出现」，
+  该句随提案一起写进 `## 上游事实（机器实测）`。
+
+**口径与已知限制（重要）**
+- 本层产出**候选，不是判据**：规则是中英双语的启发式，抽不到 ≠ 没影响；因此它**不给"无影响"的结论**。
+- 小写裸词（`text` / `peer` / `resource`）要求命中处**带调用括号**才算数，否则一律当普通英文词丢掉。
+- 实测（0.2.3-alpha.3，6 版 / 83 篇）：抽出移除项 227 个，与本仓交集 20 条（触发上限），
+  其中约 3/4 是可读的真线索（`applyEntryPatches`、`dsh.profile.bundles`、`observeSession`、
+  `@deepseek-ai/dsh-tool-office` 等），其余是 `Config` / `JSON.stringify` 这类通用名，需人工过一遍。
+
+**顺带修（两处，均与本功能无耦合但会挡住上线）**
+- `test/smoke.mjs:186` 的 `assert.equal(d.level, 'patch')` 把「本机已装版本 < 0.2.2-alpha.2」
+  写死了，本机升到 0.2.2-rc.5 后目标其实是**降级** ⇒ 必红（此前被记为"既有红"）。
+  改为按本机实际版本算期望值（`readInstalledDshVersion` + `classifyLevel`），断言仍严格相等，
+  但不再随跑测试那台机器的 dsh 版本漂移。
+- `bin/run-tests.mjs` 的 `ensureDependencyLinks` 补链 `zod`：`lib/storage.js` 直接 import zod，
+  仓库里没有 `node_modules/zod` 时「单独跑 smoke」必 `ERR_MODULE_NOT_FOUND`，而
+  `bin/check-wiring.mjs` 的查 I 正是直接 spawn `spec.tests.entry`（不带 `--import` stub）。
+
+**验收**：`test/migration-guides.test.mjs` 8/8；插件全量 7 个测试文件 **94/94**；
+`bin/check-wiring.mjs` 查 I **1/1 通过**（"漂移插件 smoke 全过，可上线"；唯一 FAIL 是既有
+`NO_SUBSCRIBER(curator.run-failed)`，与本次无关）；`bin/plugin-check.sh` 除既有 LLM 漂移红
+（6 个插件的 `MiniMax-M3.1-Flash` 兜底常量 + `agint-abtest` 未登记）外全绿；
+`check-preset-parity` / `check-l0-frozen` / `check-patch-yaml` / `agents-rule-audit` 均全绿。
+
 ## [Unreleased] — 2026-11-15 — 段 2 判读的模型选择收敛到宿主单一真源
 
 **依据**：同 `docs/capability-boundary.md:489` 的硬编码欠账。本插件此前 `judgeFacts()`

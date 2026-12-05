@@ -19,6 +19,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { apply, name, inject } from '../lib/index.js';
+import { readInstalledDshVersion } from '../lib/facts.js';
+import { classifyLevel } from '../lib/version.js';
 import { defineTool } from './_stub-storage-domain.mjs';
 
 /** 造一个内存 storage domain，形状与 dsh-storage-domain 一致：table().get/put/entries() */
@@ -182,7 +184,12 @@ test('digest() 在模型不可用时不产提案，且事实照落（事实与�
   assert.ok(d.facts, '失败也必须落事实');
   assert.ok(d.factsSummary.length > 0);
   assert.equal(d.facts.body.breakingHits >= 1, true, 'Node 24.9 那条应命中破坏性关键词');
-  assert.equal(d.level, 'patch');
+  // ⚠️ 别写死 `patch`：那要求「本机已装版本 < 0.2.2-alpha.2」，而这条断言会随本机 dsh 版本漂移
+  // （2026-12-05 实测：本机 0.2.2-rc.5 ⇒ 目标 alpha.2 其实是**降级**，旧断言在这里必红）。
+  // 改成按本机实际版本算期望值：仍然严格相等，但不再依赖跑测试那台机器的 dsh 版本。
+  const installed = readInstalledDshVersion();
+  const expectedLevel = installed ? classifyLevel(installed, '0.2.2-alpha.2') : 'unknown';
+  assert.equal(d.level, expectedLevel, `level 应与「${installed} → 0.2.2-alpha.2」一致`);
   assert.equal(d.preStageChange, 'regressed');
 
   // 释放记录也落了
