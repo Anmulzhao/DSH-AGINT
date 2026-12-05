@@ -18,13 +18,23 @@ import { apply } from '../lib/index.js';
 
 const WRITE_TOOL = 'mcp__openviking__write';
 const SEARCH_TOOL = 'mcp__openviking__search';
+const RULE_TOOL = 'mcp__openviking__rule_search';
+const SKILL_TOOL = 'mcp__openviking__add_skill';
+const PRIVACY_TOOL = 'mcp__openviking__privacy_tree';
+const RESOLVE_TOOL = 'mcp__openviking__privacy_resolve';
 const VALID_TEXT = '这是一条足够长的经验沉淀文本，用于通过最小长度过滤。';
 
 function makeMockTools() {
   const calls = [];
+  const stub = (fn) => ({ async execute(args) { calls.push(args); return fn ? fn(args) : { structuredContent: { result: 'ok' } }; } });
   const defs = new Map([
-    [WRITE_TOOL, { async execute(args) { calls.push(args); return { structuredContent: { result: 'ok' } }; } }],
-    [SEARCH_TOOL, { async execute() { return { structuredContent: { result: '' } }; } }],
+    [WRITE_TOOL, stub()],
+    [SEARCH_TOOL, stub(() => ({ structuredContent: { result: '' } }))],
+    // 2026-12-05 起工具面还有这四条（提案 v1.2 §8.3）；晚到断言要按真实面比
+    [RULE_TOOL, stub(() => ({ structuredContent: { result: '' } }))],
+    [SKILL_TOOL, stub()],
+    [PRIVACY_TOOL, stub(() => ({ structuredContent: { result: '' } }))],
+    [RESOLVE_TOOL, stub()],
   ]);
   return { calls, get: (n) => defs.get(n) };
 }
@@ -117,7 +127,10 @@ test('半死形态回归：tools 晚到 + bus 晚到，两条晚挂路径都要�
   const { ctx } = makeMockCtx({ tools: null, services });
   const svc = loadPlugin(ctx);
 
-  assert.deepEqual(svc.status().toolsAvailable, { write: false, search: false });
+  assert.deepEqual(svc.status().toolsAvailable, {
+    write: false, search: false, ruleSearch: false, addSkill: false,
+    privacyTree: false, privacyResolve: false,
+  });
   assert.equal(
     (await svc.remember({ scope: 'manual', text: VALID_TEXT })).reason,
     'tools-unavailable',
@@ -130,6 +143,9 @@ test('半死形态回归：tools 晚到 + bus 晚到，两条晚挂路径都要�
   services['agint.eventBus.subscribe'] = (sub) => { subs.push(sub); return () => {}; };
 
   svc.status();
-  assert.deepEqual(svc.status().toolsAvailable, { write: true, search: true }, 'tools 晚到要能被发现');
+  assert.deepEqual(svc.status().toolsAvailable, {
+    write: true, search: true, ruleSearch: true, addSkill: true,
+    privacyTree: true, privacyResolve: false,
+  }, 'tools 晚到要能被发现（resolve 仍因未开启而 false）');
   assert.equal(subs.length, 1, 'bus 晚到也要能被补挂发现');
 });

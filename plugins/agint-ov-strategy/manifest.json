@@ -2,7 +2,7 @@
   "$schema": "../../docs/plugins/PLUGIN-SPEC.md#manifest-schema",
   "name": "agint-ov-strategy",
   "version": "0.2.0",
-  "description": "AGINT × OpenViking 策略层（单缝原则）：全仓唯一消费 OV 1.0.1 MCP 工具面的插件。经验沉淀写入（dream/diagnosis 产物投影为 viking://~/resources/dsh-agint/projection 下的 Markdown，mcp__openviking__write 幂等替换，不重建传输）+ 按域过滤（scope 白名单 + 长度过滤 + bus 订阅自动沉淀）+ 策略侧召回（mcp__openviking__search，软失败契约）。不持有 storageDomain（正本与投影规则），全程软失败可脱 OV 运转。",
+  "description": "AGINT × OpenViking 策略层（单缝原则）：全仓唯一消费 OV 1.0.1 MCP 工具面的插件。经验沉淀写入（dream/diagnosis 产物投影为 viking://~/resources/dsh-agint/projection 下的 Markdown，mcp__openviking__write 幂等替换，不重建传输）+ 按域过滤（scope 白名单 + 长度过滤 + bus 订阅自动沉淀）+ 策略侧召回（mcp__openviking__search）+ 规则检索（mcp__openviking__rule_search，返回约束不是证据）+ 技能包安装（mcp__openviking__add_skill，只收 data 形态）+ 凭据目录（mcp__openviking__privacy_tree，只出引用不出值）。不持有 storageDomain（正本与投影规则），全程软失败可脱 OV 运转。",
   "main": "lib/index.js",
   "agint": {
     "kind": "host",
@@ -63,7 +63,7 @@
     "docs": {
       "readme": "README.md",
       "serviceDocs": {
-        "agint.ovStrategy": "OpenViking 策略层（MCP 1.0）：remember(scope,text) 投影写入返回 {ok,uri} / recall(query) 策略侧召回返回 {ok,entries,digest}（软失败契约）/ status() 暴露 api、toolsAvailable、projectionRoot 与计数"
+        "agint.ovStrategy": "OpenViking 策略层（MCP 1.0）：remember(scope,text) 投影写入返回 {ok,uri} / recall(query) 策略侧召回返回 {ok,entries,digest} / rules(taskContext) 规则检索返回 {ok,digest}（是约束不是证据，0 命中不算错）/ installSkill({data,targetUri?}) 技能包安装返回 {ok,digest}（只收 data）/ privacyTree(category?) 凭据目录返回 {ok,digest}（只出引用不出值）/ privacyResolve(reference) 默认拒绝 / status() 暴露 api、toolsAvailable（6 格）、projectionRoot 与计数。全部软失败契约"
       }
     },
     "changelog": "CHANGELOG.md",

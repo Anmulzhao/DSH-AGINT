@@ -20,6 +20,9 @@
  *   T10 卸载：解绑订阅、disposed 软失败、不再有 runtime 包装钩子
  *   T11 观测通路 A：OV 工具调用 → ov.tool.called，恒 next() 放行
  *   T12 配置覆盖：projectionRoot / excludeOwnProjection / waitForIndex
+ *   T13 规则检索：0 命中不算错；阈值透传；缺失/失败软返回
+ *   T14 技能安装：只收 data 形态（path 拒）；frontmatter 校验；目标根白名单
+ *   T15 凭据：privacyTree 透出引用（不含值）；privacyResolve 默认拒绝，显式开启才可用
  */
 
 import { test } from 'node:test';
@@ -33,6 +36,10 @@ const flush = () => new Promise(r => setImmediate(r));
 const VALID_TEXT = '这是一条足够长的经验沉淀文本，用于通过最小长度过滤。';
 const WRITE_TOOL = 'mcp__openviking__write';
 const SEARCH_TOOL = 'mcp__openviking__search';
+const RULE_TOOL = 'mcp__openviking__rule_search';
+const SKILL_TOOL = 'mcp__openviking__add_skill';
+const PRIVACY_TOOL = 'mcp__openviking__privacy_tree';
+const RESOLVE_TOOL = 'mcp__openviking__privacy_resolve';
 
 // ── Mock 工具面：与 dsh 侧回调同形（execute(args, exec) → canonical value）──
 function okWrite(args) {
@@ -48,6 +55,37 @@ function okSearch(text) {
     structuredContent: { result: text },
   };
 }
+
+// 2026-12-05 实测形态：结果是 Markdown 编排，不是 JSON。
+// 0 命中长这样（不是错误）：`Matched 0 active Rule(s).` + `No active compiled Rule met …`
+const SAMPLE_RULES = [
+  '# Applicable OpenViking Rules',
+  '',
+  'These Rules are behavioral constraints.',
+  '',
+  '### R-001 投影不得写正本',
+  '**Constraint**: 只写投影，不反向写回 AGINT。',
+].join('\n');
+
+const SAMPLE_PRIVACY = [
+  '# Privacy',
+  '',
+  '## credential',
+  '- target: viking://~/privacy/credential/github',
+  '  - configured: true',
+  '  - ref: {{ov_privacy:dayu:viking://~/privacy/credential/github#/values/pat}}',
+].join('\n');
+
+const VALID_SKILL_MD = [
+  '---',
+  'name: demo-skill',
+  'description: 用于测试的技能包',
+  '---',
+  '',
+  '# Demo Skill',
+  '',
+  '正文一行。',
+].join('\n');
 
 const SAMPLE_CONTEXT = [
   '<memory uri="viking://~/resources/dsh-agint/projection/dream/a.md" type="resources" score="0.98" detail="uri" />',
@@ -70,6 +108,10 @@ function makeMockTools(handlers = {}) {
   });
   add(WRITE_TOOL, handlers.write || ((args) => okWrite(args)));
   add(SEARCH_TOOL, handlers.search || (() => okSearch(SAMPLE_CONTEXT)));
+  add(RULE_TOOL, handlers.rule || (() => okSearch(SAMPLE_RULES)));
+  add(SKILL_TOOL, handlers.skill || (() => okSearch('Installed skill "demo-skill" (1 file).')));
+  add(PRIVACY_TOOL, handlers.privacy || (() => okSearch(SAMPLE_PRIVACY)));
+  add(RESOLVE_TOOL, handlers.resolve || (() => okSearch('plain-secret-value')));
   return {
     calls,
     defs,
@@ -142,7 +184,10 @@ test('T1: tools 服务缺失 → tools-unavailable（remember 与 recall 都不�
   const r = await svc.recall('任意查询');
   assert.equal(r.ok, false);
   assert.equal(r.reason, 'tools-unavailable');
-  assert.deepEqual(svc.status().toolsAvailable, { write: false, search: false });
+  assert.deepEqual(svc.status().toolsAvailable, {
+    write: false, search: false, ruleSearch: false, addSkill: false,
+    privacyTree: false, privacyResolve: false,
+  });
 });
 
 // ── T2 ───────────────────────────────────────────────────────────────────────
@@ -160,7 +205,10 @@ test('T2: 工具名缺失 → tool-missing:<name>，与「服务缺失」分开'
   const svc2 = loadPlugin(ctx2);
   const r = await svc2.recall('任意查询');
   assert.equal(r.reason, `tool-missing:${SEARCH_TOOL}`);
-  assert.deepEqual(svc2.status().toolsAvailable, { write: true, search: false });
+  assert.deepEqual(svc2.status().toolsAvailable, {
+    write: true, search: false, ruleSearch: true, addSkill: true,
+    privacyTree: true, privacyResolve: false,
+  });
 });
 
 // ── T3 ───────────────────────────────────────────────────────────────────────
@@ -337,7 +385,10 @@ test('T9: status() 暴露 api / toolsAvailable / projectionRoot 与计数', asyn
   const s0 = svc.status();
   assert.equal(s0.api, 'mcp-1.0');
   assert.equal(s0.enabled, true);
-  assert.deepEqual(s0.toolsAvailable, { write: true, search: true });
+  assert.deepEqual(s0.toolsAvailable, {
+    write: true, search: true, ruleSearch: true, addSkill: true,
+    privacyTree: true, privacyResolve: false,
+  }, 'resolve 单列一格：工具在 ≠ 允许用');
   assert.equal(s0.projectionRoot, DEFAULT_CONFIG.projectionRoot);
   assert.deepEqual(s0.scopes, ['dream', 'diagnosis', 'evolution', 'manual']);
   assert.equal(s0.disposed, false);
@@ -419,6 +470,114 @@ test('T12: 配置覆盖——projectionRoot / excludeOwnProjection / waitForInde
   assert.deepEqual(tools.calls[1].args.exclude_uris, ['viking://~/memories/events/2026/12/04']);
 });
 
+// ── T13 ──────────────────────────────────────────────────────────────────────
+test('T13: 规则检索——0 命中不算错；阈值透传；缺失与失败软返回', async () => {
+  const tools = makeMockTools();
+  const { ctx } = makeMockCtx({ tools });
+  const svc = loadPlugin(ctx);
+
+  const r = await svc.rules('实现 agint-ov-strategy 的 rule_search 通路');
+  assert.equal(r.ok, true);
+  assert.match(r.digest, /R-001/);
+  assert.equal(tools.calls[0].name, RULE_TOOL);
+  assert.equal(tools.calls[0].args.task_context, '实现 agint-ov-strategy 的 rule_search 通路');
+  assert.equal(tools.calls[0].args.rule_probability_threshold, DEFAULT_CONFIG.ruleThreshold);
+  assert.equal(svc.status().counters.rulesQueried, 1);
+
+  // 工具端返回空集（2026-12-05 实测原文）⇒ 仍是 ok。查了没有，是事实，不是失败。
+  const empty = makeMockTools({ rule: () => okSearch('Matched 0 active Rule(s).\nNo active compiled Rule met the current retrieval thresholds.') });
+  const { ctx: c2 } = makeMockCtx({ tools: empty });
+  const r2 = await loadPlugin(c2).rules('任意足够长的任务上下文');
+  assert.equal(r2.ok, true, '0 命中不得报错');
+  assert.match(r2.digest, /Matched 0 active Rule/);
+
+  // 守卫：上下文太短/非字符串，零调用
+  assert.equal((await svc.rules('短')).reason, 'bad-task-context');
+  assert.equal((await svc.rules(null)).reason, 'bad-task-context');
+  assert.equal(tools.calls.length, 1);
+
+  // 工具缺失 ⇒ 原样透出（不得混淆成 rule-search-failed）
+  const gone = makeMockTools();
+  gone.remove(RULE_TOOL);
+  const { ctx: c3 } = makeMockCtx({ tools: gone });
+  assert.equal((await loadPlugin(c3).rules('任意足够长的任务上下文')).reason, `tool-missing:${RULE_TOOL}`);
+
+  // 调用失败 ⇒ 改名规则与 search 一致
+  const bad = makeMockTools({ rule: () => { throw new Error('NOT_FOUND: no rules'); } });
+  const { ctx: c4 } = makeMockCtx({ tools: bad });
+  assert.equal((await loadPlugin(c4).rules('任意足够长的任务上下文')).reason, 'rule-search-failed:not-found');
+});
+
+// ── T14 ──────────────────────────────────────────────────────────────────────
+test('T14: 技能安装——只收 data 形态；frontmatter 校验；目标根白名单', async () => {
+  const tools = makeMockTools();
+  const { ctx } = makeMockCtx({ tools });
+  const svc = loadPlugin(ctx);
+
+  const r = await svc.installSkill({ data: VALID_SKILL_MD });
+  assert.equal(r.ok, true);
+  assert.equal(tools.calls[0].name, SKILL_TOOL);
+  assert.equal(tools.calls[0].args.data, VALID_SKILL_MD);
+  assert.equal('target_uri' in tools.calls[0].args, false, '不传 = 调用者私有技能');
+  assert.equal(svc.status().counters.skillsInstalled, 1);
+
+  const r2 = await svc.installSkill({ data: VALID_SKILL_MD, targetUri: 'viking://agent/skills/' });
+  assert.equal(r2.ok, true);
+  assert.equal(tools.calls[1].args.target_uri, 'viking://agent/skills', '尾斜杠归一');
+
+  const before = tools.calls.length;
+  // path 形态 = 上传指令 + 一次 HTTP POST ⇒ 自建传输，违反 R4
+  assert.equal((await svc.installSkill({ path: '/tmp/demo-skill' })).reason, 'unsupported-path-form');
+  assert.equal((await svc.installSkill(null)).reason, 'bad-input');
+  assert.equal((await svc.installSkill({ data: '   ' })).reason, 'bad-skill-data');
+  assert.equal((await svc.installSkill({ data: '# 没有 frontmatter' })).reason, 'bad-skill-frontmatter');
+  assert.equal((await svc.installSkill({ data: '---\ndescription: 缺 name\n---\n\n# x' })).reason, 'bad-skill-frontmatter');
+  assert.equal((await svc.installSkill({ data: VALID_SKILL_MD, targetUri: 'viking://resources/x' })).reason, 'bad-target-uri');
+  assert.equal(
+    (await svc.installSkill({ data: `${VALID_SKILL_MD}${'x'.repeat(DEFAULT_CONFIG.maxSkillBytes)}` })).reason,
+    'skill-too-large',
+  );
+  assert.equal(tools.calls.length, before, '守卫命中零调用');
+
+  const gone = makeMockTools();
+  gone.remove(SKILL_TOOL);
+  const { ctx: c2 } = makeMockCtx({ tools: gone });
+  assert.equal((await loadPlugin(c2).installSkill({ data: VALID_SKILL_MD })).reason, `tool-missing:${SKILL_TOOL}`);
+});
+
+// ── T15 ──────────────────────────────────────────────────────────────────────
+test('T15: 凭据——privacyTree 只出引用；privacyResolve 默认拒绝', async () => {
+  const tools = makeMockTools();
+  const { ctx } = makeMockCtx({ tools });
+  const svc = loadPlugin(ctx);
+
+  const t = await svc.privacyTree('credential');
+  assert.equal(t.ok, true);
+  assert.match(t.digest, /\{\{ov_privacy:/, '引用照原样透出');
+  assert.doesNotMatch(t.digest, /plain-secret/, '目录不回值');
+  assert.equal(tools.calls[0].name, PRIVACY_TOOL);
+  assert.equal(tools.calls[0].args.category, 'credential');
+  assert.equal(svc.status().counters.privacyQueried, 1);
+
+  // 默认拒绝：连工具都不调（关着就不许出网）
+  const before = tools.calls.length;
+  assert.equal(
+    (await svc.privacyResolve('{{ov_privacy:dayu:viking://~/privacy/credential/github#/values/pat}}')).reason,
+    'privacy-resolve-disabled',
+  );
+  assert.equal(tools.calls.length, before);
+  assert.equal(svc.status().toolsAvailable.privacyResolve, false, '工具在 ≠ 允许用');
+
+  // 显式开启才可用
+  const { ctx: c2 } = makeMockCtx({ tools });
+  const svc2 = loadPlugin(c2, { allowPrivacyResolve: true });
+  assert.equal(svc2.status().toolsAvailable.privacyResolve, true);
+  const r = await svc2.privacyResolve('{{ov_privacy:dayu:x#/values/pat}}');
+  assert.equal(r.ok, true);
+  assert.equal(r.value, 'plain-secret-value');
+  assert.equal((await svc2.privacyResolve('  ')).reason, 'bad-reference');
+});
+
 // ── 附加：导出的纯函数契约 ───────────────────────────────────────────────────
 test('附加: 纯函数契约（inject / 幂等键 / 解析 / 失败分类）', () => {
   assert.deepEqual(inject, [], '全软依赖');
@@ -446,4 +605,6 @@ test('附加: 纯函数契约（inject / 幂等键 / 解析 / 失败分类）', 
 
   assert.deepEqual(Object.keys(TOPIC_SUMMARIZERS).sort(), ['diagnosis.completed', 'dream.completed']);
   assert.equal(DEFAULT_CONFIG.projectionRoot, 'viking://~/resources/dsh-agint/projection');
+  assert.equal(DEFAULT_CONFIG.ruleTool, 'mcp__openviking__rule_search');
+  assert.equal(DEFAULT_CONFIG.allowPrivacyResolve, false, '凭据解引用出厂必须是关的');
 });

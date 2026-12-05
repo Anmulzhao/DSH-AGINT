@@ -1,13 +1,17 @@
 /**
- * agint-ov-strategy — AGINT × OpenViking 策略层（v0.2.0 / OV 1.0.1 MCP 工具面）。
+ * agint-ov-strategy — AGINT × OpenViking 策略层（v0.2.0 + 未发版增补 / OV 1.0.1 MCP 工具面）。
  *
  * 定位（设计稿 proposals/agint-ov-strategy.md，2026-09-27 老板拍板；
- * 1.0.1 适配见 proposals/agint-ov-strategy-mcp-1.0.md v1.1，2026-12-04）：
- *   本插件是 AGINT 侧【唯一】消费缝（单缝原则 R1），职责三件：
+ * 1.0.1 适配见 proposals/agint-ov-strategy-mcp-1.0.md v1.1，2026-12-04；
+ * 工具面二次实测与 §8.3 纳入见同文件 v1.2，2026-12-05）：
+ *   本插件是 AGINT 侧【唯一】消费缝（单缝原则 R1），职责五件：
  *     1. 经验沉淀写入（dream/diagnosis 等产物 → OV，write-through 投影）
  *     2. 按域过滤（scope 白名单 + 长度过滤，噪声不入库）
  *     3. 策略侧召回（不经过 pre-step 的显式查询入口）
- *   另加一条只读观测：OV MCP 工具调用镜像进 agint 总线（通路 A）。
+ *     4. 规则检索（rule_search：静态体检升级为服务端口径；返回是约束不是证据）
+ *     5. 技能包安装（add_skill：OV 上创建/替换技能的唯一入口）
+ *   另加两条只读观测：OV MCP 工具调用镜像进 agint 总线（通路 A）、
+ *   凭据目录 privacy_tree（只出引用，不出值）。
  *
  * 契约变更（0.5.x → 1.0.1）：
  *   官方 bundle 不再 ctx.provide('openvikingMemory')，改为挂载 MCP 工具面。
@@ -66,6 +70,19 @@ const DEFAULT_CONFIG = Object.freeze({
   // 工具名随服务端升级重同步（OV README 明说），故暴露可覆盖
   writeTool: 'mcp__openviking__write',
   searchTool: 'mcp__openviking__search',
+  // ── 提案 v1.2 §8.3 纳入的三个工具（2026-12-05）────────────────────────
+  // 判据只有「运行时 tools.get(name) 存在与否」；版本范围与包号都不作判据（§8.5）。
+  ruleTool: 'mcp__openviking__rule_search',
+  skillTool: 'mcp__openviking__add_skill',
+  privacyTool: 'mcp__openviking__privacy_tree',
+  resolveTool: 'mcp__openviking__privacy_resolve',
+  // 规则检索的适用概率阈值（对齐工具默认 0.65）
+  ruleThreshold: 0.65,
+  // ⚠️ 出厂关：开了之后服务面可以解出明文凭据，等于把单缝变成凭据分发口。
+  // 默认拒绝，需要时由运维在 cordis 配置里显式打开（提案 §8.3「只读侧」的收紧）。
+  allowPrivacyResolve: false,
+  // SKILL.md 体积上限（add_skill 是整包替换，超限直接拒，不做截断）
+  maxSkillBytes: 200000,
   // wait:true = 写到索引可见才返回（实测 resources 6.6s / events 1.6s）
   waitForIndex: true,
   // 有界重试：默认 1 次（共 2 次尝试）。单次上限由 OV 侧 mcpToolCallTimeoutMs（60s）管
@@ -84,6 +101,8 @@ function makeCounters() {
   return {
     attempted: 0, succeeded: 0, failed: 0, recalled: 0, retried: 0,
     observedTool: 0,
+    // 提案 v1.2 §8.3 三条新通路各自的计数（不复用上面四个，口径不同）
+    rulesQueried: 0, skillsInstalled: 0, privacyQueried: 0,
   };
 }
 
@@ -458,13 +477,126 @@ function apply(ctx, config) {
     };
   }
 
+  // ── 规则检索（提案 v1.2 §8.3）：静态体检升级为服务端口径 ────────────────
+  // 用途：`bin/agents-rule-audit.mjs` 现在只读本地文件判 6 类；这里给出 OV 侧
+  // 「按任务上下文取适用规则」的正式通道。
+  // ⚠️ 返回的是**约束**不是证据：消费方必须逐条判 applies_when / exception 再采用。
+  // ⚠️ 0 命中不是错误（2026-12-05 实测 `Matched 0 active Rule(s)` 是正常空集）。
+  // 不解析正文格式：服务端编排随时会变，本插件不猜（同 parseRecallEntries「畸形跳过」纪律）。
+  async function rules(taskContext) {
+    if (disposed) return { ok: false, reason: 'disposed' };
+    if (!cfg.enabled) return { ok: false, reason: 'disabled' };
+    if (typeof taskContext !== 'string' || taskContext.trim().length < 8) {
+      return { ok: false, reason: 'bad-task-context' };
+    }
+
+    const args = { task_context: taskContext.trim() };
+    const th = Number(cfg.ruleThreshold);
+    if (Number.isFinite(th) && th >= 0 && th <= 1) args.rule_probability_threshold = th;
+
+    const r = await callTool(cfg.ruleTool, args);
+    if (!r.ok) {
+      return { ok: false, reason: r.reason.replace('tool-call-failed:', 'rule-search-failed:') };
+    }
+    counters.rulesQueried += 1;
+    const digest = r.value === undefined ? '' : (typeof r.value === 'string' ? r.value : valueText(r.value));
+    return { ok: true, digest: digest || null };
+  }
+
+  // ── 技能包安装（提案 v1.2 §8.3）：add_skill 是 OV 上创建/替换技能的唯一入口 ──
+  // 为什么必须走它：用 write 往 skills/ 里写会让 abstract/overview/来源元数据一起失真。
+  // 为什么只收 `data` 形态：`path` 形态返回的是「上传指令 + 一次 HTTP POST」，
+  // 那等于自建传输，违反 R4。要装本地目录的调用方先自己读成 SKILL.md 文本再传进来。
+  // 目标根限制：空 = 调用者私有技能；`viking://agent/skills` = 账户共享。其他一律拒。
+  const SKILL_FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+  const SKILL_TARGET_ROOTS = ['viking://agent/skills'];
+
+  async function installSkill(input) {
+    if (disposed) return { ok: false, reason: 'disposed' };
+    if (!cfg.enabled) return { ok: false, reason: 'disabled' };
+    if (!input || typeof input !== 'object') return { ok: false, reason: 'bad-input' };
+    if (input.path) return { ok: false, reason: 'unsupported-path-form' };
+    const { data, targetUri } = input;
+    if (typeof data !== 'string' || !data.trim()) return { ok: false, reason: 'bad-skill-data' };
+    if (Buffer.byteLength(data, 'utf8') > cfg.maxSkillBytes) {
+      return { ok: false, reason: 'skill-too-large' };
+    }
+    const fm = data.match(SKILL_FRONTMATTER_RE);
+    if (!fm || !/^\s*name\s*:\s*\S+/m.test(fm[1])) {
+      return { ok: false, reason: 'bad-skill-frontmatter' };
+    }
+
+    const args = { data };
+    if (typeof targetUri === 'string' && targetUri.trim()) {
+      const target = targetUri.trim().replace(/\/+$/, '');
+      if (!SKILL_TARGET_ROOTS.includes(target)) return { ok: false, reason: 'bad-target-uri' };
+      args.target_uri = target;
+    }
+
+    const r = await callTool(cfg.skillTool, args);
+    if (!r.ok) {
+      return { ok: false, reason: r.reason.replace('tool-call-failed:', 'skill-install-failed:') };
+    }
+    counters.skillsInstalled += 1;
+    const digest = r.value === undefined ? '' : (typeof r.value === 'string' ? r.value : valueText(r.value));
+    return { ok: true, digest: digest || null };
+  }
+
+  // ── 凭据目录（提案 v1.2 §8.3「只读侧」）────────────────────────────────
+  // privacy_tree 只返回引用与配置标志，**从不返回值**（工具自身承诺），
+  // 所以可以放心透出给消费方做「这个 PAT 存没存」的判断。
+  async function privacyTree(category) {
+    if (disposed) return { ok: false, reason: 'disposed' };
+    if (!cfg.enabled) return { ok: false, reason: 'disabled' };
+    if (category !== undefined && typeof category !== 'string') {
+      return { ok: false, reason: 'bad-category' };
+    }
+    const args = {};
+    if (typeof category === 'string' && category.trim()) args.category = category.trim();
+
+    const r = await callTool(cfg.privacyTool, args);
+    if (!r.ok) {
+      return { ok: false, reason: r.reason.replace('tool-call-failed:', 'privacy-failed:') };
+    }
+    counters.privacyQueried += 1;
+    const digest = r.value === undefined ? '' : (typeof r.value === 'string' ? r.value : valueText(r.value));
+    return { ok: true, digest: digest || null };
+  }
+
+  // ── 凭据解引用（默认拒绝）─────────────────────────────────────────────
+  // ⛔ 返回值是**明文**。开了这个口子，`agint.ovStrategy` 就成了凭据分发通道，
+  //    R1 单缝也就名存实亡。所以默认 `allowPrivacyResolve:false` 直接拒。
+  // ⛔ 拿到 value 的调用方：不得写日志、不得进事件载荷、不得回显到对话。
+  async function privacyResolve(reference) {
+    if (!cfg.allowPrivacyResolve) return { ok: false, reason: 'privacy-resolve-disabled' };
+    if (disposed) return { ok: false, reason: 'disposed' };
+    if (!cfg.enabled) return { ok: false, reason: 'disabled' };
+    if (typeof reference !== 'string' || !reference.trim()) return { ok: false, reason: 'bad-reference' };
+
+    const r = await callTool(cfg.resolveTool, { reference: reference.trim() });
+    if (!r.ok) {
+      return { ok: false, reason: r.reason.replace('tool-call-failed:', 'privacy-resolve-failed:') };
+    }
+    const value = typeof r.value === 'string' ? r.value : valueText(r.value);
+    return { ok: true, value: value || null };
+  }
+
   // ── 状态出口（§3.3）──────────────────────────────────────────────────────
   function toolsAvailable() {
     const tools = toolsService();
     const has = (n) => {
       try { return Boolean(tools && typeof tools.get === 'function' && tools.get(n)); } catch { return false; }
     };
-    return { write: has(cfg.writeTool), search: has(cfg.searchTool) };
+    return {
+      write: has(cfg.writeTool),
+      search: has(cfg.searchTool),
+      // §8.3 三条新通路：各自独立探测，缺谁报谁（不合并成一个布尔）
+      ruleSearch: has(cfg.ruleTool),
+      addSkill: has(cfg.skillTool),
+      privacyTree: has(cfg.privacyTool),
+      // resolve 单独一格：工具在 ≠ 允许用（还要 allowPrivacyResolve）
+      privacyResolve: Boolean(cfg.allowPrivacyResolve) && has(cfg.resolveTool),
+    };
   }
 
   function status() {
@@ -523,7 +655,9 @@ function apply(ctx, config) {
   wireBusSubscriptions();
   wireToolObserver();
 
-  ctx.provide('agint.ovStrategy', { remember, recall, status });
+  ctx.provide('agint.ovStrategy', {
+    remember, recall, rules, installSkill, privacyTree, privacyResolve, status,
+  });
 }
 
 export {
