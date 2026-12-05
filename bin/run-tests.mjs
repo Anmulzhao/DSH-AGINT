@@ -296,7 +296,11 @@ export function ensureDependencyLinks(repoRoot, nodeModules) {
     return { created, skipped, reason: `建 ${target} 失败：${e?.message ?? e}` };
   }
 
-  for (const pkg of ['@deepseek-ai', 'js-yaml']) {
+  // `zod` 也要链：`agint-upstream-watch/lib/storage.js` 直接 import zod 做存储域 schema，
+  // 缺它时「在仓库里单独跑该插件的 smoke」会 ERR_MODULE_NOT_FOUND（2026-12-05 实测：
+  // check-wiring 的查 I 按 manifest 的 entry 直接 spawn smoke，带上 --import 才跑得通。
+  // 链上之后两边口径一致）。
+  for (const pkg of ['@deepseek-ai', 'js-yaml', 'zod']) {
     const dest = join(target, pkg);
     if (existsSync(dest)) { skipped.push(pkg); continue; }
     const src = join(nodeModules, pkg);
