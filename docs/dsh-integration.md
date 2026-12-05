@@ -1,6 +1,15 @@
-# dsh 集成说明
+# dsh 集成说明（挂载与排障手册）
 
-> AGINT 怎么用 dsh、依赖了哪些 dsh 内部约定、dsh 升级时哪里会断。
+> ⚠️ **本文档的职责已于 2026-12-05 收窄为「怎么装、怎么修」**。
+> 「AGINT 依赖 dsh 什么、每条依赖的失效条件」的**单一事实源**是
+> [`docs/dsh-dependency-surface.md`](./dsh-dependency-surface.md)；
+> 「东西该放哪」（三层 + 越界四型）见 [`docs/capability-boundary.md`](./capability-boundary.md)。
+>
+> ⚠️ **本文中带数量的描述属 v0.9 时代口径，已不作判据**：文中「9 个插件」「7 个 model-facing
+> 工具」「耦合点 dsh 0.1.0-rc.6」「Node ≥ 20 / dsh ≥ 0.1.7-rc.1」均与现状不符
+> （2026-12-05 实测：**47 个插件目录 / 229 个模型可见工具** / 运行宿主 **0.2.2-rc.5** /
+> Node **24.21.0**）。保留它们只为说明**当时的机制**，数量一律以
+> `bin/tool-prompt-budget.mjs`、`/api/agint-family/status` 与 `VERSION` 的读数为准。
 >
 > 安全边界、D-QAF 评估硬约束：详见 `docs/security-boundary.md` 和 `docs/evolution-framework.md`。
 
@@ -269,7 +278,11 @@ node eval/scenarios/run-minimal.mjs
 #    - sandbox 沙箱机制改了？
 ```
 
-## 已知耦合点（dsh 0.1.0-rc.6）
+## 已知耦合点
+
+> ⚠️ 本节原写于 dsh 0.1.0-rc.6，2026-12-05 复核：**清单本身不完整**（漏了 storage 文件布局、
+> 会话文件格式、bundle 行的包选择、工具可见性归属）。逐条登记与失效条件已搬进
+> [`docs/dsh-dependency-surface.md`](./dsh-dependency-surface.md) §2，本文不再重复维护。
 
 - `tools/pre-execute` / `tools/post-execute` waterfall 名字
 - `tools/result` 事件名
