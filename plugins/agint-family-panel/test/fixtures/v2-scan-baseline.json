@@ -1,18 +1,18 @@
 {
   "generatedFrom": "repo plugins/ (DSH-AGINT)，agint.* 家族键口径",
-  "generatedAt": "2026-11-18T13:45:00.000Z",
+  "generatedAt": "2026-12-05T11:26:27.000Z",
   "criterion": "family-only：仅统计服务键以 agint. 开头的边；宿主键见 hostCounts，不参与断言",
   "counts": {
-    "code": 227,
-    "comment": 41,
+    "code": 258,
+    "comment": 42,
     "umbrella": 0
   },
   "hostCounts": {
-    "code": 40,
-    "comment": 23,
+    "code": 50,
+    "comment": 24,
     "umbrella": 0
   },
-  "providedKeys": 102,
-  "familyDirs": 43,
-  "note": "2026-11-18 第八次重冻。触发原因：家族 code 键 227 vs 基线 223（净 +4，超 ±2 容差）。\n\n【归因】在干净冻结参照 4f6c0a4 临时 worktree 上用同一份 v2-scan 扫描得 220（与第七次重冻记录一致）；当前 HEAD + 本轮工作树 = 227。本轮改动（面板上游 tab 降级整合 / arch-render navBtns 深链 / update-check 撤挂 / upstream-watch 部署位对齐 / docs）经 git diff 逐行核实零新增 agint.* 引用，arch-render.js 两版 ctx.get 均为 0 ⇒ 工作树与 HEAD 扫描一致，+7 全部来自 11-07 → 11-18 的已提交代码。\n\n【+7 的分布】aesthetic-oracle +2（lib/index.js:356 agint.selfModel / :372 agint.curriculum，r5 判尺对齐批）、evolution-driver +3、executor +2 —— 全部是真实服务引用（agint.evolve / agint.mutator / agint.qualityPolicy / agint.qualitySandbox / agint.eventBus.publish / agint.evolution 等），不是口径漂移，没有删边。基线 223 已含第七次冻结时 +3 未提交部分，故净差 +4。cron / curriculum 的 +/- 明细为纯行号平移（同键净计数不变）。探针：D:/DSH/_scan_diff_20261118.mjs。\n\n【providedKeys 101 → 102】当前扫描与干净冻结参照一致（102）；第七次冻结记的 101 是当时未提交状态值，本次属回归而非新增。familyDirs 43 不变（update-check 撤挂但目录保留，归 unmounted 类；upstream-watch 同）。\n\n【hostCounts 31 → 40（code）、18 → 23（comment）】非 agint. 前缀的新增引用，按既定口径只报不拦。\n\n【口径未变】family-only 判据、±2 容差、宿主键只报不拦，三条一字未改 —— 本轮只重冻数值。扫描器 lib/v2-scan.js 自 4f6c0a4 零变更（git diff 核实）。"
+  "providedKeys": 103,
+  "familyDirs": 45,
+  "note": "2026-12-05 第九次重冻。触发原因：家族 code 键 258 vs 基线 227（净 +31，超 ±2 容差）。\n\n【归因方法】用同一份 v2-scan.js（git diff 1969d2a..HEAD 对该文件零变更，已核实）在三个工作树各扫一次，逐键比对：冻结参照 1969d2a（2026-11-18 21:43，第八次冻结当轮 commit，worktree D:/DSH/_wt-scanfreeze）、中间参照 096a93f（2026-12-01 v0.30.0，本次拉取前 HEAD，worktree D:/DSH/_wt-scanbase）、当前 HEAD c8b62b2（含 family-panel 测试未提交改动，均为测试文件，零新增 agint.* 引用）。\n\n【三段计数】1969d2a = 227/41/0，providedKeys 102，familyDirs 43 —— 与第八次冻结记录逐字一致，说明基线与当前扫描器口径同源，本次是真实结构增长而非口径漂移。096a93f = 256/41/0，102，44 ⇒ +29 发生在 11-18 → 12-01，早于本次拉取。HEAD = 258/42/0，103，45 ⇒ 本次拉取的 50 个提交只再 +2 code / +1 comment。\n\n【+29 的分布（227 → 256）】agint-cron +26、agint-quality-policy +2、agint-evolution-driver +1。cron 的 +26 拆两段：17 条是已有 17 个键因行形态变化被计两次 —— 新挂载清单写成 'agint.x': ctx.get('agint.x')，同一行的键字面量与实参各命中一次（lib/index.js:417 起共 23 行形如该形态），不是新边；另 +9 是真实新增键 agint.abtest(+2)、agint.population.stats(+2)、agint.eventBus.publish(+3)/subscribe(+1)/inspect(+1)，对应 abtest observe job 与 population 变体清单接线。quality-policy +2、evolution-driver +1 为真实服务引用，两侧逐键比对无删边。\n\n【+2 的分布（256 → HEAD）】agint-budget-prior +1（新插件首条家族边）、agint-executor +1；comment +1 记在 agint-diagnosis。均出自本次拉取的 50 个提交，无一行来自 ov-strategy 改动。\n\n【providedKeys 102 → 103 / familyDirs 43 → 45】familyDirs：11-18 → 12-01 新增 agint-shutdown-trace（未新增 provided 键），本次拉取新增 agint-budget-prior（新增 1 个 provided 键）。两个新目录均为已挂载插件，非误建目录。\n\n【hostCounts 40 → 50（code）、23 → 24（comment）】非 agint. 前缀引用增长，按既定口径只报不拦 (容差 ±40)。\n\n【遗留观察，不阻塞】'agint.x': ctx.get('agint.x') 的行形态使同一行同一边被计两次，属计数口径的重复计入，非边本身增加。本轮只重冻数值、不改扫描器（去重会改变历史基线的可比性，需单独立项并重算全部历史参照）。\n\n【口径未变】family-only 判据、±2 容差、宿主键只报不拦，三条一字未改 —— 本轮只重冻数值。探针：C:/Users/Administrator/AppData/Local/Temp/scan-probe.mjs（参数为仓库根）。"
 }

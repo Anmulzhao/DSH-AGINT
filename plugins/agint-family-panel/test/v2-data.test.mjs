@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, cpSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { copyTree } from './fixtures/copy-tree.mjs';
 import { makeStorages } from './fixtures/make-storages.mjs';
 import { resolveV2Dirs, collectV2Data, clearV2Cache } from '../lib/v2-data.js';
 
@@ -20,10 +21,12 @@ const here = dirname(fileURLToPath(import.meta.url));
  * 现在：plugins 骨架从共享 fixture **只读复制**一份到本进程独占的 mkdtemp，
  * storages 也建在这里。本文件不再写任何共享路径 ⇒ 并行安全。
  * 复制而非软链：Windows 上 junction 有穿透删除的风险（见 AGENTS.md 事故留痕）。
+ * 逐文件拷而非 `cpSync(递归)`：后者在本仓路径（含非 ASCII）上崩原生层 0xC0000409
+ * —— 见 fixtures/copy-tree.mjs 头部。
  */
 const SHARED = join(here, 'fixtures', 'v2-home');
 const HOME = mkdtempSync(join(tmpdir(), 'panel-v2-data-'));
-cpSync(join(SHARED, 'profiles'), join(HOME, 'profiles'), { recursive: true });
+copyTree(join(SHARED, 'profiles'), join(HOME, 'profiles'));
 makeStorages(HOME);
 const DIRS = {
   pluginsDir: join(HOME, 'profiles', 'web', 'plugins'),

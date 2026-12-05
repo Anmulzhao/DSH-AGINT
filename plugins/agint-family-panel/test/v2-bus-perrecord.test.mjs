@@ -13,15 +13,16 @@
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, cpSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { copyTree } from './fixtures/copy-tree.mjs';
 import { makeStorages } from './fixtures/make-storages.mjs';
 import { collectV2Data, clearV2Cache } from '../lib/v2-data.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SHARED = join(here, 'fixtures', 'v2-home');
 const HOME = mkdtempSync(join(tmpdir(), 'panel-v2-bus-perrecord-'));
-cpSync(join(SHARED, 'profiles'), join(HOME, 'profiles'), { recursive: true });
+copyTree(join(SHARED, 'profiles'), join(HOME, 'profiles'));
 const STORAGES = makeStorages(HOME); // 先铺 single 布局（含 tools/cron，聚合不降级）
 const DIRS = {
   pluginsDir: join(HOME, 'profiles', 'web', 'plugins'),
