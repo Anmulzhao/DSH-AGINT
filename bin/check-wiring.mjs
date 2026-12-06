@@ -37,6 +37,7 @@ import { createHash } from 'node:crypto';
 import { join, relative, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { looksLikeFileName } from './lib/service-key.mjs';
 
 const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const BUS_STORAGE = process.env.DSH_HOME
@@ -160,11 +161,13 @@ for (const { abs, rel } of allFiles) {
     }
     // 消费形态 3：cordis inject 声明 —— `inject = ['tools', 'agint.curator']`
     for (const m of line.matchAll(/['"`](agint\.[a-zA-Z0-9_.:-]+)['"`]/g)) {
-      if (/inject/.test(line)) addConsumed(m[1], rel, i + 1, 'inject', HAS_FALLBACK);
+      if (/inject/.test(line) && !looksLikeFileName(m[1])) addConsumed(m[1], rel, i + 1, 'inject', HAS_FALLBACK);
     }
     // 消费形态 4：任意字符串字面量出现在生产代码里（弱证据，仅用于排除"完全没人提"）
+    // ⛔ 文件名不是服务键：`join(home,'storages','agint.json')` 里的 'agint.json'
+    //    曾让查 F 报 MISSING agint.json（2026-12-06 修）。判据在 bin/lib/service-key.mjs。
     for (const m of line.matchAll(/['"`](agint\.[a-zA-Z0-9_.:-]+)['"`]/g)) {
-      if (isProdPath(rel)) addConsumed(m[1], rel, i + 1, 'literal', HAS_FALLBACK);
+      if (isProdPath(rel) && !looksLikeFileName(m[1])) addConsumed(m[1], rel, i + 1, 'literal', HAS_FALLBACK);
     }
   });
 
@@ -172,6 +175,7 @@ for (const { abs, rel } of allFiles) {
   const injectBlock = code.match(/inject\s*(?::\s*)?=?\s*\[([\s\S]{0,400}?)\]/);
   if (injectBlock) {
     for (const m of injectBlock[1].matchAll(/['"`](agint\.[a-zA-Z0-9_.:-]+)['"`]/g)) {
+      if (looksLikeFileName(m[1])) continue;
       addConsumed(m[1], rel, 0, 'inject', false);
     }
   }
