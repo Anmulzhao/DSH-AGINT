@@ -106,9 +106,19 @@ export AGINT_HOME="$REPO_ROOT"
 
 # dsh 必须在 PATH（check-preset-parity 会 spawn 它；缺了报 CRITICAL baseline-unavailable）
 if ! command -v dsh >/dev/null 2>&1; then
-  for c in "$HOME"/.nvm/versions/node/*/bin; do
-    [ -x "$c/dsh" ] && { export PATH="$c:$PATH"; break; }
-  done
+  # ⛔ 不能 glob 取第一个：`v24.21.0` 字典序在 `v26.14.0` 之前，会静默挑到旧运行时
+  # （2026-12-08 那次 EADDRINUSE 的失败进程跑的正是 v24.21.0 那棵树）。
+  # 顺序：nvm default（= systemd 单元里 PATH 钉死的那棵）> 版本号最高的一棵
+  cand=""
+  dv="$(cat "$HOME/.nvm/alias/default" 2>/dev/null)"
+  if [ -n "${dv:-}" ] && [ -x "$HOME/.nvm/versions/node/$dv/bin/dsh" ]; then
+    cand="$HOME/.nvm/versions/node/$dv/bin"
+  else
+    for c in $(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V -r); do
+      [ -x "$c/dsh" ] && { cand="$c"; break; }
+    done
+  fi
+  [ -n "$cand" ] && export PATH="$cand:$PATH"
 fi
 command -v dsh >/dev/null 2>&1 || die "dsh 不在 PATH（找不到可执行的 dsh），无法核验/重启"
 
@@ -135,6 +145,8 @@ export DSH_PROFILE="$PROFILE"
 printf '\033[1mAGINT redeploy\033[0m  repo=%s\n' "$REPO_ROOT"
 printf '  DSH_HOME=%s\n  profile=%s  dsh=%s  port=%s%s\n' \
   "$DSH_HOME" "$PROFILE" "$DSH_VER" "$PORT" "$([ "$DRY_RUN" -eq 1 ] && echo '  (dry-run)')"
+# 运行时树打出来：本机同时存在 v24/v26 两棵同版本 dsh，"跑的是哪棵"必须一眼可见
+printf '  runtime=%s\n' "$DSH_ROOT"
 
 # ── 小工具 ──────────────────────────────────────────────────────────────
 # 端口上的监听进程（比 pgrep -f 'dsh web' 准：后者会匹配到调用它的 shell 自身）
@@ -157,6 +169,25 @@ wait_until() {  # wait_until <秒> <判定函数> [参数...]
   done
   return 1
 }
+
+# ── 启动主（launch authority）──
+# 一台机器只能有一个「谁负责起 dsh web」的答案。装了 dsh-web.service 的机器由
+# systemd 托管；本脚本若再自己 `setsid nohup dsh web` 就等于造出第二个启动主：
+# 两个进程抢同一端口，后起的那个要启动约 40-50s（插件全加载完）才在 webserver
+# 处撞 EADDRINUSE 死掉，而死之前的这段时间它照常跑 cron / agent。
+# 2026-12-08 00:06 实测事故：重复实例写出了 reviews/<日期>-周复盘-2.md，并与线上
+# 实例并发写 storages（整域读改写 ⇒ 互相覆盖），诊断日志就是那次 EADDRINUSE。
+# ⇒ 单元在，就把重启交给 systemctl，脚本只负责清掉「非 systemd 的抢端口进程」。
+SYSTEMD_UNIT="${DSH_SYSTEMD_UNIT:-dsh-web.service}"
+systemd_usable() {
+  command -v systemctl >/dev/null 2>&1 || return 1
+  # 没有 session bus（沙箱/容器）时 systemctl 必失败，别把它当托管机器
+  [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || return 1
+  systemctl --user cat "$SYSTEMD_UNIT" >/dev/null 2>&1 || return 1
+}
+unit_prop() { systemctl --user show "$SYSTEMD_UNIT" -p "$1" --value 2>/dev/null; }
+# MainPID 换代 = 重启真的生效了（端口在听不能证明，旧进程可能还占着）
+unit_swapped() { local p; p="$(unit_prop MainPID)"; [ -n "$p" ] && [ "$p" != "0" ] && [ "$p" != "${1:-}" ]; }
 
 # ── 2. 安装 ────────────────────────────────────────────────────────────
 if [ "$DO_INSTALL" -eq 1 ]; then
@@ -281,11 +312,16 @@ if [ "$DO_RESTART" -eq 0 ]; then
   exit 0
 fi
 
-step 3/3 "重启 dsh web"
+if systemd_usable; then USE_SYSTEMD=1; else USE_SYSTEMD=0; fi
+step 3/3 "重启 dsh web（$([ "$USE_SYSTEMD" -eq 1 ] && printf 'systemd: %s' "$SYSTEMD_UNIT" || printf '自 spawn——没有 systemd 单元')）"
 
 OLD_PID="$(port_pid)"
-if [ -n "$OLD_PID" ]; then
-  inf "旧实例 pid=$OLD_PID（端口 $PORT）→ SIGTERM"
+OLD_UNIT_PID=""
+[ "$USE_SYSTEMD" -eq 1 ] && OLD_UNIT_PID="$(unit_prop MainPID)"
+
+# 只杀「占着端口但不是 systemd 那个实例」的手工进程；systemd 的实例让 systemctl 收
+if [ -n "$OLD_PID" ] && { [ "$USE_SYSTEMD" -eq 0 ] || [ "$OLD_PID" != "$OLD_UNIT_PID" ]; }; then
+  inf "旧实例 pid=$OLD_PID（端口 $PORT，非 systemd 托管）→ SIGTERM"
   run kill -TERM "$OLD_PID" 2>/dev/null
   if [ "$DRY_RUN" -eq 0 ]; then
     if wait_until 20 pid_dead "$OLD_PID"; then
@@ -296,6 +332,11 @@ if [ -n "$OLD_PID" ]; then
       sleep 2
     fi
   fi
+elif [ -n "$OLD_PID" ]; then
+  # 就是 systemd 那个实例占着端口 → 不用手杀，systemctl restart 会先停它
+  inf "旧实例 pid=$OLD_PID 由 systemd 托管 → 交给 systemctl restart"
+elif port_busy && [ "$USE_SYSTEMD" -eq 1 ]; then
+  inf "端口 $PORT 在听，看不到 pid=（跨 PID namespace）→ 但仍能经 systemd 重启"
 elif port_busy; then
   # 端口在听，但 ss -ltnp 给不出 pid=：几乎只有一种原因 —— 当前 shell 与 dsh 不在
   # 同一 PID namespace（在容器/沙箱里执行本脚本）。把它当「冷启动」会一路走到
@@ -313,32 +354,55 @@ else
   inf "端口 $PORT 上没有实例（冷启动）"
 fi
 
-# 端口必须真的空出来再拉起，否则新实例 EADDRINUSE
-if [ "$DRY_RUN" -eq 0 ]; then
-  if ! wait_until 15 port_free; then
-    bad "端口 $PORT 过了 15s 仍被占用，放弃拉起"
-    printf '\n✗ 重启失败：端口未释放\n' >&2
-    exit 5
-  fi
-  ok "端口 $PORT 已释放"
-fi
-
-# 日志滚动一份旧的，失败时好对比
 START_EPOCH="$(date +%s)"
 MARKER="$(mktemp -t agint-redeploy.XXXXXX)"
-if [ -s "$LOGFILE" ] && [ "$DRY_RUN" -eq 0 ]; then
-  mv -f "$LOGFILE" "${LOGFILE%.log}-$(date +%H%M%S).log" 2>/dev/null && inf "旧日志已滚动"
-fi
 
-if [ "$DRY_RUN" -eq 1 ]; then
-  printf '  [DRY] ( cd %s && setsid nohup dsh web --no-open > %s 2>&1 & )\n' "$LAUNCH_CWD" "$LOGFILE"
-  printf '\n✓ dry-run 结束：上面就是会执行的完整动作，未做任何改动\n'
-  exit 0
-fi
+if [ "$USE_SYSTEMD" -eq 1 ]; then
+  # 日志交回 unit 的 StandardOutput：systemd 按路径 append ⇒ 这个文件不能滚动/搬走
+  sys_log="$(unit_prop StandardOutput)"
+  case "$sys_log" in append:*) LOGFILE="${sys_log#append:}" ;; esac
+  inf "重启来源：systemctl --user restart $SYSTEMD_UNIT（日志 $LOGFILE）"
 
-( cd "$LAUNCH_CWD" && setsid nohup dsh web --no-open >"$LOGFILE" 2>&1 & ) 2>/dev/null \
-  || ( cd "$LAUNCH_CWD" && nohup dsh web --no-open >"$LOGFILE" 2>&1 & )
-inf "已拉起，等端口就绪（上限 ${TIMEOUT}s）"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '  [DRY] systemctl --user restart %s\n' "$SYSTEMD_UNIT"
+    printf '\n✓ dry-run 结束：上面就是会执行的完整动作，未做任何改动\n'
+    exit 0
+  fi
+
+  systemctl --user restart "$SYSTEMD_UNIT" \
+    || { printf '\n✗ 重启失败：systemctl --user restart %s 返回非 0\n' "$SYSTEMD_UNIT" >&2; exit 5; }
+  if ! wait_until 40 unit_swapped "$OLD_UNIT_PID"; then
+    printf '\n✗ 重启失败：MainPID 40s 内没有换代（仍为 %s）\n' "${OLD_UNIT_PID:-?}" >&2
+    printf '  ⇒ systemctl --user status %s 看原因（StartLimit 命中 / 单元起不来）\n' "$SYSTEMD_UNIT" >&2
+    exit 5
+  fi
+  ok "MainPID 已换代：${OLD_UNIT_PID:-?} → $(unit_prop MainPID)"
+else
+  # 端口必须真的空出来再拉起，否则新实例 EADDRINUSE
+  if [ "$DRY_RUN" -eq 0 ]; then
+    if ! wait_until 15 port_free; then
+      bad "端口 $PORT 过了 15s 仍被占用，放弃拉起"
+      printf '\n✗ 重启失败：端口未释放\n' >&2
+      exit 5
+    fi
+    ok "端口 $PORT 已释放"
+  fi
+
+  # 日志滚动一份旧的，失败时好对比
+  if [ -s "$LOGFILE" ] && [ "$DRY_RUN" -eq 0 ]; then
+    mv -f "$LOGFILE" "${LOGFILE%.log}-$(date +%H%M%S).log" 2>/dev/null && inf "旧日志已滚动"
+  fi
+
+  if [ "$DRY_RUN" -eq 1 ]; then
+    printf '  [DRY] ( cd %s && setsid nohup dsh web --no-open > %s 2>&1 & )\n' "$LAUNCH_CWD" "$LOGFILE"
+    printf '\n✓ dry-run 结束：上面就是会执行的完整动作，未做任何改动\n'
+    exit 0
+  fi
+
+  ( cd "$LAUNCH_CWD" && setsid nohup dsh web --no-open >"$LOGFILE" 2>&1 & ) 2>/dev/null \
+    || ( cd "$LAUNCH_CWD" && nohup dsh web --no-open >"$LOGFILE" 2>&1 & )
+  inf "已拉起，等端口就绪（上限 ${TIMEOUT}s）"
+fi
 
 if ! wait_until "$TIMEOUT" port_busy; then
   printf '\n✗ 重启失败：%ss 内端口 %s 没起来，日志尾部：\n' "$TIMEOUT" "$PORT" >&2
