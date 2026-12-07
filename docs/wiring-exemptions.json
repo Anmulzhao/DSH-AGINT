@@ -234,12 +234,6 @@
 
   "domains": [
     {
-      "domain": "agint_search",
-      "reason": "搜索工具，按需调用才会写存储；无人调用不算故障。",
-      "evidence": "2026-09-24 查 D 取证",
-      "since": "2026-09-24"
-    },
-    {
       "domain": "agint_curriculum",
       "reason": "【本条已解除，2026-10-09 订正】原因为「连带空转，非代码故障」：cron curriculum-weekly 的 action 正常执行，probe() 跑通并返回 {probedDomains,unverifiable,generated,results}，但当时 self-model 里 0 个域命中 probe 的筛选条件，于是 domains 为空 → generate() 零调用。⚠️ 该描述的三处推论「challenges 永远 0 条」「存储域无文件可落盘」「本域无写入属预期」现已**全部不成立**：boundary-probe 的筛选条件在 v0.1.2（2026-09-29）已加入 CANNOT 分支（plugins/agint-curriculum/lib/boundary-probe.js:56-62），2026-10-08 的探测即探出 integration 域并生成 1 条挑战，2026-10-09 01:33 该挑战被判定为 pass。现行事实：challenges=1 / attempts=1 / difficulty_state=1 / audit_log=2，存储域文件早已落盘。本条保留仅作历史记录，**不再表示当前存在缺口**；agint_curriculum 的现存缺口是另一件事（出队无执行器），记在 topics 的 input.signal.adversarial.curriculum-result 条与 docs/known-limitations/curriculum-challenge-never-attempted.md。",
       "evidence": "2026-09-29 实测（原始判据）：手动 cron_run_now curriculum-weekly 后 curriculum_stats.lastProbeAt 由 null 变为 2026-09-29T05:00:07.723Z、cron_state.lastResultSummary={keys:[probedDomains,unverifiable,generated,results]}（证明非 skipped）；同刻 selfModel_snapshot 3 条 capability = integration:CANNOT / correctness:CANNOT / unknown:CAN(2026-09-28 复验)，calibrationSummary.miscalibrated=[]，逐条比对 plugins/agint-curriculum/lib/boundary-probe.js 的筛选条件 0 命中；$DSH_HOME/storages 下 *curricul* 匹配 0 个文件（目录共 169 文件）。⚠️ 订正（2026-10-09 12:15 实测）：$DSH_HOME/storages/agint_curriculum.json 存在且四表行数 = {challenges:1, attempts:1, difficulty_state:1, audit_log:2}；总线 curriculum.boundary-probed=3 条，其中 2026-10-08T01:30:45Z 那次 domains=['integration']。⚠️ 另订正行号：原 evidence 引 boundary-probe.js:53-68 的「四条筛选条件」已随 v0.1.2 变动，现行筛选含 CANNOT / UNCERTAIN / miscalibrated / lastVerifiedAt 缺失或超期，见 boundary-probe.js:56-84（CANNOT 分支 56-64 即为 v0.1.2 新增）。",

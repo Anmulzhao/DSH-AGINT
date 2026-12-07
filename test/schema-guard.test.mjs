@@ -300,6 +300,7 @@ test('K19 护栏自检：扫描器能识别正确/错误两种写法', () => {
 // agint-mascot / agint-memory / agint-metrics / agint-quality-eval / agint-rules /
 // agint-search-tools / agint-wiki）用**宿主真正在跑的 dsh-tools 0.2.1-rc.2**
 // 跑一遍 defineTool，27/27 全部编译通过，0 抛错。
+// （清单里的 agint-search-tools 已于 2026-12-08 撤除；此处保留当时的取样记录，不做追溯修改。）
 // 编译产物实测（cron_list）：
 //   作者侧 `jobs: { required: true, type: 'array', items: {…} }`
 //   → 产物 `properties.jobs` 无 required，父对象 `required: ["jobs"]`；

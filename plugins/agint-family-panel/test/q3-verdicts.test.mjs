@@ -111,7 +111,7 @@ const OWNER = [['memory_provider_', 'agint-memory-provider'], ['memory_', 'agint
   ['mutator_', 'agint-mutator'], ['population_', 'agint-population'], ['mount_', 'agint-mount'], ['abtest_', 'agint-abtest'],
   ['diagnosis_', 'agint-diagnosis'], ['diagnose_', 'agint-diagnosis'], ['input_gateway_', 'agint-input-gateway'],
   ['curriculum_', 'agint-curriculum'], ['quality_eval_', 'agint-quality-eval'], ['tool_stats_', 'agint-tool-stats'],
-  ['agint_search', 'agint-search'], ['compress_guard_', 'agint-compress-guard'], ['restart_', 'agint-restart'],
+  ['compress_guard_', 'agint-compress-guard'],
   ['evolution_ledger', 'agint-evolution-driver'], ['evolution_', 'agint-evolution-memory'], ['recall_store', 'agint-ov-strategy']];
 const owner = (t) => { for (const [p, o] of OWNER) if (t.startsWith(p)) return o; return null; };
 const nBy = {}, busBy = {};
@@ -172,13 +172,14 @@ assert.ok((byPlugin['agint-evolution-driver']?.code.size ?? 0) >= 9,
 // 「从未接线」总数必须收敛（修前 14 行噪音）
 assert.ok(neverWired.length <= 3, `「从未接线」行数 ${neverWired.length} 偏多，判据可能又松了`);
 
-// ⑤ 僵尸候选：六个已知容器/工具/库/面板/SDK 必须全部落在形态豁免内，一个都不许被当死代码
+// ⑤ 僵尸候选：已知容器/工具/库/面板/SDK 必须全部落在形态豁免内，一个都不许被当死代码
+//    （agint-search-tools 已于 2026-12-08 整插件撤除，不再是僵尸候选）
 for (const p of ['agint-family-panel', 'agint-quality', 'agint-quality-report',
-  'agint-quality-sdk', 'agint-search-tools', 'agint-session-extract']) {
+  'agint-quality-sdk', 'agint-session-extract']) {
   assert.ok(exemptZ.includes(p), `${p} 未被形态豁免（kind=${D.pluginKinds[p]?.kind}）—— 禁止把容器/工具/库/面板/SDK 当僵尸`);
   assert.ok(!realZ.includes(p), `${p} 被列为真僵尸候选—— 这是误报`);
 }
-assert.ok(exemptZ.length >= 7, `形态豁免数 ${exemptZ.length} 偏少`);
+assert.ok(exemptZ.length >= 6, `形态豁免数 ${exemptZ.length} 偏少`);
 
 // ⑥ repoDirs 在部署位不可得时必须照实降级，且给出可执行修法（不猜）
 assert.ok(Array.isArray(D.repoDirs) || (D.repoDirs && typeof D.repoDirs.reason === 'string' && D.repoDirs.reason.length > 0),

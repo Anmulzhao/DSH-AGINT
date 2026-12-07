@@ -214,6 +214,7 @@ test('回归：通用查询动作（web_search/web_fetch/agint_search）已判�
   //   → 04:45 cron 自动发布了 agintsearch-pwsh-askuserquestion-pwsh 与
   //      pwsh-glob-webfetch-webfetch（两条正文均被 A3 判 non-informative-body + tool-recap-only）。
   // 即：**只靠"序列里有个联网查询工具"就放行**，等于给纯脚手架开后门。
+  // （agint_search 的工具本身 2026-12-08 随插件撤除，名字留在判据表里当历史样本。）
   for (const t of ['web_search', 'web_fetch', 'agint_search']) {
     assert.equal(SCAFFOLD_TOOLS.has(t), true, `${t} 应归脚手架`);
   }

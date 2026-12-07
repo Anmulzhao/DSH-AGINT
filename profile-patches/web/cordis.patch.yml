@@ -207,39 +207,8 @@
               path: __DSH_HOME__/.agent-presets/agint/agent.cordis.yml
 
 
-    # agint-restart: DSH restart detector v0.1.0 (2026-09-10).
-    #   Inspired by nickkkkkk123123/dsh-resume-on-restart (scope 1:1);
-    #   marker file + pid diff + cordis dispose hook (fixes upstream SIGTERM double-kill bug);
-    #   agent decides next step autonomously (no forced continue);
-    #   rollback: delete this block + bin/safe-update.sh rollback <TS>.
-- insert:
-    - id: agint-restart
-      name: ./plugins/agint-restart/lib/index.js
-      config:
-        enabled: true
-        stateDir: .agint-restart
-        target: primary
-        deliveryMode: wake
-        resumeLastSession: true
-        resumeWaitMs: 5000
-        # 抖动窗口：相邻两次启动间隔小于此值则不投递通知（只挡"刚起来又被拉起"的抖动）。
-        # v0.6.1：300000 → 60000。5 分钟窗口会吞掉"重启后 1-3 分钟又重启"的正常投递，
-        # 导致恢复通知发不出去、会话不接续；重启环由 restart_request 的 burst 熔断兜底。
-        notifyDebounceMs: 60000
-        # v0.5.0：允许拉起的新实例自动打开浏览器吗？false = 给 dsh web 补 --no-open。
-        # dsh web 默认 openBrowser=true，不改的话每次重启都弹一个新浏览器标签/窗口。
-        openBrowserOnRestart: false
-        # v0.6.1：自触发重启是否也投"恢复"通知？true = 投（保证会话接续）。
-        # 旧默认 false 的判据实际是"这次启动留没留请求文件"= 凡走插件协议的重启，
-        # 等于恢复通知几乎永远发不出去（老板让 agent 重启并要求"重启完向我问好"收不到）。
-        # 断环改由通知文案（"不需要再次重启"）+ restart_request 的 burst 熔断承担。
-        resumeOnSelfRestart: true
-        # 发出重启请求后延迟多久退出（计入用户感知的等待时间）
-        shutdownDelayMs: 1500
-        notice: ''
-        shutdownGraceMs: 600000
-        ignoredSessionPrefixes:
-          - head-
+    # 2026-12-08 撤除 agint-restart（重启收口到 systemd 单元 dsh-web.service / dsh-up）。
+    # 原条目：写 request.json + detached respawn ⇒ 第二启动主，与单元抢端口。
 
     # agint-abtest: A/B test framework v0.6.4.
     - id: agint-abtest

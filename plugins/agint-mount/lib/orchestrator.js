@@ -387,7 +387,7 @@ export async function mountRequest(ctx, input) {
             // 调 pnpm install（仅 deps.length > 0 时触发）
             await runPnpmInstall(ctx, paths.webPackageJson, deps);
             ticket = await updateTicketPhase(ctx, ticketId, 'INSTALLED', contractCheck, null, null);
-            // 真重启（软降级 fallback 到 sentinel lease；agint.restart 不可用时）
+            // 真重启分支（2026-12-08 起该服务已撤除；只走 sentinel lease 降级）
             const restartInfo = await requestRestart(ctx, ticketId, artifactName, paths.sentinelLease);
             if (restartInfo.mode === 'real') {
                 if (!restartInfo.accepted) {
@@ -408,7 +408,7 @@ export async function mountRequest(ctx, input) {
                 // 不在当前进程做 HMR settle——旧进程没加载新 plugin；续接交给新 dsh 启动钩子 mountResumeOnBoot
                 return { ticketId, proposalId: proposal.id, phase: 'RESTART_REQUESTED', contractCheck, activatedAt: null, population };
             }
-            // fallback（agint.restart 不可用）：不写 patch，落到下方 shared ACTIVATE 走 v0.6.5 兼容
+            // fallback（重启服务已撤除）：不写 patch，落到下方 shared ACTIVATE 走 v0.6.5 兼容
             // （当前进程 HMR settle，可能 DISABLED——plugin 实际不会被新 dsh 加载）
         }
         // ── ACTIVATE：两段式 commit patch.yml ─────────────────────────
@@ -658,29 +658,23 @@ async function runPnpmInstall(ctx, webPackageJson, deps) {
     await ctx.runShell('pnpm', ['add', ...deps], { cwd: dirname(webPackageJson) });
 }
 /**
- * 4 态路径真重启入口（v0.7.0）。
- * 调 agint.restart.request 真重启 dsh；agint.restart 不可用时软降级写 sentinel lease 占位（v0.6.5 兼容）。
- * @returns {{ mode: 'real'|'fallback', accepted: boolean, requestId?: string, resultFile?: string, code?: string, message?: string }}
+ * 4 态路径的「重启」入口（v0.7.0；2026-12-08 改判）。
+ *
+ * 历史：原实现取 agint-restart 插件提供的服务调 request() 真重启 dsh，服务不可用时降级写 sentinel lease。
+ * 现在 agint-restart 插件已撤除（重启收口到 systemd 单元 dsh-web.service + `~/.local/bin/dsh-up`），
+ * 进程内不再有任何启动主 ⇒ 本函数**只**写 sentinel lease 占位，真重启由运维层/人工执行。
+ * ⛔ 不要在这里重新引入 spawn/respawn：两个启动主抢 3080 是 2026-12-08 那次 EADDRINUSE 的同型事故。
+ * 保留返回形态（mode/code）是为了让调用点的审计日志与回滚语义不跳变。
+ * @returns {{ mode: 'fallback', accepted: false, code: string }}
  */
 async function requestRestart(ctx, ticketId, artifactName, sentinelLeasePath) {
-    const reason = `agint-mount: 4-state restart for ${artifactName}`;
-    // G3 软依赖：restart 服务不可用时降级 sentinel lease 兜底
-    const restartSvc = ctx.getService?.('agint.restart');
-    if (!restartSvc?.request) {
-        console.warn('[agint-mount] agint.restart 不可用，降级 sentinel lease 兜底（v0.6.5 兼容路径）');
-        const { writeFile } = await import('node:fs/promises');
-        await writeFile(sentinelLeasePath, JSON.stringify({
-            at: new Date().toISOString(),
-            reason: 'agint-mount: fallback (no restart plugin)',
-            ticketId,
-        }), 'utf-8');
-        return { mode: 'fallback', accepted: false, code: 'no-restart-service' };
-    }
-    // G1 真重启：force:false（G9：burst/cooldown 仍生效）；confirm:true 显式确认
-    const result = restartSvc.request({ confirm: true, reason, force: false });
-    if (!result || result.accepted !== true) {
-        return { mode: 'real', accepted: false, code: result?.code ?? 'unknown', message: result?.message };
-    }
-    return { mode: 'real', accepted: true, requestId: result.requestId, resultFile: result.resultFile, code: 'accepted' };
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(sentinelLeasePath, JSON.stringify({
+        at: new Date().toISOString(),
+        reason: `agint-mount: sentinel lease for ${artifactName}（restart 插件 2026-12-08 撤除）`,
+        ticketId,
+    }), 'utf-8');
+    console.warn('[agint-mount] 已写 sentinel lease：重启需由运维层执行（systemctl --user restart dsh-web.service 或 dsh-up）');
+    return { mode: 'fallback', accepted: false, code: 'restart-external-required' };
 }
 import { dirname } from 'node:path';

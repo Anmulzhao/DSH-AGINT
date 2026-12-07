@@ -594,7 +594,7 @@ const ASSISTANT_CLAIM_RE = /(必须|一律|禁止|切记|务必|不得|不要|�
 // 后半句不含任何代码符号 —— 只看句子会漏掉它（2026-11-07 实测踩到）。
 const CODE_SKELETON_RE = /(`|\{|\}|=>|function |const |import |require\(|\.js:|\.mjs:|\.ts:|at [A-Za-z_$]|npm |node |PowerShell|\$\(|Traceback|Exception|Error:|[A-Za-z0-9_.\/-]+\.(js|mjs|cjs|ts|tsx|json|ya?ml)\b|\/[a-z][a-z0-9_-]*\/[a-z])/i;
 // 工具回显：assistant 复述工具输出时留下的行首标记。
-const TOOL_ECHO_RE = /(memory_search|memory_write|memory_read|memory_stats|memory_forget_scan|memory_remove|agint_search|wiki_search|wiki_read|bash|grep|glob|read_file|write_file)\s*[:：]/;
+const TOOL_ECHO_RE = /(memory_search|memory_write|memory_read|memory_stats|memory_forget_scan|memory_remove|wiki_search|wiki_read|bash|grep|glob|read_file|write_file)\s*[:：]/;
 // assistant 源专用的疑问词：中文疑问句常常不带问号（「要不要补上企微 webhook」）。
 const ASSISTANT_QUESTION_RE = /(要不要|该不该|好不好|行不行|是不是|有没有|如何|怎么)/;
 // 人称：可沉淀的原则是**祈使句**（「必须先跑 check-wiring」），不带对话里的人。

@@ -89,10 +89,9 @@
     #     providerName: codex
 
 
-    # 必须排在所有 agint-* 前：先监听 internal/plugin，才能覆盖后续插件。
-    - id: agint-shutdown-trace
-      name: ./plugins/agint-shutdown-trace/lib/index.js
-      config: {}
+    # ── 2026-12-08 撤除 agint-shutdown-trace ──
+    # 只往 logs/agint-shutdown-trace.jsonl 追加关机时序，不 provide 服务、仓内零消费者；
+    # 宿主 dsh-otel + dsh-session-telemetry-otel 已覆盖生命周期可观测性。
 
     # ══ agint-core ══ 记忆与知识：四个记忆层 + 反思 + 知识库 + 压缩保护
     # 组内 6 个：agint-memory / agint-memory-provider / agint-evolution-memory / agint-dream / agint-wiki / agint-compress-guard
@@ -779,7 +778,7 @@
 
 
     # ══ agint-surface ══ 对外面：家族面板 / 重启闭环 / 验证入口
-    # 组内 3 个：agint-family-panel / agint-restart / agint-verify-tools
+    # 组内 1 个：agint-family-panel（agint-restart / agint-verify-tools 已于 2026-12-08 撤除）
     # ⛔ 不加 isolate：group 只做配置层收纳。isolate 会隔断 ctx 服务可见性，
     #    子插件 provide 的 agint.* 服务父级与兄弟节点就取不到了。
     - id: agint-surface
@@ -814,54 +813,14 @@
             repoRoot: !!js (process.env.AGINT_REPO_ROOT || (process.env.HOME + '/projects/DSH/DSH-AGINT'))
 
 
-        - id: agint-restart
-          name: ./plugins/agint-restart/lib/index.js
-          config:
-            enabled: true
-            stateDir: .agint-restart
-            target: primary
-            deliveryMode: wake
-            resumeLastSession: true
-            resumeWaitMs: 5000
-            # 抖动窗口：相邻两次启动间隔小于此值则不投递通知（只挡"刚起来又被拉起"的抖动）。
-            # v0.6.1：300000 → 60000。5 分钟窗口会吞掉"重启后 1-3 分钟又重启"的正常投递，
-            # 导致恢复通知发不出去、会话不接续；重启环由 restart_request 的 burst 熔断兜底。
-            notifyDebounceMs: 60000
-            # v0.5.0：允许拉起的新实例自动打开浏览器吗？false = 给 dsh web 补 --no-open。
-            # dsh web 默认 openBrowser=true，不改的话每次重启都弹一个新浏览器标签/窗口。
-            openBrowserOnRestart: false
-            # v0.6.1：自触发重启是否也投"恢复"通知？true = 投（保证会话接续）。
-            # 旧默认 false 的判据实际是"这次启动留没留请求文件"= 凡走插件协议的重启，
-            # 等于恢复通知几乎永远发不出去（老板让 agent 重启并要求"重启完向我问好"收不到）。
-            # 断环改由通知文案（"不需要再次重启"）+ restart_request 的 burst 熔断承担。
-            resumeOnSelfRestart: true
-            # 发出重启请求后延迟多久退出（计入用户感知的等待时间）
-            shutdownDelayMs: 1500
-            notice: ''
-            shutdownGraceMs: 600000
-            ignoredSessionPrefixes:
-              - head-
-
-
-        # ── agint-verify-tools（2026-10-21 新增）────────────────────────────────
-        # 为什么放在 host 平面：AGINT 的 cron / self-model 工具原本只在 agint preset
-        # 的 25 个工具行里。会话实际可能跑在别的 preset（本机实测被切到过 cordis）
-        # ⇒ 那些工具一个都不出现 ⇒ 验证一次修复必须等一个 cron 周期。
-        #
-        # 曾经用「整段覆盖 preset-cordis 的 config.plugins」绕过，但那个解法有两个硬伤：
-        #   ① 覆盖是整体替换（dsh-app-boot applyPatches: `target[key] = value`，不深合并）
-        #      ⇒ 官方升级 cordis preset 后，新增插件被冻结的快照挡住，不再出现；
-        #   ② 官方若改名/删除某个插件，快照仍引用旧名 ⇒ 该 preset 可能整体起不来。
-        #
-        # 改用正确机制：host 平面 ctx.tools.register ⇒ 进 global 层 ⇒ 每个 preset 可见。
-        # 依据 @deepseek-ai/dsh-scope/lib/index.js:189-195
-        #   （`if (scope === void 0) layer = this.global;`，host ctx 无 scope）。
-        # 先例：同层的 agint-tool-stats 用同一手法注册 tool_stats_summary。
-        # ⛔ 本插件只**转调** host 服务，不复制 agint-cron / agint-self-model 的 schema
-        #    （复制会造第二份定义，两边一漂就出「工具描述与实现不符」）。
-        - id: agint-verify-tools
-          name: ./plugins/agint-verify-tools/lib/index.js
-          config: {}
+        # ── 2026-12-08 撤除 agint-restart / agint-verify-tools ────────────────
+        # 两者都不再做「dsh 没做的事」：
+        #   · agint-restart：写 request.json + detached respawn，属**第二启动主**；
+        #     重启现由 systemd 单元 dsh-web.service（唯一启动主）+ ~/.local/bin/dsh-up 接管。
+        #     agint-mount 的 4 态回滚已自带 sentinel lease 降级路径，缺服务不抛错。
+        #   · agint-verify-tools：8 个工具全是对 preset 内同名工具的转发；preset 实测
+        #     selectedDefault: agint ⇒ 跨 preset 保险已无场景。
+        # 依据：宿主覆盖度体检 2026-12-08（宿主覆盖度-可撤清单-20261208.md §2）。
 
 
 
@@ -937,8 +896,6 @@
               path: __DSH_HOME__/.agent-presets/agint/agent.cordis.yml
 
 
-    # agint-restart: DSH restart detector v0.1.0 (2026-09-10).
-    #   Inspired by nickkkkkk123123/dsh-resume-on-restart (scope 1:1);
-    #   marker file + pid diff + cordis dispose hook (fixes upstream SIGTERM double-kill bug);
-    #   agent decides next step autonomously (no forced continue);
-    #   rollback: delete this block + bin/safe-update.sh rollback <TS>.
+    # 2026-12-08 撤除 agint-restart（原 DSH restart detector v0.1.0, 2026-09-10）：
+    # 重启入口统一收口到 systemd 单元 dsh-web.service + ~/.local/bin/dsh-up，
+    # 进程内再自 spawn 一个 respawn 会与单元抢 3080（EADDRINUSE 同型事故）。

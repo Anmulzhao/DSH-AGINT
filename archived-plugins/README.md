@@ -26,7 +26,8 @@
    + `dsh-experimental-client-ui-voice-input` + 第三方 `dsh-voice-mode`。
    AGINT 再持一套热键/录音/SSE 代理，等于两个真相源。
 2. **从未挂载**：`cordis.patch.yml` 中 `voice-hotkey` 命中 **0 行**
-   （`agint-mascot` / `agint-search-tools` 同属"仓库有代码但没挂"）。
+   （`agint-mascot` 同属"仓库有代码但没挂"；`agint-search-tools` 原也在此列，
+   已随 2026-12-08 D8 整插件撤除，不再存在于 `plugins/`）。
    也就是说它长期没有在生产里跑过，归档不减少任何现有能力。
 3. **带机器私有事实**：部署位副本在 2026-10-15 被手工改过，文案指向
    `D:/DSH/bin/voice-hotkey.mjs`（本机绝对路径）。这违反本仓 AGENTS.md

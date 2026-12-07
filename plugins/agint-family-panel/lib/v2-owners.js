@@ -27,8 +27,8 @@ export const TOOL_OWNER = Object.freeze([
   ['skillGraph_', 'agint-skill-graph'], ['mutator_', 'agint-mutator'], ['population_', 'agint-population'],
   ['mount_', 'agint-mount'], ['abtest_', 'agint-abtest'], ['diagnosis_', 'agint-diagnosis'], ['diagnose_', 'agint-diagnosis'],
   ['input_gateway_', 'agint-input-gateway'], ['curriculum_', 'agint-curriculum'], ['quality_eval_', 'agint-quality-eval'],
-  ['tool_stats_', 'agint-tool-stats'], ['agint_search', 'agint-search'], ['compress_guard_', 'agint-compress-guard'],
-  ['restart_', 'agint-restart'], ['evolution_ledger', 'agint-evolution-driver'], ['evolution_', 'agint-evolution-memory'],
+  ['tool_stats_', 'agint-tool-stats'], ['compress_guard_', 'agint-compress-guard'],
+  ['evolution_ledger', 'agint-evolution-driver'], ['evolution_', 'agint-evolution-memory'],
   ['recall_store', 'agint-ov-strategy'],
 ]);
 

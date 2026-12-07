@@ -5,12 +5,12 @@
  * 生产环境由 dsh host Cordis ctx 适配；测试环境由 smoke.mjs 构造 in-memory 实现。
  *
  * 设计原则：
- *   - getService(name)         软依赖（如 agint.qualitySandbox / agint.evolution / agint.restart）
+ *   - getService(name)         软依赖（如 agint.qualitySandbox / agint.evolution）
  *   - tables.{tickets,probe_history,rollback_log}  由 storageDomain.open(spec) 提供
  *   - readFile(path)           仅在 ACTIVATE 阶段读 patch.yml（patch.ts 备用）
  *   - runShell(cmd, args)      仅 4 态路径调 pnpm install
  *   - requestRestart / waitSentinelLease  【已弃用 v0.7.0】原 Sprint 11 sentinel hook；
- *       现 4 态路径改调 agint.restart.request 真重启（见 orchestrator.ts requestRestart）
+ *       2026-12-08 起 agint-restart 插件撤除，4 态路径只写 sentinel lease（见 orchestrator.ts requestRestart）
  *   - awaitHmrSettle(id, timeout)  ACTIVATE 后等 dsh 加载（fallback 路径仍用）
  *   - registerEffect(disposer) 探针循环 + setInterval 的 disposer
  *   - emitEvent(channel, payload)  mount.requested / mount.succeeded / mount.failed

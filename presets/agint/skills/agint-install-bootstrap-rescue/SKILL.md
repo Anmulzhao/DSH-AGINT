@@ -184,7 +184,7 @@ console.log(ok === tests.length ? '全部 OK → 可以安全重启 dsh web' : '
 
 echo ""
 echo "=== 4. 如果全 OK，重启 dsh web ==="
-echo "    dsh web  # 或 agint-restart plugin"
+echo "    systemctl --user restart dsh-web.service   # 或 dsh-up（agint-restart 已于 2026-12-08 撤除）"
 ```
 
 ---

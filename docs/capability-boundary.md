@@ -103,9 +103,7 @@
 | agint-event-bus | 0.8.0 | E | 进化事件基础设施；接宿主 `domain/changed` / `workflow/end` |
 | agint-ov-strategy | 0.2.0 | E | 经验沉淀与策略召回 |
 | agint-input-gateway | 0.1.11 | E | 多源信号进料；会话源「降级」告警已区分设计路径与真降级 |
-| agint-search-tools | 0.1.0 | E | 记忆/知识跨域检索 |
 | agint-tool-stats | 0.2.0 | E | 工具统计（**为评估供料**） |
-| agint-verify-tools | 0.1.0 | E | 验证入口全局化 |
 | agint-compress-guard | 0.1.0 | E | 压缩前洞察提取 + 恢复通道（保护进化信号） |
 | **agint-session-extract** | 0.1.0 | **E（原判 H-越界 · 2026-11-02 改判）** | 自建 zstd 解压 + jsonl 解析 + 会话文件发现。原判「应消费 dsh `sessionQuery`」；**改判理由**：完整性检测要的是**原始字节**，上游给的是**校验后**事件流，替代即检测归零。宿主不提供「读原始会话日志」接口 ⇒ 属**宿主缺口（B-008）**，不是越界。详见 §4-F2 终判表 |
 | **agint-session-source** | — | **E（原判 H-越界 · 2026-11-02 改判）** | 会话文件发现唯一入口（候选名表 + 后缀兜底）。其 `readEvents()` 的 upstream 分支**有真实调用方**（`agint-dream` / `agint-tool-stats` 的语义消费）⇒ 既不是空转，也不是越界 |
@@ -113,9 +111,7 @@
 | agint-family-panel | 0.8.0 | C | 家族面板（呈现） |
 | agint-mascot | 0.1.0 | C | 桌宠状态源（呈现） |
 | agint-voice-hotkey | 0.2.5 | **C（与宿主重复）** | 自建热键/录音/SSE ⇒ dsh 已有 `dsh-experimental-client-ui-voice-input` 与 `dsh-voice-mode` |
-| agint-restart | 0.9.3 | C | 重启闭环与控制面（宿主运维外壳）；挂起补投改挂 `agent/created` |
 | agint-update-check | 0.1.0 | C | 更新检测与部署控制面（宿主运维外壳）。**REMOVED（2026-11-18 老板拍板撤挂，代码保留）** |
-| agint-shutdown-trace | 0.1.0 | C | 记录 AGINT 插件与 effect 清理耗时；只观测 Cordis 生命周期，不替代宿主关机逻辑 |
 | agint-budget-prior | 0.1.1 | E | 预算先验：把「这类任务过去花了多少」沉淀为该指纹的成本/质量先验，下一轮同类请求按先验选档位（经验沉淀 → 决策改进，属进化层）。**消费宿主原语而非自建**：`session/event`（turn/step/usage）、`agent/inbox/inserted`、`agent/pre-step`、`agent.model.select()`；不自读会话日志、不自建 token 计量、不自建调度。2026-12-02 新增时按本节判据裁决；v0.1.1 补两条边界：子代理默认不读不写（省钱逻辑不得改自我进化）、`blocked` 是 pre-step 策略拦截不计模型失败。 |
 
 ### 2.1 挂载分组（2026-10-28）
@@ -151,10 +147,11 @@
 正靠这条链取服务。dsh 官方只在 plan-mode / compaction 那种「确实要隔离一套同名服务」
 的地方用它，不拿它当命名空间。
 
-**未挂载的顶层插件**（代码在仓、patch 未引用）：`agint-mascot`、`agint-voice-hotkey`、`agint-search-tools`、`agint-session-extract`、`agint-session-source`、`agint-quality-report`。
+**未挂载的顶层插件**（代码在仓、patch 未引用）：`agint-mascot`、`agint-voice-hotkey`、`agint-session-extract`、`agint-session-source`、`agint-quality-report`。
 其中 `agint-session-extract` / `agint-session-source` 是**被别的插件以相对路径 import 的库**（不是独立插件），不挂载是正确的。
 `agint-quality-report` 在 patch 中被刻意注释掉（VERSION v0.12.0 记为「故意不挂载」）。
-`agint-mascot` / `agint-voice-hotkey` / `agint-search-tools` 未挂载且无 import 引用 ⇒ **状态待裁决**（见 §5）。
+`agint-mascot` / `agint-voice-hotkey` 未挂载且无 import 引用 ⇒ **状态待裁决**（见 §5）。
+（`agint-search-tools` 原在此列，2026-12-08 整插件撤除，见 §5 D8。）
 
 ---
 
@@ -465,10 +462,11 @@
 | D1 | `agint-session-extract` / `agint-session-source` | A 改为消费 `ctx.sessionQuery`（F2 修法）· B 保留本地读盘并登记为「宿主格式变更风险点」 | **✅ 已完成**（commit `78da995`，2026-10-21）：4 处调用点全部迁移，session-source 新增 `readEvents()` 上游优先 + 回落出声 |
 | D2 | token 计量（F3） | A 接 `ctx.tokenMeter` 补 `avgTokenCost` 与有效进化增量的 token 项 · B 不做 | **A**（度量缺口，AGINT 核心职责）⇒ **✅ 已完成**（2026-10-26）：① `agint-tool-stats` 0.2.0 新增 `resourceWindow()` + `lib/resource-window.js`（口径：任务=(sessionId,turn)、完成=组内全 ok、token 只累加测得值并给覆盖率）；② `agint-quality-eval` 0.4.0 新增 `lib/effectiveDelta.js` + `effectiveDelta()` + Phase 3 接入（fail-closed：token 覆盖率 <0.5 ⇒ `unknown`，不回退半步）；③ `agint-quality-policy` 0.9.0 消费它：`ineffective` ⇒ AUTO_DEPLOY 封顶 PENDING_REVIEW（宪法 §5.3 首次真正生效）。生产取证：412/4746 行带 token 值、累计 437,957 tokens、`avgTokenCost`=1068（非 null）。测试 30 条（tool-stats 9 + eval 16 + policy 5），其中 ⛔ 阴性对照 13 处（口径放宽/门槛调松即变红）。**残余**：口径是压力差非 billing 级计费 ⇒ `docs/known-limitations/token-cost-not-billing-grade.md` |
 | D3 | `agint-voice-hotkey` | A 归档，改用 dsh 语音输入 · B 保留自建 · C 保留但登记为与宿主重复 | **A**（少一个真相源） |
-| D4 | `agint-mascot` / `agint-search-tools` 未挂载 | A 挂载 · B 归档 · C 保持未挂载并登记 | **C**（老板 2026-10-21 拍板「保持」）⇒ 状态不变，仅登记 |
+| D4 | `agint-mascot` / `agint-search-tools` 未挂载 | A 挂载 · B 归档 · C 保持未挂载并登记 | **C**（老板 2026-10-21 拍板「保持」）⇒ 状态不变，仅登记。**后续（2026-12-08）**：`agint-search-tools` 不是挂载与否的问题，而是整插件撤除，见 D8；`agint-mascot` 状态不变 |
 | D5 | `agint-cron` 自写 5 字段 cron 解析 | A 复用 dsh 调度原语 · B 保留（解析器已稳定） | **A**（老板 2026-10-21 拍板「复用 dsh ctx.schedule」）⇒ **✅ 已完成**：时刻计算改走上游 `dsh-schedule` 规则引擎（`canonicalizeCronExpression` + `createCronScheduleRecord` + `resolveCronOccurrence`），自研实现降为回落层 |
 | D6 | `agint-mount` 取 `ctx.get('dshHome')`（F6） | A 改走 `process.env.DSH_HOME` · B 保留 | **A**（改动 1 行，无行为变化）⇒ **✅ 已完成**（代码 2026-10-21；门禁 2026-10-26）：`lib/index.js` 与 `src/index.ts` 均已改为 `process.env.DSH_HOME`（profile 名仍走真实存在的 `profileContext`），注释留证说明为什么那两个键不存在；并新增边界门禁规则 `host-service-key-selfinvent`（`bin/check-boundary.mjs`）—— 谁把 `ctx.get('dshHome'\|'profilesDir')` 写回来就 exit 1（阴性对照实测：注入旧写法 ⇒ 红，还原 ⇒ 绿） |
 | D7 | 提案批准后由 **dsh 自动化任务**执行（2026-11-17 拍板接 `ctx.schedule`） | A 保留并让 dsh 任务当执行器 · B 保留为兜底触发器 · C 删桥，执行权归 `agint-executor` | **C**（2026-12-01 老板拍板「删桥」）⇒ **✅ 已完成**：删除 `agint-evolve/lib/schedule-bridge.js`、配置项 `scheduleBridge`、`cordis.patch.yml` 对应块与 2 个测试文件。**推翻 A/B 的实测依据**：① 那条任务到点只是拉起一个 agent 会话再调回 `executor.runNow()` → `tick({force:true})`，`force` 会**穿透环境熔断**（`lib/index.js` tick 开头那条 `opts.force !== true` 判据）；② 一次点火 = 一个完整会话（提案 `13f175ba` 实测：拿到 already-running 后又查 21 次工具、约 7.3 万输入 token、11 分钟）；③ 它按「一条提案一个定时器」建模，够不到 tick 的前四段队列不变量（收敛悬案 / 回收孤儿 / 补排队 / 根因回填），**问错了对象**而非慢；④ 「在 dsh 面板暂停任务」不阻止执行（`e1abc14c` 任务 paused、投递 0 次，执行行仍于 13:16:15Z 起跑并失败）——一个照做无效的按钮比没有按钮更伤。执行权收归 executor 15s 轮询（唯一时钟），可见性归 family-panel。`dsh-schedule` 的投递语义仍见 F7 |
+| D8 | 4 个插件「宿主已覆盖 / 自重复 / 运维层取代」 | A 撤除 · B 保留 | **A（2026-12-08 老板拍板「agint 要做 dsh 没做的事」）⇒ ✅ 已完成**：撤除 `agint-shutdown-trace`、`agint-verify-tools`、`agint-search-tools`、`agint-restart`（目录 + patch/preset 挂载行 + 工具行 + 分组表 + 豁免，一次清干净）。逐个判据：① shutdown-trace 只写 jsonl、不 provide 服务、仓内零消费者，宿主 `dsh-otel` + `dsh-session-telemetry-otel` 已覆盖生命周期时序；② verify-tools 8 个工具全是 preset 同名工具的转发，而 `--dump-config` 实测 `selectedDefault: agint`，跨 preset 保险无场景；③ search-tools 的 `agint_search` 是 memory+wiki 的 naive union（自承无排序），两源各有独立工具；④ restart 的 request.json+respawn 是**第二启动主**，重启已收口 systemd 单元 + `dsh-up`，`agint-mount` 的 4 态回滚自带 sentinel lease 降级。**保留判据（为什么其余 42 个不动）**：宿主长的是原语（调度/压缩/会话检索/审批），AGINT 长的是领域闭环；8 个"看着能撤"的实测缺补跑、`listSessions`、per-tool 计量、规则 DSL、记忆原语。体检报告：`宿主覆盖度-可撤清单-20261208.md`。**回滚**：`git revert` 本次提交 + `./install/redeploy.sh` |
 
 ---
 
@@ -522,7 +520,7 @@ compare API 显示 1925 提交 / 300 文件）。本机包树内**没有**变更
 | 硬编码上游私有格式 | 10 | 会话文件名表另有 2 份副本（dream 已修，`session-extract` 仍持正则）；至少 10 处手搓 `DSH_HOME \|\| homedir()/.dsh`（上游有 `dsh-home-paths`）。⚠️ **provider/model 硬编码 4 份已于 2026-11-15 收敛**：5 个调 LLM 的插件统一「显式入参 > `agentDefaultModel.currentSelection()` > 离线兜底常量」，兜底值由 `bin/check-llm-selection-parity.mjs` 与宿主 profile 的 `llm-pi-ai.providers.*.models[].id` / `reasoningEfforts` 静态对拍（纳入 `bin/plugin-check.sh` 阻断位）。仍不自建 LLM provider 配置：L-宿主归属不变 |
 | 重复造轮子 | 7 | 会话发现 4 处自建 vs `sessionQuery`；技能枚举 3 处 vs `skills.list()`；插件挂载/清单 vs `pluginManager`/`pluginInventory`；手搓 UserMessage vs `dsh-llm.createUserMessage` |
 | 越界侵入框架层 | 7 | 改写上游源码（已退役）；自带并锁死一份 dsh 运行时（门禁对着副本不是宿主）；直接写 dsh 的 `cordis.patch.yml`；沙箱缺席时默认在宿主进程内跑被测代码（`allowInProcessFallback` 默认 `true`） |
-| 软依赖静默降级 | 9（含 1 正例） | `agint-quality-policy` 明确注释「memory 不可用 → 静默跳过」；`agint-search-tools` 依赖缺失 ⇒ 工具根本不注册、无日志；`agint-evolve` 同文件两套缺席标准（memory 缺席则键消失，oracle 缺席则 null） |
+| 软依赖静默降级 | 8（含 1 正例） | `agint-quality-policy` 明确注释「memory 不可用 → 静默跳过」；`agint-evolve` 同文件两套缺席标准（memory 缺席则键消失，oracle 缺席则 null）；`agint-search-tools` 那处（依赖缺失 ⇒ 工具根本不注册、无日志）已随 2026-12-08 撤插件消失 |
 
 ### 8.3 两条需要单独记住的判断
 

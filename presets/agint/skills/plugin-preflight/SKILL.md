@@ -113,10 +113,10 @@ tar tzf <上面那个 tar> | grep -c '^agint-[^/]*/$'   # 应等于 bundle 位 a
 **重启按场景分三条路，别混用：**
 
 - 常态（改了仓库源码 / preset / patch）：`./install/redeploy.sh`——铺部署位 + 核验 + 重启一条命令，约 55s
-- 只重启不动文件：`restart_request` 工具（agint-restart v0.2.0+）——三重护栏（confirm + 冷却期 + 熔断）、dryRun、`--no-open`、sideEffect 回报
+- 只重启不动文件：`systemctl --user restart dsh-web.service`（或 `dsh-up`）——2026-12-08 起 agint-restart 插件已撤除，重启不再由进程内 respawn 承担
 - 崩了倒序回滚：`bin/safe-update.sh rollback <TS>`——快照与回滚是它唯一的职责
 
-崩了就 `plugin → patch → preset` 倒序回滚（详见 `docs/operations/safe-update-sop.md`）。**Windows Git Bash 缺 ss / pgrep，`bin/safe-update.sh restart` 那条路径仍不可靠——Windows 上走 `restart_request`**；Linux 可用。重启后验收用 `restart_status` 的时间戳差而不是 sentinel.lease（后者部分机器不生成），红线 <30s。
+崩了就 `plugin → patch → preset` 倒序回滚（详见 `docs/operations/safe-update-sop.md`）。Linux 上 `bin/safe-update.sh restart` 可用；重启后验收看 `systemctl --user show dsh-web.service -p MainPID` 有没有换代 + `curl` 端口就绪，红线 <30s。
 
 ## 输出契约
 

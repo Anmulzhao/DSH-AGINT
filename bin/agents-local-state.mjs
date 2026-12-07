@@ -120,9 +120,9 @@ function probe() {
   //
   // ⛔ 2026-10-29：分母必须是**真比对过**的数，不能拿插件总数当分母。
   //   本机 43 个插件里只有 36 个有 lib/index.js（agint-quality、agint-quality-contract、
-  //   agint-quality-eval、agint-quality-report、agint-search-tools、agint-session-extract、
-  //   agint-session-source 这 7 个没有），旧写法渲染成「43/43 个插件 lib/index.js 哈希一致，
-  //   无漂移 ✅」⇒ 7 个从未参与比对的插件被算进了「已校验」的分母。
+  //   agint-quality-eval、agint-quality-report、agint-session-extract、
+  //   agint-session-source 这 6 个没有；agint-search-tools 已于 2026-12-08 撤除），旧写法渲染成
+  //   「43/43 个插件 lib/index.js 哈希一致，无漂移 ✅」⇒ 6 个从未参与比对的插件被算进了「已校验」的分母。
   //   一个口径没定义的 ✅ 比没有检查更危险 —— 它会替掉人肉排查（本仓技能 check-soundness 的命题）。
   const drift = [];
   let compared = 0;

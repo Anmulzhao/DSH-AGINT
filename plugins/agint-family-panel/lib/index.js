@@ -201,15 +201,16 @@ const EXTERNAL_PRESET_IDS = ['agint-blockchain-preset', 'agint-investor-preset',
 
 const FAMILY_GROUPS = [
   { id: 'preset', label: 'AGENT预设', members: ['agint-preset', ...EXTERNAL_PRESET_IDS] },
-  { id: 'memory', label: '记忆与知识', members: ['agint-memory', 'agint-wiki', 'agint-memory-provider', 'agint-search-tools'] },
+  { id: 'memory', label: '记忆与知识', members: ['agint-memory', 'agint-wiki', 'agint-memory-provider'] },
   { id: 'governance', label: '调度与治理', members: ['agint-cron', 'agint-rules', 'agint-metrics', 'agint-tool-stats', 'agint-budget-prior'] },
   { id: 'evolution', label: '反思与进化', members: ['agint-dream', 'agint-evolve', 'agint-evolution-memory', 'agint-diagnosis', 'agint-curriculum', 'agint-evolution-driver'] },
   { id: 'quality', label: 'D-QAF 质量层', members: ['agint-quality', 'agint-quality-contract', 'agint-quality-policy', 'agint-quality-sdk', 'agint-quality-static', 'agint-quality-sandbox', 'agint-quality-eval', 'agint-quality-report'] },
   { id: 'closed-loop', label: '进化闭环引擎', members: ['agint-mutator', 'agint-population', 'agint-abtest', 'agint-mount'] },
   { id: 'execution', label: '自进化执行层', members: ['agint-skill-autocreate', 'agint-curator', 'agint-skill-graph', 'agint-trajectory', 'agint-compress-guard'] },
   { id: 'infra', label: '观测与基础设施', members: ['agint-self-model', 'agint-event-bus', 'agint-session-extract', 'agint-ov-strategy', 'agint-input-gateway', 'agint-aesthetic-oracle', 'agint-family-panel'] },
-  // 宿主生命周期：重启与终止是同一件事的两头，并排放才看得出对偶。
-  { id: 'host-lifecycle', label: '宿主生命周期', members: ['agint-restart', 'dsh-kill-switch'] },
+  // 宿主生命周期：原为「重启 + 终止」对偶；2026-12-08 撤除 agint-restart（重启收口到
+  // systemd 单元 + dsh-up），本组只剩终止开关 dsh-kill-switch。
+  { id: 'host-lifecycle', label: '宿主生命周期', members: ['dsh-kill-switch'] },
 ];
 
 /** Group id for rows the label map does not name. */

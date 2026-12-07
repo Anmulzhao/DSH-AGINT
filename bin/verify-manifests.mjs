@@ -18,8 +18,7 @@
  * 挂载声明才是「谁需要 manifest」的判据（2026-10-02 修订，修掉 3 处误报）：
  *   旧版对 plugins/* 做 glob，凡目录无 manifest.json 一律报警。实测 3 处全是误报 ——
  *     · agint-quality        是嵌套父容器，patch 里挂的是它的子模块，父目录本就不该有 manifest
- *     · agint-search-tools   在 cordis.patch.yml 里完全没有挂载声明
- *     · agint-session-extract 同上
+ *     · agint-session-extract 没有任何挂载声明（原同类的 agint-search-tools 已于 2026-12-08 撤除）
  *   挂载脚本（agint-mount.sh）只处理 patch 里声明过的条目，所以**没被声明的目录缺 manifest
  *   不是风险**。改为从 cordis.patch.yml 的 `name: ./plugins/...` 行反查真实挂载集合，
  *   与 v0.9.0 的 4d 冒烟门禁同一思路：条目来源必须是 patch 里的真实声明，不是目录 glob。
