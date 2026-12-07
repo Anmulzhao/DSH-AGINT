@@ -3,7 +3,10 @@
 // 锁定五条行为，且能抓住回退：
 //   1. 服务未挂载 → soft-skip（返回 skipped，不抛）—— 与其它 job 同策略；
 //   2. 全部健康 → 返回 alert:false 且带上各表 used/cap 与熔断计数；
-//   3. 表**已满** → CRITICAL 且抛错（真故障：守门失效，必须让调度层记 failed）；
+//   3. reports 表**已满且已在拒收**（reportsFill.rejected>0）→ CRITICAL 且抛错
+//      （真故障：诊断落盘停摆，需清表/扩容）；**已满但尚无拒收** → 只 WARN 不抛
+//      （守门没坏，是满了没人清 —— 2026-12-08 修，原文案误指「守门失效」）；
+//      annotations/clusters 满 → 仍 CRITICAL（该域写入已停摆）；
 //   4. 表**逼近** cap（≥80%）/ 频率熔断被咬 / 调用密集 → 打 warn + 返回 alert:true，
 //      但**不抛错**（2026-10-05 老板裁定第 3 项，见下）；
 //   5. 熔断计数与占用率照旧回报在返回值里。
@@ -98,17 +101,33 @@ test('reports 恰好 79%（阈下）→ 完全静默；80%（阈上）→ warn �
   assert.equal(at.warns.length, 1);
 });
 
-test('表已满 → CRITICAL（守门失效）', async () => {
-  const { error } = await run(makeStats({ reports: 50 }));
-  assert.ok(error);
+test('表已满**且已在拒收**（reportsFill.rejected>0）→ CRITICAL，文案点明「守门正常、需清表/扩容」', async () => {
+  const { error } = await run(makeStats({
+    reports: 50,
+    reportsFill: { cap: 50, rejected: 7, lastRejectedAt: '2026-12-08T00:10:00.000Z' },
+  }));
+  assert.ok(error, '表满且真的在丢写入 → 必须抛给调度层');
   assert.match(error.message, /CRITICAL/);
-  assert.match(error.message, /守门失效/);
+  assert.match(error.message, /已拒收 7 次/);
+  assert.match(error.message, /守门本身正常/, '不得再把「表满」诬指成守门失效（2026-12-08 修）');
+  assert.doesNotMatch(error.message, /守门失效/);
+});
+
+test('表已满但**尚无拒收**（rejected 缺省/0）→ 只 WARN，不抛（守门没坏，是满了没人清）', async () => {
+  const { result, error, warns } = await run(makeStats({ reports: 50 }));
+  assert.equal(error, null, '守门正常工作不应让 job 记 failed');
+  assert.equal(result.alert, true, '必须仍能看见');
+  assert.equal(result.criticalCount, 0);
+  assert.equal(warns.length, 1);
+  assert.match(warns[0], /reports 表已满 50\/50/);
+  assert.match(warns[0], /清表或扩容/);
 });
 
 test('annotations 满同样被看见（不止盯 reports）', async () => {
   const { error } = await run(makeStats({ annotations: 200 }));
   assert.ok(error);
   assert.match(error.message, /annotations/);
+  assert.match(error.message, /需清理或扩容/);
 });
 
 test('频率熔断被咬（trips>0）→ warn + alert:true，不抛错（仍是 WARN 级）', async () => {
@@ -154,14 +173,15 @@ test('stats 缺 limits / rateGuard 时不崩（字段容错）', async () => {
  * 本条钉住 criticalCount>0 时恒抛，且错误文案只含 CRITICAL、不含 WARN。
  */
 test('WARN 与 CRITICAL 共存 → 仍抛错，且抛的是 CRITICAL 那一档', async () => {
-  const { result, error, warns } = await run(makeStats({ reports: 50, annotations: 180 }));
-  assert.ok(error, '表已满是 CRITICAL，必须抛给调度层');
+  // WARN 源：reports 45/50（90%，逼近）；CRITICAL 源：annotations 200/200（满且非 reports 表）
+  const { result, error, warns } = await run(makeStats({ reports: 45, annotations: 200 }));
+  assert.ok(error, 'annotations 表满是 CRITICAL，必须抛给调度层');
   assert.match(error.message, /CRITICAL/);
-  assert.match(error.message, /reports/);
+  assert.match(error.message, /annotations/);
   // 抛错分支不返回值（runOne 抛错时拿不到 result）—— 这是真实契约，不是缺陷。
   assert.equal(result, null, 'CRITICAL 抛出后不返回 result');
   // 两者都要留下告警输出：WARN 一条 + CRITICAL 一条
   assert.equal(warns.length, 2, 'WARN 与 CRITICAL 都必须留下告警输出');
   // 抛出的文案只含 CRITICAL 那一档，不含 WARN 文案
-  assert.doesNotMatch(error.message, /annotations/, '抛错文案只应是 CRITICAL 档');
+  assert.doesNotMatch(error.message, /逼近上限/, '抛错文案只应是 CRITICAL 档');
 });

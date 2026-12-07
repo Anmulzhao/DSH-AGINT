@@ -508,7 +508,7 @@ export const defaultJobs = [
       const WARN_RATIO = 0.8;
       // 2026-10-05（老板裁定第 3 项）：告警分两级。
       //   warnings = 提示（逼近 80% / 熔断被咬）⇒ 只记不抛，job 仍算成功。
-      //   criticals = 故障（表已满 = 守门失效）⇒ 抛，让调度层记failed。
+      //   criticals = 故障（表已满且**真的在拒收写入** / 非 reports 表已满）⇒ 抛，让调度层记failed。
       // 此前两级混在 `alerts` 里一起抛 ⇒ 纯观测任务因「逼近上限」被记 failed，污染 cron 状态。
       const warnings = [];
       const criticals = [];
@@ -524,7 +524,29 @@ export const defaultJobs = [
         const ratio = used / cap;
         usage[table] = { used, cap, pct: Math.round(ratio * 100) };
         if (used >= cap) {
-          criticals.push(`CRITICAL ${table} 表已满 ${used}/${cap}（守门本应已拦住新写入 ⇒ 守门失效）`);
+          // 「表满」不等于「守门失效」（2026-12-08 修）。
+          // 现场：reports 50/50 连续 4 天，每 30 分钟一条 CRITICAL 指着「守门失效」，
+          // 而 report() 的 cap 判据一次都没漏。真故障是「满了没人清 ⇒ 落盘停摆」，
+          // 需要清表/扩容，不是去修守门 —— 原文案把人引向错误的修法。
+          // 判据：被拒计数 > 0 才是真的丢了写入（守门在拦，且拦到了新报告）。
+          if (table === 'reports') {
+            const rejected = Number(s.reportsFill?.rejected ?? 0);
+            if (rejected > 0) {
+              criticals.push(
+                `CRITICAL reports 表已满 ${used}/${cap}，已拒收 ${rejected} 次新报告` +
+                '（诊断落盘停摆 ⇒ 需人工清表或扩容；守门本身正常）',
+              );
+            } else {
+              warnings.push(
+                `WARN reports 表已满 ${used}/${cap}（守门正常拦截，本轮尚无新报告被拒；` +
+                '但落盘随时会停摆 ⇒ 清表或扩容）',
+              );
+            }
+          } else {
+            criticals.push(
+              `CRITICAL ${table} 表已满 ${used}/${cap}（守门已拦住新写入 ⇒ 该域写入停摆，需清理或扩容）`,
+            );
+          }
         } else if (ratio >= WARN_RATIO) {
           warnings.push(`WARN ${table} 表逼近上限 ${used}/${cap}（${Math.round(ratio * 100)}%）`);
         }
@@ -555,7 +577,7 @@ export const defaultJobs = [
         // 抛错会让调度层把本job 记成 failed，污染 cron 状态并掩盖真正的 CRITICAL。
         console.warn('[agint-cron:diagnosis-watchdog] ' + warnings.join(' ｜ ') + '\n  指标 ' + JSON.stringify(summary));
       }
-      // 只有 CRITICAL 才抛：表已满 = 守门失效，是真故障，必须让调度层知道。
+      // 只有 CRITICAL 才抛：表满**且已在拒收写入**（或非 reports 表满）是真故障，必须让调度层知道。
       if (criticals.length) {
         console.warn('[agint-cron:diagnosis-watchdog] ' + criticals.join(' ｜ ') + '\n  指标 ' + JSON.stringify(summary));
         throw new Error('diagnosis-watchdog: ' + criticals.join(' ｜ '));
