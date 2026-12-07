@@ -102,6 +102,26 @@ function apply(ctx, config = {}) {
   // 并发调用会集体读到同一个 size 从而集体放行（现场 12,615 条就是这么来的）；
   // 把在途数并进判据即闭合该窗口。
   let _reportsInFlight = 0;
+
+  // 「表满被拒」计数（2026-12-08）。为什么必须单独计：
+  //   守门拦住写入 ≠ 守门失效。这两个事实混在一起报，watchdog 就会把
+  //   「表正常填满、只是没人清」误指成代码 bug。
+  //   现场：reports 50/50 自 2026-12-04 起持续 4 天，每 30 分钟一条
+  //   CRITICAL「守门本应已拦住新写入 ⇒ 守门失效」——而守门一次都没漏；
+  //   真故障是「满了没人清 ⇒ 诊断落盘停摆」，需要的是清表/扩容，不是修守门。
+  let _reportsRejected = 0;
+  let _reportsRejectedAt = null;
+  function noteReportsRejected() {
+    _reportsRejected += 1;
+    _reportsRejectedAt = nowIso();
+    // 首条 + 每 50 条打一次：既不静默，也不刷屏
+    if (_reportsRejected === 1 || _reportsRejected % 50 === 0) {
+      console.warn(
+        `[agint-diagnosis] report() 因 reports 表满被拒第 ${_reportsRejected} 次`
+        + `（cap ${LIMITS.REPORTS}）—— 诊断落盘已停摆，需人工清表或扩容`,
+      );
+    }
+  }
   /** 与调用方无关的频率熔断；超限即抛（不静默降级）。 */
   function rateGuard(where) {
     const now = Date.now();
@@ -166,6 +186,8 @@ function apply(ctx, config = {}) {
       reports: r.size,
       limits: LIMITS,
       reportRateGuard: { windowMs: RATE_WINDOW_MS, max: RATE_MAX, trips: _rateTrips, recent: _rateHits.length },
+      // 表满被拒计数：watchdog 用它区分「守门失效」与「满了没人清」（见 noteReportsRejected）
+      reportsFill: { cap: LIMITS.REPORTS, rejected: _reportsRejected, lastRejectedAt: _reportsRejectedAt },
       // sandbox.failed 自动归因链路的接通状态（state/attempts/lastError）
       sandboxSubscription: { ..._sandboxSubscription },
     };
@@ -416,6 +438,7 @@ function apply(ctx, config = {}) {
 
     const tr = await t_reports();
     if (tr.size + _reportsInFlight >= LIMITS.REPORTS) {
+      noteReportsRejected();
       throw new Error(`reports table full (cap ${LIMITS.REPORTS})`);
     }
 
@@ -460,6 +483,7 @@ function apply(ctx, config = {}) {
     _reportsInFlight += 1;
     try {
       if (tr.size + _reportsInFlight > LIMITS.REPORTS) {
+        noteReportsRejected();
         throw new Error(`reports table full (cap ${LIMITS.REPORTS})`);
       }
       await tr.put(entry.id, entry);

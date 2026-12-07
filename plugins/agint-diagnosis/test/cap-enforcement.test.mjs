@@ -149,3 +149,33 @@ test('stats() 返回真实计数（旧写法下恒为 undefined）', async () =>
   assert.equal(s.clusters, 2);
   assert.equal(typeof s.reports, 'number');
 });
+
+// ── Case 5: 表满被拒计数（2026-12-08）─────────────────────────────────
+//
+// 为什么必须计：watchdog 原本只看得见「表满了」，于是把「满了没人清」判成
+// 「守门失效」。守门坏没坏，唯一证据是**有没有新报告被拒**。
+// 现场：reports 50/50 连续 4 天，每 30 分钟一条 CRITICAL 指着不存在的 bug。
+
+test('表满被拒后 stats().reportsFill.rejected 递增（守门漏没漏的唯一证据）', async () => {
+  const { services } = makeCtx({ reports: 50 });
+  const before = await services['agint.diagnosis.stats']();
+  assert.equal(before.reportsFill.rejected, 0, '初始应为 0（还没试过写）');
+  await assert.rejects(() => services['agint.diagnosis.report']({ windowDays: 7 }),
+    /reports table full/);
+  const after1 = await services['agint.diagnosis.stats']();
+  assert.equal(after1.reportsFill.rejected, 1, '被拒一次要记一次');
+  assert.equal(after1.reportsFill.cap, 50);
+  assert.equal(typeof after1.reportsFill.lastRejectedAt, 'string');
+  // 再拒一次 → 2（计数是累计量，不是布尔）
+  await assert.rejects(() => services['agint.diagnosis.report']({ windowDays: 7 }),
+    /reports table full/);
+  const after2 = await services['agint.diagnosis.stats']();
+  assert.equal(after2.reportsFill.rejected, 2);
+});
+
+test('未满时正常写入不计「被拒」（不能把正常路径算成故障）', async () => {
+  const { services } = makeCtx({ reports: 10 });
+  await services['agint.diagnosis.report']({ windowDays: 7 });
+  const s = await services['agint.diagnosis.stats']();
+  assert.equal(s.reportsFill.rejected, 0);
+});
