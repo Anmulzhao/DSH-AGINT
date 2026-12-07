@@ -110,7 +110,12 @@ const PLUGINS = join(HOME, 'profiles', 'web', 'plugins');
       `宿主键 ${k} 变化异常（${host[k]} vs 基线 ${base.hostCounts?.[k]}）：守卫口径可能跑偏`,
     );
   assert.ok(Math.abs(Object.keys(r.provided).length - base.providedKeys) <= 2, 'provided 漂移超容差');
-  assert.ok(r.familyDirs.length >= base.familyDirs, '家族目录只增不减（新插件不应让基线变小）');
+  // 2026-12-08 改判：原判据是「家族目录只增不减」，前提是插件只会加。撤插件（D8）证伪了这个前提 ——
+  // 现在改为「与基线偏差 ≤ 2，增删都要对账重冻」，语义与上面三条计数断言一致，不放松敏感度。
+  assert.ok(
+    Math.abs(r.familyDirs.length - base.familyDirs) <= 2,
+    `家族目录数 ${r.familyDirs.length} 与基线 ${base.familyDirs} 偏差超容差（增删都要对账重冻）`,
+  );
 }
 
 console.log('v2-scan.test.mjs PASS');

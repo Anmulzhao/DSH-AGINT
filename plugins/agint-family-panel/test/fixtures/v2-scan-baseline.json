@@ -1,18 +1,18 @@
 {
   "generatedFrom": "repo plugins/ (DSH-AGINT)，agint.* 家族键口径",
-  "generatedAt": "2026-12-05T11:26:27.000Z",
+  "generatedAt": "2026-12-07T17:10:03.000Z",
   "criterion": "family-only：仅统计服务键以 agint. 开头的边；宿主键见 hostCounts，不参与断言",
   "counts": {
-    "code": 258,
+    "code": 254,
     "comment": 42,
     "umbrella": 0
   },
   "hostCounts": {
-    "code": 50,
-    "comment": 24,
+    "code": 48,
+    "comment": 22,
     "umbrella": 0
   },
-  "providedKeys": 103,
-  "familyDirs": 45,
-  "note": "2026-12-05 第九次重冻。触发原因：家族 code 键 258 vs 基线 227（净 +31，超 ±2 容差）。\n\n【归因方法】用同一份 v2-scan.js（git diff 1969d2a..HEAD 对该文件零变更，已核实）在三个工作树各扫一次，逐键比对：冻结参照 1969d2a（2026-11-18 21:43，第八次冻结当轮 commit，worktree D:/DSH/_wt-scanfreeze）、中间参照 096a93f（2026-12-01 v0.30.0，本次拉取前 HEAD，worktree D:/DSH/_wt-scanbase）、当前 HEAD c8b62b2（含 family-panel 测试未提交改动，均为测试文件，零新增 agint.* 引用）。\n\n【三段计数】1969d2a = 227/41/0，providedKeys 102，familyDirs 43 —— 与第八次冻结记录逐字一致，说明基线与当前扫描器口径同源，本次是真实结构增长而非口径漂移。096a93f = 256/41/0，102，44 ⇒ +29 发生在 11-18 → 12-01，早于本次拉取。HEAD = 258/42/0，103，45 ⇒ 本次拉取的 50 个提交只再 +2 code / +1 comment。\n\n【+29 的分布（227 → 256）】agint-cron +26、agint-quality-policy +2、agint-evolution-driver +1。cron 的 +26 拆两段：17 条是已有 17 个键因行形态变化被计两次 —— 新挂载清单写成 'agint.x': ctx.get('agint.x')，同一行的键字面量与实参各命中一次（lib/index.js:417 起共 23 行形如该形态），不是新边；另 +9 是真实新增键 agint.abtest(+2)、agint.population.stats(+2)、agint.eventBus.publish(+3)/subscribe(+1)/inspect(+1)，对应 abtest observe job 与 population 变体清单接线。quality-policy +2、evolution-driver +1 为真实服务引用，两侧逐键比对无删边。\n\n【+2 的分布（256 → HEAD）】agint-budget-prior +1（新插件首条家族边）、agint-executor +1；comment +1 记在 agint-diagnosis。均出自本次拉取的 50 个提交，无一行来自 ov-strategy 改动。\n\n【providedKeys 102 → 103 / familyDirs 43 → 45】familyDirs：11-18 → 12-01 新增 agint-shutdown-trace（未新增 provided 键），本次拉取新增 agint-budget-prior（新增 1 个 provided 键）。两个新目录均为已挂载插件，非误建目录。\n\n【hostCounts 40 → 50（code）、23 → 24（comment）】非 agint. 前缀引用增长，按既定口径只报不拦 (容差 ±40)。\n\n【遗留观察，不阻塞】'agint.x': ctx.get('agint.x') 的行形态使同一行同一边被计两次，属计数口径的重复计入，非边本身增加。本轮只重冻数值、不改扫描器（去重会改变历史基线的可比性，需单独立项并重算全部历史参照）。\n\n【口径未变】family-only 判据、±2 容差、宿主键只报不拦，三条一字未改 —— 本轮只重冻数值。探针：C:/Users/Administrator/AppData/Local/Temp/scan-probe.mjs（参数为仓库根）。"
+  "providedKeys": 101,
+  "familyDirs": 42,
+  "note": "2026-12-08 第十次重冻（首次「减少」方向）。触发原因：code 家族键 254 vs 基线 258（净 -4，超 ±2 容差），familyDirs 42 vs 45。\n\n【为什么减少】老板 2026-12-08 拍板撤除 4 个插件：agint-shutdown-trace / agint-verify-tools / agint-search-tools / agint-restart（判据见 docs/capability-boundary.md §5 D8 与 宿主覆盖度-可撤清单-20261208.md）。\n\n【逐项对账】-4 code 边：agint-verify-tools 转发 agint.cron / agint.selfModel（撤后 -2 边）、agint-search-tools 取 agint.memory / agint.wiki（-2 边）；agint-shutdown-trace 零家族键、agint-restart 无跨插件 get（其 agint.restart 是 provide，不计入边）。providedKeys 103 → 101：agint.restart 的 2 个根键（agint.restart / agint.restart.status）随插件消失，其余三个插件不 provide 服务。familyDirs 45 → 42：删 4 个目录，同时 agint-quality 嵌套子目录口径不变（45 是 12-05 口径下的 46 个 agint-* 去掉 agint-quality 父目录）。hostCounts 50 → 48（code）、24 → 22（comment）：这 4 个插件里 verify-tools / restart 各含少量宿主键引用，撤后同减；宿主键只报不拦，变化不影响断言。\n\n【口径变化】familyDirs 断言由「只增不减」改为「与基线偏差 ≤ 2，增删都要对账重冻」——原判据假设插件只增不删，本次撤插件证伪；保留 ±2 容差与「family-only」口径，其余三条一字未改。"
 }

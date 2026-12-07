@@ -278,9 +278,11 @@ describe('豁免机制', () => {
     assert.equal(report.dualCopy.mirrorMissing.length, 0, `镜像位缺失：${report.dualCopy.mirrorMissing.join(', ')}`);
   });
 
-  test('域豁免生效：agint_search 不计入 DEAD', () => {
-    const dead = report.domains.neverEnergized.map((d) => d.domain);
-    assert.ok(!dead.includes('agint_search') || report.domains.neverEnergized.find((d) => d.domain === 'agint_search')?.exemption);
+  test('域豁免生效：带 exemption 的域不出现在 DEAD 里', () => {
+    // 原断言锚在 agint_search 上；该插件 2026-12-08 已撤除，改为对任意带豁免的域成立。
+    const dead = report.domains.neverEnergized.filter((d) => !d.exemption).map((d) => d.domain);
+    const exempt = report.domains.neverEnergized.filter((d) => d.exemption).map((d) => d.domain);
+    assert.ok(exempt.every((d) => !dead.includes(d)), `豁免域仍被计入 DEAD：${exempt.filter((d) => dead.includes(d)).join(', ')}`);
   });
 });
 

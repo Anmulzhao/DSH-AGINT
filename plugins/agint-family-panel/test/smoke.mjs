@@ -256,18 +256,23 @@ for (const [label, id] of [['同前缀的另一个 bundle', 'dsh-twin-preset'], 
   assert.equal(p.hostRowCount, 2, `${label} 仍计入 host roster`);
 }
 
-const restartCtx = makeCtx({ entries: [row('agint-restart'), row('agint-self-model')] });
-apply(restartCtx, {});
-const restartPayload = JSON.parse((await callRoute(restartCtx)).body);
-assert.ok(
-  restartPayload.groups.find((g) => g.id === 'host-lifecycle').members.some((m) => m.id === 'agint-restart'),
-  'agint-restart 归入宿主生命周期组',
+// 2026-12-08 撤除 agint-restart / agint-search-tools：分组表不得再认领它们。
+// 这两个 id 万一又出现在 roster 里（旧部署位/别的 preset），必须落「未归类」而不是被
+// 悄悄塞回某个组 —— 否则面板会继续给已下线的插件留位置。
+const goneCtx = makeCtx({ entries: [row('agint-restart'), row('agint-search-tools'), row('agint-self-model')] });
+apply(goneCtx, {});
+const gonePayload = JSON.parse((await callRoute(goneCtx)).body);
+assert.equal(
+  gonePayload.groups.find((g) => g.id === 'host-lifecycle').members.some((m) => m.id === 'agint-restart'),
+  false,
+  'agint-restart 已下线，不再归入宿主生命周期组',
 );
 assert.equal(
-  restartPayload.groups.find((g) => g.id === 'infra').members.some((m) => m.id === 'agint-restart'),
+  gonePayload.groups.find((g) => g.id === 'memory').members.some((m) => m.id === 'agint-search-tools'),
   false,
-  '同一行不会同时出现在两组（分组表重复列会导致重复计数）',
+  'agint-search-tools 已下线，不再归入记忆与知识组',
 );
+assert.equal(gonePayload.unmappedIds.length, 2, '两个已下线 id 落未归类，不冒充活插件');
 
 // ── 15. v2 路由（0.2.0）────────────────────────────────────────────
 {

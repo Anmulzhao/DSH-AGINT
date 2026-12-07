@@ -223,7 +223,7 @@ test('★ 父容器 agint-quality 本身不算挂载，子模块才算（修掉�
 
 test('挂载集合不含未在 patch 声明的目录', () => {
   const m = loadMountedPluginDirs();
-  for (const d of ['agint-search-tools', 'agint-session-extract']) {
+  for (const d of ['agint-session-extract']) {
     assert.ok(!m.dirs.has(d), `${d} 无挂载声明，不该出现在挂载集合里`);
   }
 });
@@ -259,9 +259,10 @@ test('★ 真实仓库：MANIFEST_MISSING 为 0（3 处旧报已确认为误报�
     0,
     `MANIFEST_MISSING 应已归零，仍报：${JSON.stringify(kinds)}`,
   );
-  // 3 个曾误报的目录必须落进「不校验」而不是被静默吞掉
+  // 2 个曾误报的目录必须落进「不校验」而不是被静默吞掉
+  // （原第三项 agint-search-tools 于 2026-12-08 整插件撤除，不再存在于目录里）
   const noted = j.notes.map((n) => n.plugin);
-  for (const d of ['agint-quality', 'agint-search-tools', 'agint-session-extract']) {
+  for (const d of ['agint-quality', 'agint-session-extract']) {
     assert.ok(noted.includes(d), `${d} 应被标注为「未挂载，不校验」，而不是消失在输出里`);
   }
 });
