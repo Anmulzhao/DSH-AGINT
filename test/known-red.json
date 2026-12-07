@@ -4,6 +4,38 @@
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
+      "file": "plugins/agint-evolution-driver/test/outcome-measurer.test.mjs",
+      "test": "E3: 裸工作树 + 测试文件引裸包名 ⇒ 拒测（实测的 23/123 假基线就是这么来的）",
+      "disposition": "env",
+      "reason": "run-tests 自伤：它把 tmpdir 定在 join(repoRoot,'.tmp-test','run-*')（bin/run-tests.mjs:428），而本用例用 mkdtemp(tmpdir()) 在 TMPDIR 下造「根上没有 node_modules 的裸仓库」（outcome-measurer.test.mjs:412，withNodeModules:false）。从 .tmp-test/run-*/agint-outcome-* 上溯 4 层即仓库根，run-tests 的 ensureDependencyLinks 刚在 <repo>/node_modules 建了 zod 软链 ⇒ 裸名 zod 解析成功 ⇒ 被判成「依赖可用」而不是 TEST_DEPS_MISSING。2026-12-07 复现：TMPDIR=<repo>/.tmp-test/run-x 时必红，TMPDIR 在仓库外时全绿；HEAD 版同样红（非本次适配引入）。修法：把 run-tests 的 tmpRoot 挪到仓库外（如 os.tmpdir 之外的持久大盘），或本用例造裸仓时显式隔离祖先 node_modules。",
+      "owner": "",
+      "since": "2026-12-07"
+    },
+    {
+      "file": "plugins/agint-evolution-driver/test/outcome-measurer.test.mjs",
+      "test": "E3c: 相对导入拉进来的 lib 引裸包名 ⇒ 照样拒测（不许靠只看测试文件蒙混过关）",
+      "disposition": "env",
+      "reason": "与 E3 同根因：run-tests 的 TMPDIR 落在仓库内，<repo>/node_modules/zod 软链让裸包名可解析，裸仓于是不再被判零依赖。2026-12-07 与 E3 一并复现，HEAD 版同红。",
+      "owner": "",
+      "since": "2026-12-07"
+    },
+    {
+      "file": "plugins/agint-skill-autocreate/test/aggregator-cross-session.test.mjs",
+      "test": "真实回放：~/.dsh/storages/agint_tool_stats.jsonl（若存在）",
+      "disposition": "known-red",
+      "reason": "断言读的是**生产运行数据** ~/.dsh/storages/agint_tool_stats.jsonl，不是测试夹具。用例断言 primary(446) 严格多于 off(488)，而实际 primary 比 off 少 8.6% —— 差异随真实调用分布漂移，数据一变断言就失效。这是「测试与生产数据区未隔离」（AGENTS.md 交付清单第 10 条）的存量欠账，不是聚合逻辑坏了：聚合器自身的合成样本用例全绿。修法：改为固定夹具快照，或把这条降级为 info 报告不回判。",
+      "owner": "",
+      "since": "2026-12-07"
+    },
+    {
+      "file": "bin/check-dsh-compat.test.mjs",
+      "test": "判据版本锚定宿主 asar 的 dsh 运行时，不是仓内副本",
+      "disposition": "env",
+      "reason": "本机是 npm/CLI 安装的 dsh（~/.nvm/.../node_modules/@deepseek-ai/dsh），没有 Electron resources/app.asar，findHostAppAsar() 返回 null ⇒ judgeSource 回落为「仓内副本（未找到宿主，判据回落）」，用例断言 judgeSource 必须指向宿主 asar 因而恒红。check-dsh-compat.mjs 本身对此已正确降级为 info `host-version-not-applicable`（明说「这是形态不同，不是缺失」）。2026-12-07 实测：改动前后均红（基线 9 pass/1 fail），非本次适配引入。在装 Electron 桌面版 dsh 的机器上应转绿。",
+      "owner": "",
+      "since": "2026-12-07"
+    },
+    {
       "file": "bin/attribute-eval-fails.test.mjs",
       "test": "只读纪律：归因过程不改任何文件",
       "disposition": "known-red",
