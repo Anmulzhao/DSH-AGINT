@@ -104,6 +104,50 @@ agint-cron 监听 dsh 内部的 tick 事件（通过 `@deepseek-ai/cordis-plugin
 - ✗ 没改官方 preset（`@deepseek-ai/dsh/config/agent-presets/{code,cordis,minimal,standard}`）
 - ✗ 没绕过 dsh 的 sandbox / approval / 任何安全门
 
+## 升级契约：dsh 0.2.3-alpha 段的三个「禁止开启」（2026-12-07）
+
+来源：`dsh-0.2.3-alpha.4-变更分析与AGINT适配方案-20261207.md`（工作区根）。这三项在
+`OPTIONAL_BUNDLES` 里、面板可一键开，但**本机 / 生产一律禁止开启**。理由不是「保守」，
+而是每一条都会让 AGINT 的**某个安全断言静默失效**（不是报错，是失效）。
+
+| 能力 | 面板位置 | 开了会怎样 | 判据入口 |
+|---|---|---|---|
+| `session-auto-resume`（`ctx.sessionAutoResume`） | `OPTIONAL_BUNDLES`，可一键开 | 与 `agint-restart` **语义冲突**：宿主的是「恢复卡片 + 恢复队列，把会话拉回来继续跑」，AGINT 的是「投一条纯状态消息，由 agent 自主决定」。两套都开 = 双唤醒，正好撞 2026-09-10 复盘过的「唤醒→重执行→又重启」自维持环 | `status().signals` 里查不到这个 bundle 行 ⇒ 正常 |
+| `tool-environment` / `change_host` | 不是 bundle，要手写组合行 | AGINT 46 个插件全按「本机」写死（读 `$DSH_HOME/storages`、spawn 本地进程、直读本地 sessions）。开远程环境 = **所有工具 `ENVIRONMENT_UNSUPPORTED`**；更关键的是这些失败**发生在 `tools/pre-execute` 之前** ⇒ `agint-rules` 的安全审计/deny **根本看不到这些调用**（不是「被拦了」，是「没进管线」） | `--dump-config` 里不得出现 `tool-environment` 行；工具面里不得出现 `change_host` |
+| `dsh-session-persistence-sqlite` | 可选后端，默认 JSONL | AGINT 所有**直读** `sessions/**/session*.jsonl(.zstd)` 的工具全瞎：`agint-session-source`、`agint-dream/lib/sweep.js`、`agint-tool-stats`、`agint-compress-guard`、`bin/session-integrity.mjs` | `$DSH_HOME/sessions` 下仍有 `*.jsonl.zstd` ⇒ 正常 |
+
+### 同段另外两条「会被自动处理、别手抢」的事实
+
+**① 退役 bundle 会被宿主自己摘掉并改写 `package.json`（设计行为，不是数据损坏）**
+
+`@deepseek-ai/dsh-official-bundles` 导出 `RETIRED_BUNDLES`（**Set**，不是数组也不是对象），
+`dsh-app-boot` 加载 profile 时按它把 bundle 从 `dsh.profile.bundles` 删掉**并重写
+`profiles/<p>/package.json`**。
+
+- ⛔ **不要手删**，也不要因为「`package.json` 被改了」就判定数据损坏。
+- ⛔ **不要抄名单**：实测（2026-12-07，本机 dsh 0.2.2-rc.5）`RETIRED_BUNDLES` 只有
+  `@deepseek-ai/dsh-experimental-schedule-bundle` 与
+  `@deepseek-ai/dsh-experimental-agent-team-profile` 两个成员，
+  **不含**升级指南声称已退役的 `@deepseek-ai/dsh-personalized-recommendations` ——
+  该包在 rc.5 的 `dependencies` 里、`node_modules` 里、profile 的 bundles 里都还在，20/20 可解析。
+  ⇒ 判据必须 `import('@deepseek-ai/dsh-official-bundles')` 取集合本身（见 `bin/check-dsh-compat.mjs`
+  的 E 项 `checkProfileBundles`），照文档或抄清单都会错。
+- ✅ 升级后确认启动日志里**没有** `skipping profile bundle ... personalized-recommendations`；
+  预期 `profiles/<p>/package.json` 被宿主改写**一次**（那是设计行为）。
+- ✅ `propose_action` 随该包一起消失。2026-12-07 实测：仓库 `plugins/presets/bin/docs/install` 与
+  部署位 `.agint-bundle/` 均 **0 命中**，无需清理。
+
+**② 新会话可能没有 `session/end-seed`（0.2.3-alpha.3 起）**
+
+显式空 seed 且无 fork lineage 的新会话不再在 seq 0 追加 `session/end-seed {}`，之后每个
+事件的 `seq` 都小 1。**实测（2026-12-07，本机 925 份活日志）**：含 `end-seed` 的 **0** 份，
+首事件是 `agent-preset/selected` 或 `permission/preset`，seq 全部严格 0..n-1。
+⇒ 任何读取器**不许**假设「首事件是 end-seed」，也不许假设「有 end-seed」。
+判据已落在 `bin/session-integrity.mjs` 的 `validateEventSequence` / `validateSessionHeader`
+（首事件类型不受约束；seq 必须从 0 连续；end-seed 出现时 payload 必须是对象），
+并有变异测试钉住（退回旧假设 ⇒ 11/17 红）。另：seed 标志在 **header 顶层 `isSeeded`**，
+不是 `meta.isSeeded`（实测 header 根本没有 `meta` 对象）。
+
 ## D-QAF 安全边界（与 dsh 集成侧）
 
 `docs/security-boundary.md` 给出完整硬约束清单。下表只列**与 dsh 集成相关的部分**——AGINT 自身的安全红线由 dsh 的 `sandbox_permissions` 机制兜底：
