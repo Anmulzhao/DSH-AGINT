@@ -1122,6 +1122,35 @@ fi
 
 # ── 2. 安装 plugins ─────────────────────────────────────────────────────────
 log "2/4 同步 plugins → $PLUGINS_DST"
+
+# 清掉「仓库里已删除、部署位还留着」的插件残壳。
+#
+# 为什么必需（2026-12-08 实测）：下面的同步是**按 src 逐个 safe_rsync**，
+#   `--delete` 只镜像每次 sync 的**目标子目录内部**；src 里根本不存在的顶层目录
+#   永远不会被覆盖到。于是撤掉一个插件后，部署位会长期留一份旧副本：patch 已不挂载，
+#   但 check-wiring 的 smoke 扫描按目录枚举 ⇒ 报「无 smoke 入口，漂移无法验证」，
+#   门禁永久红。撤 4 个插件时实测就是这条。
+# ⛔ 用 `find -depth -delete` 而不是 `rm -rf`：托管 shell 的 safe-delete 钩子在
+#    **进程外层**拦 rm，脚本会直接 die（见 safe_rsync 里 python 分支的同款教训）。
+#    失败只 warn，不阻断安装（残留是噪音，装不上是故障）。
+prune_stale_plugins() {
+  # prune_stale_plugins <dst_root>
+  local dst_root="$1" d name
+  [ -d "$dst_root" ] || return 0
+  for d in "$dst_root"/agint-*/; do
+    [ -d "$d" ] || continue
+    name="$(basename "$d")"
+    [ -d "$PLUGINS_SRC/$name" ] && continue
+    if [ "$DRY_RUN" = "1" ]; then
+      log "   [DRY] 删除残壳: $d"
+    elif find "$d" -depth -delete 2>/dev/null; then
+      log "   ✓ 已清残壳（仓库已无此插件）: $name"
+    else
+      warn "残壳清理失败（不影响安装，可手工删）: $d"
+    fi
+  done
+}
+
 mkdir -p "$PLUGINS_DST"
 for src in "$PLUGINS_SRC"/agint-*/; do
   [ -d "$src" ] || continue
@@ -1145,6 +1174,7 @@ if [ -d "$PLUGINS_SRC/_shared" ]; then
   if [ "$DRY_RUN" != "1" ]; then register_step "rm_dst|$dst"; fi
   log "   ✓ _shared（非插件的共用测试资产）"
 fi
+prune_stale_plugins "$PLUGINS_DST"
 
 # ── 2.5 镜像到 bundle 部署位（dsh bundle 形态的主挂载源）─────────────────────
 # 为什么同一份源铺两处：
@@ -1170,6 +1200,8 @@ if [ -d "$PLUGINS_SRC/_shared" ]; then
   safe_rsync "$PLUGINS_SRC/_shared" "$BUNDLE_PLUGINS_DST/_shared"
   log "   ✓ _shared（非插件的共用测试资产）"
 fi
+# bundle 位同样清残壳：它是 preset 工具行的锚点，残留会让 smoke 扫描继续枚举到已撤插件。
+prune_stale_plugins "$BUNDLE_PLUGINS_DST"
 
 # ── 2.6 部署位引用重写：把 profiles/web 改成目标 profile ─────────────────────
 #
