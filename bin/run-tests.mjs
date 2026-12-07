@@ -42,7 +42,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, lstatSync, writeFileSync,
+  existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, lstatSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -309,7 +309,15 @@ export function ensureDependencyLinks(repoRoot, nodeModules) {
   // 链上之后两边口径一致）。
   for (const pkg of ['@deepseek-ai', 'js-yaml', 'zod']) {
     const dest = join(target, pkg);
-    if (existsSync(dest)) { skipped.push(pkg); continue; }
+    // ⛔ 断链必须重指（2026-12-08 实测）：软链指向 nvm 里某棵运行时树，那棵树被
+    // 归档/删除后，`existsSync(dest)` 变 false，直接 symlinkSync 会 EEXIST 抛错，
+    // 于是「所有插件裸包名解析」整片 ERR_MODULE_NOT_FOUND。用 lstat 区分
+    // 「不存在」与「是断链」：断链先 unlink 再建，才算自愈。
+    const st = lstatSync(dest, { throwIfNoEntry: false });
+    if (st) {
+      if (existsSync(dest)) { skipped.push(pkg); continue; }
+      try { unlinkSync(dest); } catch { skipped.push(`${pkg}（断链且删不掉）`); continue; }
+    }
     const src = join(nodeModules, pkg);
     if (!existsSync(src)) { skipped.push(`${pkg}（运行时里也没有）`); continue; }
     symlinkSync(src, dest, 'junction');
