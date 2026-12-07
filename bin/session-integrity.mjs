@@ -56,6 +56,7 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const SESSIONS_ROOT = process.argv.includes('--root')
   ? process.argv[process.argv.indexOf('--root') + 1]
@@ -170,6 +171,72 @@ export function validateMessageEvent(event) {
   return errs;
 }
 
+/**
+ * Sequence / first-event contract (2026-12-07, dsh 0.2.3-alpha.3+).
+ *
+ * WHY THIS IS NOT "first event must be session/end-seed"
+ * ---------------------------------------------------
+ * Up to 0.2.2-rc.5 a new session created with an explicit empty seed (`seed: []`)
+ * and no fork lineage got a `session/end-seed {}` event appended at seq 0, so the
+ * first event was effectively fixed. In 0.2.3-alpha.3 the host stopped emitting it
+ * (`docs/upgrade-guide/v0.2.3-alpha.3/session-empty-seed/guide.zh.md`), which shifts
+ * every later `seq` down by one and makes `permission-presets` treat the session as
+ * brand new.
+ *
+ * Measured on this machine (2026-12-07, 289 live logs under $DSH_HOME/sessions):
+ *   first-event types = agent-preset/selected (150) / permission/preset (139)
+ *   logs containing session/end-seed = 0
+ *   seq strictly 0..n-1 in every log
+ * So "first event must be end-seed" was never a property of the real corpus and must
+ * not be asserted. The durable invariants are:
+ *
+ *   (a) the first event may be of ANY type — we do not constrain it;
+ *   (b) `seq` runs 0,1,2,… with no gaps and no duplicates;
+ *   (c) IF `session/end-seed` is present it must be an object payload, and it is
+ *       NOT required to sit at seq 0 nor to be absent;
+ *   (d) the seed flag lives on the HEADER top level as `isSeeded` — NOT `meta.isSeeded`
+ *       (measured: 300/300 live headers carry `type: 'session'` with no `meta` object at
+ *       all, and `isSeeded` undefined). `seed` is likewise not present on the header.
+ *
+ * Returns [] if valid, else violation strings. Callers must not treat the absence of
+ * `session/end-seed` as a problem, and must not key off the first event's type.
+ */
+export function validateEventSequence(records) {
+  const out = [];
+  if (!Array.isArray(records)) return ['event list is not an array'];
+  const events = records.filter((r) => r && typeof r === 'object' && r.type !== 'session');
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.seq !== i) {
+      out.push(`seq discontinuity: expected ${i}, found ${JSON.stringify(ev.seq)} at index ${i} (type ${ev.type})`);
+      break; // one report is enough; a gap invalidates every later index
+    }
+  }
+  for (const ev of events) {
+    if (ev.type !== 'session/end-seed') continue;
+    if (typeof ev.data !== 'object' || ev.data === null || Array.isArray(ev.data)) {
+      out.push(`session/end-seed at seq ${ev.seq} must carry an object payload`);
+    }
+  }
+  return out;
+}
+
+/**
+ * Header-side half of the same contract. A header is acceptable regardless of whether
+ * it declares a seed; only a malformed `type` or a non-boolean `isSeeded` (when the
+ * field is present at all) is a problem.
+ */
+export function validateSessionHeader(header) {
+  const out = [];
+  if (!header || typeof header !== 'object' || header.type !== 'session') {
+    return ['first line is not a session header'];
+  }
+  if (header.isSeeded !== undefined && typeof header.isSeeded !== 'boolean') {
+    out.push(`header isSeeded must be boolean when present, found ${JSON.stringify(header.isSeeded)}`);
+  }
+  return out;
+}
+
 /** Locate the message object that needs repair, or null if not fixable. */
 function messageTarget(event) {
   const type = event.type;
@@ -219,19 +286,29 @@ export function analyzeFile(file) {
     frameRanges.push({ start, end: lines.length });
   });
   const violations = [];
+  const parsed = [];
   for (let i = 0; i < lines.length; i++) {
     const text = lines[i].text;
     if (!text.trim()) continue;
     let rec;
     try { rec = JSON.parse(text); } catch { violations.push(`line ${i + 1}: not valid JSON`); continue; }
+    parsed.push(rec);
     const v = validateMessageEvent(rec);
     if (v.length) violations.push(...v);
   }
+  // Sequence / header contract. Reported separately from `violations` on purpose:
+  // these are NOT repairable by this tool (it must never renumber or inject events),
+  // so they must not push a file into the rebuild path.
+  const sequenceProblems = [
+    ...validateSessionHeader(parsed[0]),
+    ...validateEventSequence(parsed.slice(1)),
+  ];
   return {
     buf, frames, frameTexts, frameRanges, lines,
     headerOnly,
     torn: tornStart !== undefined,
     violations,
+    sequenceProblems,
   };
 }
 
@@ -321,8 +398,9 @@ function main() {
       continue;
     }
     const structural = structuralProblems(info);
-    if (structural.length === 0 && info.violations.length === 0) continue;
-    report.push({ file: f, structural, info, badLines: null });
+    const seqProblems = info.sequenceProblems ?? [];
+    if (structural.length === 0 && info.violations.length === 0 && seqProblems.length === 0) continue;
+    report.push({ file: f, structural, info, badLines: null, sequence: seqProblems });
   }
 
   console.log(`sessions root : ${SESSIONS_ROOT}`);
@@ -335,6 +413,8 @@ function main() {
     if (r.readError) { console.log(`  READ ERROR: ${r.readError}`); continue; }
     for (const s of r.structural) console.log(`  [structure] ${s}`);
     for (const v of r.info.violations) console.log(`  [event] ${v}`);
+    // Sequence problems are report-only: this tool never renumbers seq or injects events.
+    for (const s of r.sequence ?? []) console.log(`  [sequence] ${s}  (not auto-repairable)`);
     if (MODE === 'dry') {
       for (let i = 0; i < r.info.lines.length; i++) {
         const t = r.info.lines[i].text;
@@ -366,6 +446,13 @@ function main() {
   for (const r of report) {
     const rel = path.relative(SESSIONS_ROOT, r.file);
     if (r.readError) { console.log(`  SKIP ${rel}: ${r.readError}`); continue; }
+    // A sequence-only finding has nothing this tool may repair: `rebuild()` leaves
+    // seq untouched and returns null, so we report it and move on rather than
+    // rewriting the file.
+    if (r.structural.length === 0 && r.info.violations.length === 0) {
+      console.log(`  SKIP ${rel}: sequence-only finding, not auto-repairable (${(r.sequence ?? []).join('; ')})`);
+      continue;
+    }
     let plan;
     try { plan = rebuild(r.info); } catch (err) {
       console.log(`  SKIP ${rel}: ${err.message}`);
@@ -410,4 +497,6 @@ function main() {
   process.exit(0);
 }
 
-main();
+// Only run the CLI when invoked directly. Importing this module (tests, other bin
+// scripts) must not scan the live sessions tree or call process.exit.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -30,6 +30,8 @@
  *   B. peer 预演  —— 用 dsh 同款规则预演 0.1.7+ 的插件兼容性校验，预测谁会被拒
  *   C. 版本漂移   —— VERSION 兼容矩阵写的 tested 版本 vs 本机实际版本
  *   D. 改名残留   —— 已知改名的包有没有残留旧名
+ *   E. profile bundle 存在性 —— 部署位 profile 声明的 bundle 是否真的可解析
+ *      （扣掉宿主 RETIRED_BUNDLES；退役包只报 info，因为它会被宿主自动摘掉）
  *
  * # 用法
  *
@@ -245,6 +247,25 @@ const RENAMED = [
     since: '0.1.1',
     why: 'RC 包已 GA 为 ptc，新版 dsh 不带旧包 → 整张 preset 拒绝挂载',
   },
+  {
+    // 2026-12-07 新增（dsh 0.2.3-alpha.3，Session 层拆包）。
+    // `@deepseek-ai/dsh-session` **作为插件行**已失效：alpha.3 起它退化为纯库
+    // （无 apply），组合里再写它会得到宿主侧一句谁都看不懂的
+    // `invalid plugin, expect function or object with an "apply" method`。
+    // 提供 `ctx.sessions` 的插件换成了 `dsh-session-store`。
+    //
+    // ⛔ 只在「name: 值」形式下才判 critical（见 checkRenames 的 level 推导）：
+    //   AGINT 大量代码/注释以「包路径」形式提到 `dsh-session/lib/...`
+    //   （`known-event-types.js` 实测仍留在该包下，并未跟着搬家），那不是插件行引用。
+    //   把这条写成全等匹配会把「读源码路径」误报成「挂载了退役插件」。
+    from: '@deepseek-ai/dsh-session',
+    to: '@deepseek-ai/dsh-session-store',
+    since: '0.2.3-alpha.3',
+    why: 'alpha.3 起 Session 层拆成四个包：dsh-session 退化为纯库（无 apply），'
+      + '提供 ctx.sessions 的插件改为 dsh-session-store；旧构造器 Session.create/'
+      + 'SessionStore.create|prepare|fork 全部删除。写在组合/patch 的 name: 值里会报 '
+      + '`invalid plugin, expect function or object with an "apply" method`',
+  },
 ];
 
 /** A 项：悬挂包名 —— referenced 但本机 dsh 里不存在。 */
@@ -391,7 +412,12 @@ function checkRenames(refs, installed) {
   for (const r of RENAMED) {
     const where = refs.get(r.from);
     if (!where) continue;
-    const stillExists = installed.has(r.from);
+    // ⛔ 2026-12-07 修：`installed` 的键是**裸名**（`dsh-session`），旧实现拿 scoped 全名
+    //   （`@deepseek-ai/dsh-session`）去查 ⇒ 恒判「本机已无此包」。实测 rc.5 装着
+    //   dsh-session@0.2.2-rc.5，却被报成「该行必然解析失败」。
+    //   后果：真改名来临时，处置建议指向错误方向（旧包其实还在）。
+    const bare = r.from.replace(/^@deepseek-ai\//, '');
+    const stillExists = installed.has(r.from) || installed.has(bare);
     // 只在注释里提到旧名 = 已适配的痕迹，不构成风险；真正写在 name: 值里才是活引用
     const level = where.critical.size > 0 ? 'critical' : 'info';
     issues.push({
@@ -402,8 +428,113 @@ function checkRenames(refs, installed) {
       since: r.since,
       files: [...where.critical, ...where.info].slice(0, 6),
       message: `仍在引用旧包名 ${r.from}（${r.since} 起已改为 ${r.to}）`,
-      remedy: r.why + (stillExists ? '；当前机器上旧包仍在，未来升级会消失' : '；本机已无此包 → 该行必然解析失败'),
+      remedy: r.why + (stillExists
+        ? `；当前机器上旧包仍在（${bare}@${installed.get(bare) ?? installed.get(r.from) ?? '?'}），未来升级会消失`
+        : '；本机已无此包 → 该行必然解析失败'),
     });
+  }
+  return issues;
+}
+
+/* ------------------------------------------------------------------ *
+ * 2.4 E 项：profile bundle 存在性（2026-12-07 新增）
+ * ------------------------------------------------------------------ *
+ * 背景：dsh 0.2.2-rc.5 的升级指南说 `@deepseek-ai/dsh-personalized-recommendations`
+ * 已被列入 `RETIRED_BUNDLES`，`dsh-app-boot` 加载 profile 时会把它从
+ * `dsh.profile.bundles` 摘掉并**重写 package.json**。
+ *
+ * ⛔ 实测纠正（2026-12-07，本机 dsh 0.2.2-rc.5）：
+ *   `RETIRED_BUNDLES` 是一个 **Set**，且此刻只有两个成员
+ *   （`dsh-experimental-schedule-bundle` / `dsh-experimental-agent-team-profile`），
+ *   **不含** `dsh-personalized-recommendations`；该包在 rc.5 的 dependencies 里、
+ *   node_modules 里都在，profile 的 20 条 bundles 也全部可解析。
+ *   ⇒ 「退役名单」必须**从宿主 import 取**，抄名单或照文档推断都会错。
+ *
+ * 判据分两级（遵守「新门禁上线第一天必须能全过：破坏性判 ERROR，其余 WARN」）：
+ *   - critical：bundle 在 profile 位、宿主树、npm 顶层三处**都**找不到，且不在
+ *     `RETIRED_BUNDLES` 里 ⇒ 启动时必然 `skipping profile bundle`，该通路消失。
+ *   - info：bundle 在 `RETIRED_BUNDLES` 里 ⇒ 宿主会自动摘掉并改写 package.json，
+ *     属设计行为，只提示「预期 profile 会被改写一次，不是数据损坏」。
+ */
+function loadRetiredBundles(dshDir) {
+  const candidates = [
+    path.join(dshDir, 'node_modules', '@deepseek-ai', 'dsh-official-bundles'),
+    path.join(path.dirname(dshDir), '@deepseek-ai', 'dsh-official-bundles'),
+  ];
+  for (const c of new Set(candidates)) {
+    try {
+      const mod = require(c);
+      const set = mod?.RETIRED_BUNDLES;
+      if (set instanceof Set) return { set, source: c };
+      if (Array.isArray(set)) return { set: new Set(set), source: c };
+    } catch { /* 试下一个 */ }
+  }
+  return { set: null, source: null };
+}
+
+/** 找 DSH_HOME 下的 profile：优先 env，其次 ~/.dsh（与 dshRootCandidates 同源推导）。 */
+function profilePackageCandidates() {
+  const out = [];
+  const homeRoot = process.env.HOME || process.env.USERPROFILE || '';
+  const dshHome = process.env.DSH_HOME || (homeRoot ? path.join(homeRoot, '.dsh') : '');
+  if (!dshHome) return out;
+  const profilesDir = path.join(dshHome, 'profiles');
+  let names = [];
+  try { names = fs.readdirSync(profilesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); }
+  catch { return out; }
+  for (const name of names) {
+    if (name === 'node_modules') continue;
+    out.push({ profile: name, file: path.join(profilesDir, name, 'package.json'), dir: path.join(profilesDir, name) });
+  }
+  return out;
+}
+
+function checkProfileBundles(dshDir, installed) {
+  const issues = [];
+  const profiles = profilePackageCandidates();
+  if (profiles.length === 0) return issues; // 没有部署位可查：不假装查过
+
+  const { set: retired, source: retiredSource } = loadRetiredBundles(dshDir);
+  // 读不到名单就不做「退役」推定 —— 否则会把正常包判成退役、或把退役包判成 critical。
+  const retiredKnown = retired !== null;
+
+  for (const prof of profiles) {
+    let pkg;
+    try { pkg = JSON.parse(fs.readFileSync(prof.file, 'utf8')); } catch { continue; }
+    const bundles = pkg?.dsh?.profile?.bundles;
+    if (!Array.isArray(bundles)) continue;
+
+    for (const name of bundles) {
+      if (typeof name !== 'string' || name === '') continue;
+      const inProfile = fs.existsSync(path.join(prof.dir, 'node_modules', name, 'package.json'));
+      const inHostTree = fs.existsSync(path.join(dshDir, 'node_modules', name, 'package.json'));
+      const inTop = fs.existsSync(path.join(path.dirname(dshDir), name, 'package.json'));
+      if (inProfile || inHostTree || inTop) continue;
+
+      if (retiredKnown && retired.has(name)) {
+        issues.push({
+          level: 'info',
+          kind: 'profile-bundle-retired',
+          profile: prof.profile,
+          package: name,
+          retiredSource,
+          message: `profile「${prof.profile}」的 bundles 仍写着已退役的 ${name}；宿主加载时会把它摘掉并重写 package.json`,
+          remedy: '不用手删（宿主会处理），但要预期 profiles/' + prof.profile + '/package.json 被改写一次 —— 那是设计行为，不是数据损坏',
+        });
+        continue;
+      }
+      issues.push({
+        level: 'critical',
+        kind: 'profile-bundle-missing',
+        profile: prof.profile,
+        package: name,
+        retiredKnown,
+        message: `profile「${prof.profile}」声明的 bundle ${name} 在 profile 位 / 宿主树 / npm 顶层三处都找不到`
+          + (retiredKnown ? '，且不在 RETIRED_BUNDLES 里' : '（且读不到宿主的 RETIRED_BUNDLES，无法排除它是退役包）'),
+        remedy: '装上该包（profile 位 npm i，或升到带它的宿主版本），或从 dsh.profile.bundles 里删掉这一行；'
+          + '否则启动日志会出现 `skipping profile bundle`，该通路静默消失',
+      });
+    }
   }
   return issues;
 }
@@ -456,6 +587,8 @@ const issues = [
   ...checkPeerCompatibility(semver, judgedVersion, installed),
   ...checkVersionDrift(judgedVersion, semver),
   ...checkRenames(refs, installed),
+  // E 项：部署位 profile 的 bundle 是否真的可解析（2026-12-07）
+  ...checkProfileBundles(dsh.dir, installed),
   // 宿主版本对照：判据已锚定宿主，此调用在桌面版恒一致；CLI 形态按形态分流
   ...checkHostVersion(judgedVersion),
 ];

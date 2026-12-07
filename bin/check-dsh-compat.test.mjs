@@ -14,8 +14,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -194,4 +195,96 @@ test('minimum 不是合法 semver → 报 unparsed，且不产生 below-minimum'
 // ── 测试自身不能污染仓库 ────────────────────────────────────────────────────
 test('VERSION 文件已还原，没有残留改动', () => {
   assert.equal(readFileSync(VERSION, 'utf8'), ORIGINAL, '测试必须在 finally 里还原 VERSION');
+});
+
+// ── 2026-12-07 新增：改名表 + E 项 profile bundle 存在性 ──────────────────────
+//
+// 背景：dsh 0.2.3-alpha.3 把 Session 层拆成四个包，`@deepseek-ai/dsh-session`
+// **作为插件行**失效（退化为纯库，无 apply），提供 `ctx.sessions` 的换成
+// `dsh-session-store`。写在组合/patch 的 name: 值里会得到宿主侧一句
+// `invalid plugin, expect function or object with an "apply" method`。
+//
+// 同时新增 E 项：读部署位 profile 的 dsh.profile.bundles，逐个核是否可解析，
+// 并扣掉从宿主 import 到的 RETIRED_BUNDLES（**不抄名单** —— 实测 rc.5 的
+// RETIRED_BUNDLES 是 Set，只有 2 个成员，**不含** dsh-personalized-recommendations，
+// 而升级指南声称它已退役。抄名单或照文档推断都会错）。
+
+/** 造一个只有 package.json、没有 node_modules 的假 profile，注入指定 bundles。 */
+function probeProfileBundles(bundles) {
+  const dir = mkdtempSync(join(tmpdir(), 'agint-prof-'));
+  const profDir = join(dir, 'profiles', 'web');
+  mkdirSync(profDir, { recursive: true });
+  writeFileSync(
+    join(profDir, 'package.json'),
+    JSON.stringify({ name: 'web', private: true, dsh: { profile: { bundles } } }, null, 2),
+  );
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT, '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_HOME: dir },
+    });
+    assert.ok(r.status === 0 || r.status === 1, `脚本应正常退出，实际 ${r.status}\n${r.stderr}`);
+    return JSON.parse(r.stdout).issues;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('E 项：真退役包只报 info，不判 critical（名单必须来自宿主 import）', () => {
+  // `dsh-experimental-schedule-bundle` 实测在 rc.5 的 RETIRED_BUNDLES 里。
+  const issues = probeProfileBundles(['@deepseek-ai/dsh-experimental-schedule-bundle']);
+  const missing = issues.filter((i) => i.kind === 'profile-bundle-missing');
+  const retired = issues.filter((i) => i.kind === 'profile-bundle-retired');
+  assert.equal(missing.length, 0, `退役包不得判 critical，实际: ${JSON.stringify(missing)}`);
+  assert.equal(retired.length, 1, '应报一条 retired info');
+  assert.equal(retired[0].level, 'info');
+});
+
+test('E 项：既没装又不在退役名单里 → critical', () => {
+  const ghost = '@deepseek-ai/dsh-definitely-not-installed-xyz';
+  const issues = probeProfileBundles([ghost]);
+  const hit = issues.filter((i) => i.kind === 'profile-bundle-missing');
+  assert.equal(hit.length, 1, `应判 critical，实际 issues: ${JSON.stringify(issues.map((i) => i.kind))}`);
+  assert.equal(hit[0].level, 'critical');
+  assert.equal(hit[0].package, ghost);
+});
+
+test('E 项：宿主依赖树里有的 bundle 不判（dsh-base 就在宿主树里）', () => {
+  const issues = probeProfileBundles(['@deepseek-ai/dsh-base']);
+  assert.equal(
+    issues.filter((i) => i.kind.startsWith('profile-bundle')).length,
+    0,
+    `宿主树能解析的 bundle 不该报任何东西，实际: ${JSON.stringify(issues)}`,
+  );
+});
+
+test('改名表：dsh-session 条目在表里，且「本机是否还装着」读数用裸名', () => {
+  // ⛔ 旧实现拿 scoped 全名查 installed（键是裸名）⇒ 恒判「本机已无此包」。
+  const r = spawnSync(process.execPath, [SCRIPT, '--json'], { encoding: 'utf8', env: process.env });
+  const out = JSON.parse(r.stdout);
+  const hit = out.issues.find((i) => i.kind === 'renamed-package' && i.package === '@deepseek-ai/dsh-session');
+  assert.ok(hit, '改名表应含 dsh-session → dsh-session-store');
+  assert.equal(hit.successor, '@deepseek-ai/dsh-session-store');
+  assert.equal(hit.since, '0.2.3-alpha.3');
+  // 只出现在 .mjs 源码/注释里 → 不是插件行活引用 → 只能是 info。
+  assert.equal(hit.level, 'info', '源码路径引用不得判 critical');
+  // 读数正确性：rc.5 确实装着 dsh-session，remedy 不得说「本机已无此包」。
+  assert.ok(
+    !/本机已无此包/.test(hit.remedy),
+    `remedy 误判本机包状态: ${hit.remedy}`,
+  );
+});
+
+test('E 项上线第一天必须能全过：本机真实 profile 不得产生 critical', () => {
+  // 判据要求「新门禁上线第一天必须能全过：破坏性判 ERROR，其余 WARN + backlog」。
+  const r = spawnSync(process.execPath, [SCRIPT, '--json'], { encoding: 'utf8', env: process.env });
+  const out = JSON.parse(r.stdout);
+  const bundleCriticals = out.issues.filter(
+    (i) => i.kind === 'profile-bundle-missing' && i.level === 'critical',
+  );
+  assert.equal(
+    bundleCriticals.length,
+    0,
+    `真实部署位出现 critical bundle 缺失 —— 要么真有 bundle 掉了，要么判据写错了: ${JSON.stringify(bundleCriticals)}`,
+  );
 });
