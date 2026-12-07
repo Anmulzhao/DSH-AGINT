@@ -177,7 +177,7 @@ node bin/capability-baseline-freeze.mjs --seal gold    # 只写 contentHash
 ### 6.4 复核命令
 
 ```bash
-export PATH=/home/kylin/.nvm/versions/node/v24.21.0/bin:$PATH
+export PATH=/home/kylin/.nvm/versions/node/v26.14.0/bin:$PATH
 node bin/capability-baseline-mechanical.mjs --verify    # REPRODUCIBLE
 node bin/capability-baseline-freeze.mjs --check          # 治理 ✓ + 降级 banner
 node bin/capability-baseline.mjs --json                  # verdict=READY

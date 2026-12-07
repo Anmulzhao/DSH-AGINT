@@ -53,7 +53,7 @@
 ## 3. 接线的样子（命令）
 
 ```bash
-export PATH=/home/kylin/.nvm/versions/node/v24.21.0/bin:$PATH
+export PATH=/home/kylin/.nvm/versions/node/v26.14.0/bin:$PATH
 export DSH_HOME=/home/kylin/projects/DSH/AGINT-data
 export TMPDIR=/home/kylin/projects/DSH/.test-tmp   # ⛔ /tmp 是 10M tmpfs，全量测试会 ENOSPC
 S=$DSH_HOME/storages
@@ -170,7 +170,7 @@ node bin/next-batch-readiness.mjs --storages "$S" --sets eval/capability-baselin
 系统 `cron` daemon 在跑、原 `crontab` 为空，故追加一条**每小时第 7 分**的心跳（实际为单行）：
 
 ```cron
-7 * * * * cd /home/kylin/projects/DSH/DSH-AGINT && DSH_HOME=/home/kylin/projects/DSH/AGINT-data AGINT_DATA_HOME=/home/kylin/projects/DSH/AGINT-data /home/kylin/.nvm/versions/node/v24.21.0/bin/node bin/oracle-live-tick.mjs --storages /home/kylin/projects/DSH/AGINT-data/storages --switch on --quiet >> /home/kylin/projects/DSH/AGINT-data/.oracle-live/live-tick.log 2>&1
+7 * * * * cd /home/kylin/projects/DSH/DSH-AGINT && DSH_HOME=/home/kylin/projects/DSH/AGINT-data AGINT_DATA_HOME=/home/kylin/projects/DSH/AGINT-data /home/kylin/.nvm/versions/node/v26.14.0/bin/node bin/oracle-live-tick.mjs --storages /home/kylin/projects/DSH/AGINT-data/storages --switch on --quiet >> /home/kylin/projects/DSH/AGINT-data/.oracle-live/live-tick.log 2>&1
 ```
 
 - 不动 dsh 服务进程、不 `redeploy`、不改 `cordis.patch.yml` ⇒ 零重启风险，服务仍照常响应。
@@ -301,7 +301,7 @@ node bin/capability-baseline-freeze.mjs --seal gold    # 只写 contentHash
 ## 10. 本批复核命令
 
 ```bash
-export PATH=/home/kylin/.nvm/versions/node/v24.21.0/bin:$PATH
+export PATH=/home/kylin/.nvm/versions/node/v26.14.0/bin:$PATH
 export DSH_HOME=/home/kylin/projects/DSH/AGINT-data
 export TMPDIR=/home/kylin/projects/DSH/.test-tmp
 S=$DSH_HOME/storages
@@ -361,7 +361,7 @@ verifyBaseline  verdict=READY ｜ 可用冻结标签 17 ｜ gold∩heldout=0
 ### 11.4 本批复核命令
 
 ```bash
-export PATH=/home/kylin/.nvm/versions/node/v24.21.0/bin:$PATH
+export PATH=/home/kylin/.nvm/versions/node/v26.14.0/bin:$PATH
 export DSH_HOME=/home/kylin/projects/DSH/AGINT-data
 S=$DSH_HOME/storages
 
