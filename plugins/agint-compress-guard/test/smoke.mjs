@@ -10,7 +10,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,22 +130,55 @@ test('不变量 7 静态核实（K19 同款）：订阅事件名在 P1-1 源码 
 });
 
 test('不变量 7 静态核实：B 档 compaction 事件名在宿主 dsh-session 包 grep 命中', () => {
-  // 宿主源码位置：D:\DSH\node_modules（或 dsh 主包嵌套）；找到哪份都算命中
-  const candidates = [
-    'D:/DSH/node_modules/@deepseek-ai/dsh-session/lib/types/known-event-types.js',
-    'D:/DSH/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-session/lib/types/known-event-types.js',
-  ];
+  // 2026-12-07 修：原先候选路径写死 `D:/DSH/node_modules/...`，本机（Linux）永远
+  // 走 `assert.ok(true, '宿主不可达，跳过')` 分支 —— 这条断言**今天就没有在验任何东西**，
+  // 是一块永久假绿。现在改为探测宿主安装树，**找不到就判失败**（fail-closed）。
+  //
+  // 实测（2026-12-07，dsh 0.2.2-rc.5）：`known-event-types.js` **没有跟着 Session 拆包搬家**
+  // —— 它留在 `@deepseek-ai/dsh-session`（alpha.3 起该包退化为纯库）的 `lib/types/` 下，
+  // 只有 `Session`/`SessionStore`/`validateSessionLog` 迁到了 `dsh-session-store`。
+  // ⇒ 本条不需要等升级即可修；升级后若该文件消失，这条会**红**而不是静默跳过，
+  //    那正是我们想要的信号（届时改探测路径，而不是关掉断言）。
+  const REL = join('@deepseek-ai', 'dsh-session', 'lib', 'types', 'known-event-types.js');
+  const roots = [];
+  // ① 显式 DSH_ROOT（run-tests.mjs 会自动注入；plugin-check 需显式给）
+  for (const envName of ['DSH_ROOT', 'AGINT_DSH_ROOT', 'AGINT_DSH_RUNTIME']) {
+    const base = process.env[envName];
+    if (base) {
+      roots.push(join(base, 'node_modules'));
+      roots.push(base); // AGINT_DSH_RUNTIME 本身就指向 node_modules
+    }
+  }
+  // ② profile 位 node_modules（部署实例可能自带）
+  if (process.env.DSH_HOME) {
+    roots.push(join(process.env.DSH_HOME, 'profiles', 'web', 'node_modules'));
+  }
+  // ③ 宿主安装树：nvm 全局 lib/node_modules 下逐层找（不写死 v24.21.0）
+  roots.push(join('..', '..', '..', '..', '..', '..', 'lib', 'node_modules')); // 相对仓库根的兜底（一般不命中）
+  try {
+    const nvmRoot = join(homedir(), '.nvm', 'versions', 'node');
+    for (const v of readdirSync(nvmRoot)) {
+      roots.push(join(nvmRoot, v, 'lib', 'node_modules', '@deepseek-ai', 'dsh', 'node_modules'));
+      roots.push(join(nvmRoot, v, 'lib', 'node_modules'));
+    }
+  } catch { /* 没有 nvm 就靠 ①② */ }
+
+  const tried = [];
   let src = null;
-  for (const p of candidates) {
-    try { src = read(p); break; } catch { /* try next */ }
+  let hit = null;
+  for (const root of roots) {
+    const p = join(root, REL);
+    tried.push(p);
+    try { src = read(p); hit = p; break; } catch { /* try next */ }
   }
-  if (src === null) {
-    // 宿主不可达的环境（如 CI）跳过宿主断言，但本插件源码内仍需自洽
-    assert.ok(true, '宿主 dsh-session 包不可达，跳过（本插件源码自洽断言在下一测）');
-    return;
-  }
+  assert.ok(
+    src !== null,
+    `宿主 dsh-session 的 known-event-types.js 不可达 —— fail-closed，不再跳过。\n`
+    + `已尝试 ${tried.length} 条路径，例如：\n  ${tried.slice(0, 4).join('\n  ')}\n`
+    + `修法：export DSH_ROOT=<dsh 安装根>（含 node_modules 的那一层），或确认宿主确实装了 @deepseek-ai/dsh-session。`,
+  );
   for (const evt of schema.SESSION_COMPACTION_EVENTS) {
-    assert.ok(src.includes(`'${evt}'`), `宿主 known-event-types 缺少 ${evt}`);
+    assert.ok(src.includes(`'${evt}'`), `宿主 known-event-types 缺少 ${evt}（宿主文件：${hit}）`);
   }
 });
 
