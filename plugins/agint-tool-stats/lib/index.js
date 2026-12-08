@@ -62,6 +62,9 @@ import {
 // 资源窗口聚合（2026-10-26，D2）：给 D-QAF「有效进化增量」供料。
 // 口径只在 resource-window.js 定义一次；本插件只负责读盘 + 传窗口。
 import { summarizeResourceWindow } from './resource-window.js';
+// 工具面静态减法（2026-12-08）：deferLoading 路线在当前路由上被宿主剥掉、
+// 端点也不认（见 gate.js 顶部取证），restrict 是唯一现成可用的减法。
+import { installToolGate } from './gate.js';
 
 const DAY_MS = 86400000;
 
@@ -76,11 +79,35 @@ const Config = z.object({
   sessionsRoot: z.string().default(
     () => (process.env.DSH_HOME || (process.env.HOME + '/.dsh')) + '/sessions',
   ),
+  // 工具面减法。默认 dryRun：只记录「本来会 deny 什么、省多少字节」，
+  // 不改变行为。名单误伤的后果是 UNKNOWN_TOOL 且**静默**（不报错、只调不到），
+  // 所以必须先看日志再关 dryRun。
+  toolGate: z.object({
+    enabled: z.boolean().default(true),
+    dryRun: z.boolean().default(true),
+    extraDeny: z.array(z.string()).default(() => []),
+    allow: z.array(z.string()).default(() => []),
+  }).default(() => ({ enabled: true, dryRun: true, extraDeny: [], allow: [] })),
 });
 
 function apply(ctx, config) {
   const jsonlPath = resolvePath(config.jsonlPath);
   const sessionsRoot = resolvePath(config.sessionsRoot);
+
+  // ── 工具面减法（2026-12-08）──
+  // 挂 agent/created（global: true，否则 scope-filtered 只收到自己 agent 的）。
+  // 默认 dryRun：只在日志里报「命中几个、省多少字节」，不动工具面。
+  ctx.effect(
+    () => installToolGate(ctx, {
+      enabled: config.toolGate?.enabled !== false,
+      dryRun: config.toolGate?.dryRun !== false,
+      extraDeny: config.toolGate?.extraDeny ?? [],
+      allow: config.toolGate?.allow ?? [],
+      log: (m) => console.log(`[agint-tool-stats:gate] ${m}`),
+    }),
+    'agint-tool-stats: tool gate',
+  );
+
   // sessionId 缓存：tools/result 不带 sessionId，要从 session/event 维护。
   let currentSessionId = null;
   let writeQueue = Promise.resolve();
