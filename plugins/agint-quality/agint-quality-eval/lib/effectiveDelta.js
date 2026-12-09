@@ -64,14 +64,23 @@ const round = (v, digits = 4) => (v === null || !Number.isFinite(v) ? null : +v.
 /** 只留判定需要的窗口摘要（不把整窗记录带进返回值）。 */
 function compact(window) {
   if (!window || typeof window !== 'object') return null;
+  // 双数据源（2026-12-09）：优先 turnTokens（宿主 billing 级，coverage 恒 1），
+  // 没有 turnTokens 时回退旧 tokens（tokenMeter 调用差值，coverage 可能 < 1）。
+  // 回退后 coverage 可能不够 minTokenCoverage，判定会走 token-unmeasured —— 这是对的：
+  // 没有 turn 级数据 = 护栏不完整，不能假装完整。
+  const hasTurn = window.turnTokens && typeof window.turnTokens.sum === 'number';
   return {
     tasks: window.tasks ?? 0,
     completionRate: window.completionRate ?? null,
     steps: window.steps ?? 0,
     durationMs: window.durationMs ?? 0,
-    tokens: window.tokens?.sum ?? 0,
-    tokenCoverage: window.tokens?.coverage ?? 0,
-    tokenSource: window.tokens?.source ?? null,
+    // turnTokens 优先 —— sum 是真实计费额（input+output+cacheRead+cacheCreate）
+    tokens: hasTurn ? window.turnTokens.sum : (window.tokens?.sum ?? 0),
+    tokenCoverage: hasTurn ? window.turnTokens.coverage : (window.tokens?.coverage ?? 0),
+    tokenSource: hasTurn ? 'turn.complete' : (window.tokens?.source ?? null),
+    // 原始数据源标注 —— 周复盘要看清楚判定走的是哪条路径
+    tokenMode: hasTurn ? 'turn-level' : 'tool-level',
+    turnMeasured: hasTurn ? window.turnTokens.measured : 0,
     records: window.records ?? 0,
   };
 }

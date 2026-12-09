@@ -76,6 +76,11 @@ const Config = z.object({
   jsonlPath: z.string().default(
     () => (process.env.DSH_HOME || (process.env.HOME + '/.dsh')) + '/storages/agint_tool_stats.jsonl',
   ),
+  // turn 级 billing 数据落盘路径。粒度 = 一次 turn（一轮模型回复）的实际计费。
+  // 来自宿主 claude-code-mods 的 turn.complete hook（含 TurnUsage 四字段）。
+  turnUsagePath: z.string().default(
+    () => (process.env.DSH_HOME || (process.env.HOME + '/.dsh')) + '/storages/agint_turn_usage.jsonl',
+  ),
   sessionsRoot: z.string().default(
     () => (process.env.DSH_HOME || (process.env.HOME + '/.dsh')) + '/sessions',
   ),
@@ -92,7 +97,204 @@ const Config = z.object({
 
 function apply(ctx, config) {
   const jsonlPath = resolvePath(config.jsonlPath);
+  const turnUsagePath = resolvePath(config.turnUsagePath);
   const sessionsRoot = resolvePath(config.sessionsRoot);
+
+  // ── turn 级 billing（B2，2026-12-09）──
+  // 宿主 mod hook：turn.complete 含 TurnUsage（input/output/cache token + model），
+  // 是**实际计费额**（区别于 tokenMeter 的"调用前后会话累计差值"口径）。
+  //
+  // ⚠️ 软依赖 + 延迟注册（2026-12-09 运行态取证）：
+  //   dsh profile 有两层 patch —— bundle 层（含 AGINT 自己）比 user patch 先 apply。
+  //   claude-code-mods 是从 user patch insert 的，所以 **AGINT 先 apply、宿主插件后 apply**。
+  //   如果同步注册，AGINT apply 时 claudeCodeMods 还没被 provide ⇒ 恒 null。
+  //   修法：每 200ms 重试一次 lazyService，最多 30 次（~6s）。
+  //   服务就绪后注册 mod 并返回 disposer，否则超时静默跳过。
+  //
+  // 同时桥接到 AGINT event-bus（2026-12-09 升级）：
+  //   turn.complete 不只是 tool-stats 自己关心的落盘点，也是进化闭环的输入信号 ——
+  //   哪个 model、哪轮对话花了多少、在什么时段，curriculum 可以据此调整课程节奏，
+  //   budget-prior 可以据此校准预算分配。写 JSONL 是"存档"，publish 到 bus 是"即时广播"。
+  //   ⚠️ bus publish 是 async 的，必须 fire-and-forget（不能阻塞 mod hook）。
+  //      bus 缺席时静默跳过 —— event-bus 也是软依赖，不声明 inject。
+  const getClaudeCodeMods = lazyService(ctx, 'claudeCodeMods');
+  const getBusPublish = lazyService(ctx, 'agint.eventBus.publish');
+  ctx.effect(() => {
+    let disposed = false;
+    let registeredDisposer = null;
+    let retries = 0;
+    const MAX_RETRIES = 30;  // 30 * 200ms = 6s
+    const INTERVAL_MS = 200;
+
+    const tryRegister = () => {
+      if (disposed) return;
+      const mods = getClaudeCodeMods();
+      if (!mods || typeof mods.add !== 'function') {
+        retries++;
+        if (retries >= MAX_RETRIES) {
+          console.info('[agint-tool-stats] claudeCodeMods not available after retries — turn.complete hook skipped');
+          return;
+        }
+        setTimeout(tryRegister, INTERVAL_MS);
+        return;
+      }
+      // 注册 mod（mods.add 返回 disposer）
+      try {
+        registeredDisposer = mods.add({
+          name: 'agint-tool-stats',
+          register(on) {
+            // ── turn.complete hook（waterfall：保持链通，旁路落盘）──
+            on('turn.complete', async ($, e, next) => {
+              try {
+                const usage = e?.usage;
+                if (usage && typeof usage === 'object') {
+                  const record = {
+                    ts: Date.now(),
+                    turnId: String(e.turnId ?? ''),
+                    reason: String(e.reason ?? ''),
+                    isAborted: !!e.isAborted,
+                    durationMs: Number(e.durationMs ?? 0) || null,
+                    sessionId: currentSessionId ?? null,
+                    agentId: e.agentId ?? null,
+                    input_tokens: Number(usage.input_tokens ?? 0) || 0,
+                    output_tokens: Number(usage.output_tokens ?? 0) || 0,
+                    cache_read_input_tokens: Number(usage.cache_read_input_tokens ?? 0) || 0,
+                    cache_creation_input_tokens: Number(usage.cache_creation_input_tokens ?? 0) || 0,
+                    model: String(usage.model ?? ''),
+                  };
+                  // ① 落 JSONL（持久存档）
+                  await appendFile(turnUsagePath, JSON.stringify(record) + '\n', 'utf8');
+
+                  // ② 写 $.state → 自动触发 band 刷新
+                  //    SurfaceTable 跟踪 ui.render 时读了哪些 state slot，
+                  //    一旦 state 变化就自动重绘 AbovePrompt band。
+                  //    plugin name 必须跟 ui.render hook 里读的完全一致。
+                  try {
+                    await $.state.set(
+                      { plugin: 'agint-tool-stats', key: 'latest-turn' },
+                      {
+                        input: record.input_tokens,
+                        output: record.output_tokens,
+                        cacheRead: record.cache_read_input_tokens,
+                        cacheCreate: record.cache_creation_input_tokens,
+                        model: record.model,
+                        turnId: record.turnId,
+                        reason: record.reason,
+                        total: record.input_tokens + record.output_tokens + record.cache_read_input_tokens + record.cache_creation_input_tokens,
+                      },
+                    );
+                  } catch (stateErr) {
+                    console.debug('[agint-tool-stats] $.state.set failed (band refresh skipped):', stateErr?.message);
+                  }
+
+                  // ③ 发布到 AGINT event-bus（即时广播）
+                  // ⚠️ fire-and-forget：绝不 await，hook 要快速返回
+                  // bus 缺席（getBusPublish() 返回 null）时静默跳过
+                  const busPublish = getBusPublish();
+                  if (typeof busPublish === 'function') {
+                    Promise.resolve()
+                      .then(() => busPublish({
+                        topic: 'input.signal.mod.turn-complete',
+                        source: 'agint-tool-stats',
+                        payload: {
+                          // hostEvent 来源标注：这是 mod hook 桥来的，不是 ctx.on 事件
+                          hostEvent: 'mod/turn-complete',
+                          turnId: record.turnId,
+                          reason: record.reason,
+                          isAborted: record.isAborted,
+                          durationMs: record.durationMs,
+                          sessionId: record.sessionId,
+                          agentId: record.agentId,
+                          // TurnUsage 四字段（宿主 Billing 级）+ model
+                          input_tokens: record.input_tokens,
+                          output_tokens: record.output_tokens,
+                          cache_read_input_tokens: record.cache_read_input_tokens,
+                          cache_creation_input_tokens: record.cache_creation_input_tokens,
+                          model: record.model,
+                          total_tokens: record.input_tokens + record.output_tokens + record.cache_read_input_tokens + record.cache_creation_input_tokens,
+                        },
+                      }))
+                      .catch((err) => console.debug('[agint-tool-stats] turn.complete bus publish failed:', err?.message ?? err));
+                  }
+                }
+              } catch (err) {
+                // hook 里不许抛 —— 抛了会击穿宿主的 hook 链（agint-event-bus H2 同形纪律）
+                console.debug('[agint-tool-stats] turn.complete persist failed:', err?.message ?? err);
+              }
+              // 保持链通：AGINT 不消费 turn.complete 的 output，只旁路记录
+              if (typeof next === 'function') return next(e);
+              return { text: e?.answer ?? '' };
+            });
+
+            // ── ui.render hook（band 小条渲染）──
+            // 宿主在 prompt 上方画 AbovePrompt band，通过 ui.render 事件调所有 mod 的这个 hook。
+            // hook 返回 UiNode 树（Box/Text/Button），宿主序列化成纯数据后渲染。
+            //
+            // 关键机制：SurfaceTable 跟踪 hook 里 $.state.get() 读了哪些 slot，
+            // 一旦 turn.complete hook 里 $.state.set() 写了同一个 slot → 自动重绘。
+            // 所以这里只读、不写；刷新靠宿主的 state 跟踪链。
+            //
+            // band 内容：一行 row 布局，显示最近一次 turn 的 model + token 消耗。
+            // 首次会话还没有 turn 数据 → 返回空（宿主不画这条 band）。
+            on('ui.render', async ($, _input) => {
+              try {
+                // 读 state —— 宿主会跟踪这个 slot，变化时自动重绘
+                const { value } = await $.state.get({ plugin: 'agint-tool-stats', key: 'latest-turn' });
+                if (!value || typeof value !== 'object' || !value.model) {
+                  return null;  // 没有数据就不画 band
+                }
+
+                // 拿到宿主给的 Box/Text/Button 构造器
+                const { Box, Text } = $.ui.resolve();
+
+                const total = value.total || (value.input + value.output + value.cacheRead + value.cacheCreate);
+                // 格式化数字：≥1000 显示 12.3K
+                const fmt = (n) => {
+                  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+                  return String(n);
+                };
+
+                return Box({
+                  flexDirection: 'row',
+                  gap: 6,
+                  paddingX: 2,
+                  paddingY: 1,
+                  children: [
+                    Text({ bold: true, color: '#ff9944', children: `${value.model}` }),
+                    Text({ color: '#66cc66', children: `in:${fmt(value.input)}` }),
+                    Text({ color: '#88ccff', children: `out:${fmt(value.output)}` }),
+                    value.cacheRead > 0
+                      ? Text({ color: '#aa88ff', dimColor: true, children: `cache:${fmt(value.cacheRead)}` })
+                      : null,
+                    Text({ color: '#cccccc', children: `total:${fmt(total)}` }),
+                    value.reason === 'answer'
+                      ? Text({ color: '#66cc66', children: '✓' })
+                      : Text({ color: '#ff6666', children: `✗ ${value.reason}` }),
+                  ].filter(Boolean),
+                });
+              } catch (err) {
+                // ui.render 里不许抛 —— 抛了这条 band 就整体不显示
+                console.debug('[agint-tool-stats] ui.render failed:', err?.message);
+                return null;
+              }
+            });
+          },
+        });
+        console.info('[agint-tool-stats] turn.complete mod hook registered');
+      } catch (err) {
+        console.info('[agint-tool-stats] mod registration failed:', err?.message ?? err);
+      }
+    };
+    tryRegister();
+
+    // effect disposer：清理定时器 + 注销 mod
+    return () => {
+      disposed = true;
+      if (registeredDisposer) {
+        try { registeredDisposer(); } catch { /* ignore */ }
+      }
+    };
+  }, 'agint-tool-stats: turn.complete mod hook');
 
   // ── 工具面减法（2026-12-08）──
   // 挂 agent/created（global: true，否则 scope-filtered 只收到自己 agent 的）。
@@ -256,12 +458,21 @@ function apply(ctx, config) {
       });
     },
     /**
-     * 窗口资源读数（2026-10-26，D2/F3 收口）—— 给 agint-quality-eval 的
+     * 窗口资源读数（2026-12-09 升级：双数据源）—— 给 agint-quality-eval 的
      * 「有效进化增量 = Δ完成率 / Δ(token + 步数 + 时间)」供料。
      *
+     * 双数据源（2026-12-09）：
+     *   1. agint_tool_stats.jsonl（工具级）→ tokens（deltaTokens + 覆盖率）
+     *      口径：tool call 前后会话累计 token 差。不等于真实计费额。
+     *   2. agint_turn_usage.jsonl（turn 级）→ turnTokens（TurnUsage 四字段 + model 分组）
+     *      口径：宿主 billing 引擎直接给的真实计费额。来自 turn.complete mod hook。
+     *
+     * 两条独立数据源，不做加总。turnTokens 优先（coverage 恒 1 = 完整）。
+     * 消费方（effectiveDelta.js 2026-12-09 升级）：有 turnTokens 时用它，否则回退 tokens。
+     *
      * 为什么由 tool-stats 出这个方法而不是让 eval 自己读 JSONL：
-     *   JSONL 的字段与口径是**本插件的契约**（deltaTokens / token 覆盖 / 任务分组）。
-     *   让下游自己解析文件 = 同一口径出现两份实现，漂了没人知道。
+     *   JSONL 的字段与口径是**本插件的契约**（deltaTokens / token 覆盖 / 任务分组 /
+     *   TurnUsage 四字段 / perModel）。让下游自己解析文件 = 同一口径出现两份实现。
      *
      * 窗口语义：`[now - (offsetDays + days), now - offsetDays)`（左闭右开）。
      *   - 近 7 天      → { days: 7, offsetDays: 0 }
@@ -270,14 +481,17 @@ function apply(ctx, config) {
      * @param {{days?: number, offsetDays?: number, nowMs?: number}} [args]
      */
     async resourceWindow(args = {}) {
-      const records = await readAllRecords(jsonlPath);
+      const [records, turnRecords] = await Promise.all([
+        readAllRecords(jsonlPath),
+        readAllRecords(turnUsagePath),
+      ]);
       const nowMs = Number.isFinite(args.nowMs) ? args.nowMs : Date.now();
       const days = Number.isFinite(args.days) && args.days > 0 ? args.days : 7;
       const offsetDays = Number.isFinite(args.offsetDays) && args.offsetDays >= 0 ? args.offsetDays : 0;
       const untilMs = nowMs - offsetDays * DAY_MS;
       const sinceMs = untilMs - days * DAY_MS;
       return {
-        ...summarizeResourceWindow(records, { sinceMs, untilMs }),
+        ...summarizeResourceWindow(records, turnRecords, { sinceMs, untilMs }),
         days,
         offsetDays,
       };

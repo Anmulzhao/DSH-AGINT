@@ -22,10 +22,20 @@
  *   的 groupTaskCalls 同构（同一口径，避免两个插件对「完成」给出不同答案）。
  * - **步数** = 窗口内工具调用条数。
  * - **时间** = latencyMs 求和（只累加**测得**的值），同时给出测得条数。
- * - **token** = deltaTokens 求和（只累加**测得**的值），同时给出测得条数与**覆盖率**。
- *   ⚠️ coverage < 1 时 token 求和**不是**全量成本，判定方必须当「不完整」处理 ——
- *   本模块的职责是把这件事说清楚，而不是替调用方拍板。
- *   ⚠️ null（没测）≠ 0（测得零）：null 不计入求和也不计入 measured，0 两者都计。
+ *
+ * Token 双数据源（2026-12-09 升级）
+ * --------------------------------
+ * - **tokens（工具级，旧口径）** = deltaTokens 求和（tokenMeter 调用前后会话累计差值）。
+ *   ⚠️ 这是"工具调用口径"，不等于真实计费额。coverage < 1 时求和不完整。
+ *   字段保持不变，effectiveDelta.js 等现有消费方零改动继续工作。
+ * - **turnTokens（turn 级，新口径）** = 宿主 TurnUsage  billing 级（四字段 + model 分组）。
+ *   这是"真实计费口径"：来自 turn.complete mod hook，宿主计费引擎直接给。
+ *   优先于工具级 token —— 判定方有 turnTokens 时应该用它。
+ *
+ * 两条独立数据源，**不做加总**。各自 coverage、各自 measured 数。
+ * 口径选择留给消费方（effectiveDelta.js 2026-12-09 升级后优先 turnTokens）。
+ *
+ * ⚠️ null（没测）≠ 0（测得零）：null 不计入求和也不计入 measured，0 两者都计。
  */
 
 /**
@@ -42,7 +52,8 @@ export function taskKeyOf(record) {
 /**
  * 窗口内资源读数。
  *
- * @param {Array<object>} records  agint_tool_stats.jsonl 的行
+ * @param {Array<object>} records       agint_tool_stats.jsonl 的行（工具级）
+ * @param {Array<object>} [turnRecords] agint_turn_usage.jsonl 的行（turn 级，可选）
  * @param {object} [opts]
  * @param {number|null} [opts.sinceMs]  含下界（ms）；null = 不设下界
  * @param {number|null} [opts.untilMs]  不含上界（ms）；null = 不设上界
@@ -56,11 +67,18 @@ export function taskKeyOf(record) {
  *   durationMs: number,
  *   durationMeasured: number,
  *   tokens: { sum: number, measured: number, coverage: number, source: string|null },
+ *   turnTokens: {
+ *     sum: number,
+ *     input: number, output: number,
+ *     cacheRead: number, cacheCreate: number,
+ *     measured: number, coverage: number,
+ *     perModel: Array<{ model: string, input: number, output: number, cacheRead: number, cacheCreate: number, turns: number }>,
+ *   }|null,
  *   firstTs: number|null,
  *   lastTs: number|null,
  * }}
  */
-export function summarizeResourceWindow(records = [], { sinceMs = null, untilMs = null } = {}) {
+export function summarizeResourceWindow(records = [], turnRecords = [], { sinceMs = null, untilMs = null } = {}) {
   const filtered = [];
   for (const r of Array.isArray(records) ? records : []) {
     if (!r || typeof r !== 'object') continue;
@@ -116,6 +134,63 @@ export function summarizeResourceWindow(records = [], { sinceMs = null, untilMs 
   }
   const tasks = groups.size;
 
+  // ── turn 级 billing 聚合（2026-12-09 新增）──────────────────────────
+  // 独立于工具级 token，不跟 deltaTokens 做加总。
+  // 只累加 billing 四字段（input/output/cacheRead/cacheCreate），null 与 0 严格区分。
+  let turnTokenSum = 0;
+  let turnTokenInput = 0;
+  let turnTokenOutput = 0;
+  let turnTokenCacheRead = 0;
+  let turnTokenCacheCreate = 0;
+  let turnTokenMeasured = 0;
+  let turnFirstTs = null;
+  let turnLastTs = null;
+  const perModel = new Map();
+
+  for (const r of Array.isArray(turnRecords) ? turnRecords : []) {
+    if (!r || typeof r !== 'object') continue;
+    const ts = typeof r.ts === 'number' && Number.isFinite(r.ts) ? r.ts : null;
+    if (sinceMs !== null || untilMs !== null) {
+      if (ts === null) continue;
+      if (sinceMs !== null && ts < sinceMs) continue;
+      if (untilMs !== null && ts >= untilMs) continue;
+    }
+    // 至少要有 input_tokens 才算有效 turn 记录
+    if (typeof r.input_tokens !== 'number' || !Number.isFinite(r.input_tokens)) continue;
+
+    const input = r.input_tokens || 0;
+    const output = r.output_tokens || 0;
+    const cacheRead = r.cache_read_input_tokens || 0;
+    const cacheCreate = r.cache_creation_input_tokens || 0;
+    const total = input + output + cacheRead + cacheCreate;
+
+    turnTokenSum += total;
+    turnTokenInput += input;
+    turnTokenOutput += output;
+    turnTokenCacheRead += cacheRead;
+    turnTokenCacheCreate += cacheCreate;
+    turnTokenMeasured += 1;
+
+    // 按 model 分组
+    const model = typeof r.model === 'string' && r.model ? r.model : '(unknown)';
+    if (!perModel.has(model)) perModel.set(model, { model, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, turns: 0 });
+    const m = perModel.get(model);
+    m.input += input;
+    m.output += output;
+    m.cacheRead += cacheRead;
+    m.cacheCreate += cacheCreate;
+    m.turns += 1;
+
+    if (ts !== null) {
+      if (turnFirstTs === null || ts < turnFirstTs) turnFirstTs = ts;
+      if (turnLastTs === null || ts > turnLastTs) turnLastTs = ts;
+    }
+  }
+
+  const windowTurnCount = (sinceMs !== null || untilMs !== null)
+    ? turnTokenMeasured
+    : turnTokenMeasured;
+
   return {
     window: { sinceMs, untilMs },
     records: filtered.length,
@@ -130,6 +205,23 @@ export function summarizeResourceWindow(records = [], { sinceMs = null, untilMs 
       measured: tokenMeasured,
       coverage: filtered.length ? +(tokenMeasured / filtered.length).toFixed(4) : 0,
       source: tokenSource,
+    },
+    // turn 级 billing 数据 —— 没有任何 turnRecords 时返回 null
+    turnTokens: turnTokenMeasured === 0 ? null : {
+      sum: turnTokenSum,
+      input: turnTokenInput,
+      output: turnTokenOutput,
+      cacheRead: turnTokenCacheRead,
+      cacheCreate: turnTokenCacheCreate,
+      measured: turnTokenMeasured,
+      // coverage = 测得 turn 数 / 该窗内 turn 总数 —— 但我们没有 turn 总数，
+      // 所以 coverage = 1（有多少算多少，没有分母）。消费方看到 measured=0 + coverage=1
+      // 与 measured=N + coverage=1 的区别就是「没数据」vs「全有数据」。
+      coverage: 1,
+      // 窗口内 turn 实际跨越的时间范围（与工具级 firstTs/lastTs 可能不同）
+      windowTs: { first: turnFirstTs, last: turnLastTs },
+      // 按 model 分组，方便看成本都花在哪了
+      perModel: Array.from(perModel.values()).sort((a, b) => (b.input + b.output) - (a.input + a.output)),
     },
     firstTs,
     lastTs,
