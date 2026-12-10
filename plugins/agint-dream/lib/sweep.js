@@ -283,16 +283,19 @@ function extractText(record) {
  * skill-catalog / agent-instructions 注入，**挡不住它**。这些 prompt 被 dream
  * 当成"用户偏好/教训"提进候选，一旦门槛调松就会写进长期记忆。
  *
- * 判据（实测 60 个会话，kind='user' 记录 163 条）：
- *   - source 带 rpcId / clientTimeZone：155 条 → 全部真人
- *   - source 只有 kind：                8 条 → 全部 subagent prompt
- * 两个标记**任一存在**即判 human —— 只用其中一个会漏掉宿主只给另一个的情况。
+ * 判据演进：
+ *   v1（dsh 0.2.2-rc 及更早）：rpcId / clientTimeZone 任一存在 → human
+ *   v2（dsh 0.2.3-alpha+，2026-12-10 实测全量会话 31 条 kind='user'）：
+ *     - source 有 rpcId/clientTimeZone        → human（v1 兼容）
+ *     - source 只有 {kind} 一个键（无额外字段） → human（新版宿主真人消息）
+ *     - source 有 kind + 额外键（form/sections/entries/plugin/summary 等）→ subagent-prompt
+ *       —— runtime-context / skill-catalog / plugin notice 全是这个形状，零反例
  *
  * ⛔ 不要用文本特征（"你是"/"只读"等）做判据：155 条真人里有 4 条命中这类
  * 特征词（"你现在是什么模型、推理等级是什么"），误杀的是真人问句。
  * 误杀率 2.6%，且误杀对象恰好是最该保留的那类消息。
  *
- * @returns {'human'|'subagent-prompt'|'other-kind'}
+ * @returns {'human'|'subagent-prompt'|'other-kind'|'unknown-source'}
  */
 export function classifyUserSource(rec) {
   const src = rec?.data?.source ?? null;
@@ -302,9 +305,13 @@ export function classifyUserSource(rec) {
   if (!src || typeof src !== 'object') return 'unknown-source';
   const kind = src?.kind ?? null;
   if (kind && kind !== 'user') return 'other-kind';
+  // v1：老宿主标记
   const markers = [src?.rpcId, src?.clientTimeZone]
     .filter((v) => typeof v === 'string' && v.trim() !== '').length;
-  return markers > 0 ? 'human' : 'subagent-prompt';
+  if (markers > 0) return 'human';
+  // v2：新版宿主 {kind} 单键 = 真人消息；有额外键（form/sections/entries/...）= 非真人
+  const extraKeys = Object.keys(src).filter((k) => k !== 'kind').length;
+  return extraKeys === 0 ? 'human' : 'subagent-prompt';
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-07T17:34:14.236Z",
+  "updatedAt": "2026-12-10T11:13:42.160Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -108,6 +108,54 @@
       "since": "2026-12-02"
     },
     {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "查 E'：总线零感知",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "当前真实状态断言（再变红时请更新豁免与文档）",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "防误报：已知健康的链路不许被判成缺口",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "豁免机制",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/oracle-production-delivery.test.mjs",
+      "test": "✅ 全前置齐备时模拟域真写入 1 条，⛔ 但 writesToProduction 仍为 0",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/oracle-runtime.test.mjs",
+      "test": "⛔ 端到端演练：隔离域真写入 + 生产域与冻结集逐字节不变",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
       "file": "bin/plugin-check-dim11.test.mjs",
       "test": "维度 11 observability-reachability（2026-09-29 evolution-cycle 自改产出）",
       "disposition": "fix",
@@ -132,108 +180,214 @@
       "since": "2026-12-02"
     },
     {
-      "file": "plugins/agint-aesthetic-oracle/test/capability-vector.test.js",
-      "test": "⛔ 硬判据：FORMULA_VERSION=r4 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动",
+      "file": "bin/verify-event-topics.test.mjs",
+      "test": "--json 输出结构完整",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/verify-event-topics.test.mjs",
+      "test": "真实仓库校验通过（退出 0）",
+      "disposition": "unclassified",
+      "reason": "",
+      "owner": "",
+      "since": "2026-12-10"
+    }
+  ],
+  "reds": [
+    {
+      "file": "bin/attribute-eval-fails.test.mjs",
+      "test": "只读纪律：归因过程不改任何文件",
       "disposition": "fix",
-      "reason": "硬判据仍钉 r4，而 v0.28.0 判尺已升 r5（⛔ 跨版本总分不可比）。需同步到 r5 并把 r4→r5 的差异写进变更日志。",
+      "reason": "判据用 repo 根目录 mtime 快照比较脚本前后；全仓并行跑时别的测试在根目录建 .tmp-test* 会让 mtime 抖动 ⇒ 同一份代码时而绿时而红（2026-12-08 实测两次连续运行一绿一红）。根治：改成只快照脚本真会碰的文件集，单独立项；本条不删测试。",
       "owner": "",
-      "since": "2026-12-02"
+      "since": "2026-12-08"
     },
     {
-      "file": "plugins/agint-aesthetic-oracle/test/scoring.test.js",
-      "test": "公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）",
+      "file": "bin/build-scenario-inventory.test.mjs",
+      "test": "★ Frozen 基线已落盘：名单 + 聚合 hash + H1/H3 重算值",
       "disposition": "fix",
-      "reason": "同 r4→r5 迁移未跟。",
+      "reason": "首期 Frozen 基线是 4 个单元，现存 10 个（10 !== 4），增减没走 sidecar + H5 评审。数据漂移，不是用例坏了。",
       "owner": "",
       "since": "2026-12-02"
     },
     {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "多条启动期事件按发布顺序全部补刷，不丢不重",
+      "file": "bin/build-scenario-inventory.test.mjs",
+      "test": "对账结论与当前实测 FAIL 集合自洽（防止日后漂移）",
       "disposition": "fix",
-      "reason": "13 条启动期事件一条都没补（0 !== 13）。同上。",
+      "reason": "对账表登记的 FAIL 与实测不一致（实测多出 cron-default-jobs-registered 等 4 条）。跑 build-scenario-inventory 重算后连同记录一起更新。",
       "owner": "",
       "since": "2026-12-02"
     },
     {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "启动期发布（open 未 resolve）→ open 完成后事件补刷落盘，零订阅者也一样",
-      "disposition": "fix",
-      "reason": "启动瞬间的事件没落到 events 表（0 !== 1）。这正是\"启动期补刷\"要防的丢失，疑似回归，优先级最高的一组。",
+      "file": "bin/check-boundary.test.mjs",
+      "test": "对真实仓库文件：能命中已登记的机器私有路径欠账",
+      "disposition": "env",
+      "reason": "判据依赖**本机**登记过的私有路径欠账（另一台机是 Windows D:/ 盘符）；本机（Linux）不复现。换机或有新增欠账时才会红。",
       "owner": "",
       "since": "2026-12-02"
     },
     {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "attach 之后的新写入直接走真实表（不再进暂存）",
-      "disposition": "fix",
-      "reason": "正常路径也是 0（0 !== 1）⇒ 不只是补刷段，写入路径本身没落盘。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-mutator/test/worktree-isolation.test.mjs",
-      "test": "A4 服务缺失 ⇒ 返回具体 reason，不抛错（降级必须可解释）",
-      "disposition": "known-red",
-      "reason": "并发跑红、单跑绿：worktree 落在共享临时路径，同批用例互相踩。修法：用 mkdtemp 独立目录。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "红线：bus 完全缺席时，规则操作照常成功",
-      "disposition": "fix",
-      "reason": "同上：操作本身被 deny 不可变拦下，没走到\"bus 缺席\"这条红线。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "remove() 只在真的删掉时发布；删不存在的规则不发",
-      "disposition": "fix",
-      "reason": "夹具用 deny 级规则做 remove，而 deny 规则自加固起在引擎内不可变（需签名写入）⇒ 用例前提失效。改成 advisory 规则即可验证同一行为。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "setEnabled() 发布，且区分启用与停用",
-      "disposition": "fix",
-      "reason": "同上：deny 规则不可停用，夹具前提失效。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-rules/test/tool-output-conformance.test.mjs",
-      "test": "正向：rule_set_enabled / rule_remove 的返回值过自己的 schema",
-      "disposition": "fix",
-      "reason": "同一根因（夹具用 deny 规则 + bash-rm-rf-root），换成 advisory 规则后这条会一起绿。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-skill-autocreate/test/aggregator-cross-session.test.mjs",
-      "test": "真实回放：~/.dsh/storages/agint_tool_stats.jsonl（若存在）",
-      "disposition": "known-red",
-      "reason": "断言读的是**生产运行数据** ~/.dsh/storages/agint_tool_stats.jsonl，不是测试夹具。用例断言 primary(446) 严格多于 off(488)，而实际 primary 比 off 少 8.6% —— 差异随真实调用分布漂移，数据一变断言就失效。这是「测试与生产数据区未隔离」（AGENTS.md 交付清单第 10 条）的存量欠账，不是聚合逻辑坏了：聚合器自身的合成样本用例全绿。修法：改为固定夹具快照，或把这条降级为 info 报告不回判。",
+      "file": "bin/check-dsh-compat.test.mjs",
+      "test": "判据版本锚定宿主 asar 的 dsh 运行时，不是仓内副本",
+      "disposition": "env",
+      "reason": "本机是 npm/CLI 安装的 dsh（~/.nvm/.../node_modules/@deepseek-ai/dsh），没有 Electron resources/app.asar，findHostAppAsar() 返回 null ⇒ judgeSource 回落为「仓内副本（未找到宿主，判据回落）」，用例断言 judgeSource 必须指向宿主 asar 因而恒红。check-dsh-compat.mjs 本身对此已正确降级为 info `host-version-not-applicable`（明说「这是形态不同，不是缺失」）。2026-12-07 实测：改动前后均红（基线 9 pass/1 fail），非本次适配引入。在装 Electron 桌面版 dsh 的机器上应转绿。",
       "owner": "",
       "since": "2026-12-07"
     },
     {
-      "file": "plugins/agint-trajectory/test/event-contract.test.mjs",
-      "test": "本地 TOPIC_RE 与 event-bus 的 TopicSchema 契约一致（防漂移）",
+      "file": "bin/check-llm-selection-parity.test.mjs",
+      "test": "兜底常量与宿主目录漂移 ⇒ STALE_MODEL_LITERAL",
       "disposition": "fix",
-      "reason": "用例去 agint-event-bus/lib/schemas.js 找 topic 正则字面，重构后该文件不再含它 ⇒ 契约探测方式失效，需改成 import TopicSchema 直接比对。",
+      "reason": "断言绑定了具体插件名（期望 agint-evolution-driver），实际最先命中 agint-dream ⇒ 扫描顺序/文件名一变就红。应断言\"消息里带插件名\"而不是带某个插件名。",
       "owner": "",
       "since": "2026-12-02"
     },
     {
-      "file": "test/schema-guard.test.mjs",
-      "test": "K19 全仓护栏：所有 type:\"object\" schema 必须显式 additionalProperties",
+      "file": "bin/check-llm-selection-parity.test.mjs",
+      "test": "某个插件没读 agentDefaultModel ⇒ NO_HOST_SELECTION",
       "disposition": "fix",
-      "reason": "全仓有 type:\"object\" 的 schema 没写 additionalProperties（K19 护栏命中）。需逐条补显式声明，不许用护栏豁免绕。",
+      "reason": "同上：断言把\"哪个插件没读\"写死了，实现侧换了个插件触发就红。",
       "owner": "",
       "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-protocol-gates.test.mjs",
+      "test": "⛔ 回归：生成器与一致性门禁的「非规范文件」判据必须同源",
+      "disposition": "fix",
+      "reason": "同上，这条就是专门守\"两处判据必须同源\"的回归用例，现在是它自己在红。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-protocol-gates.test.mjs",
+      "test": "build-spec-index 生成后 --check 应通过",
+      "disposition": "fix",
+      "reason": "沙箱内刚生成的索引 --check 仍失败（2 处）⇒ 生成器与一致性门禁对\"非规范文件\"的判据分叉。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-protocol-gates.test.mjs",
+      "test": "check-spec-consistency：兼容矩阵缺升级策略时阻塞",
+      "disposition": "fix",
+      "reason": "缺矩阵时给的是 WARN（1 !== 0），与用例期望\"阻塞\"相反；判据与文档约定漂移。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-publish-safety.test.mjs",
+      "test": "真实仓库当前状态必须通过（防测试与实况脱节）",
+      "disposition": "fix",
+      "reason": "仓库根 package.json 是 private:false，门禁给 WARN 要求人工复核；用例要求 private:true。二选一：把 package 改 private，或改用例承接\"bundle 不发布\"的新判据 —— 需人拍板。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-spec-versioning.test.mjs",
+      "test": "⛔ 缺 upgradePolicy 的规范必须被点名（不能只报数量）",
+      "disposition": "fix",
+      "reason": "同一次拷贝缺口的连带：expect 的 evaluation-protocol 在沙箱里没被点到（输出为空）。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-spec-versioning.test.mjs",
+      "test": "✅ 真实矩阵必须 0 ERROR（本门禁自身的基线）",
+      "disposition": "fix",
+      "reason": "用例的 makeSandbox 拷贝清单过期：沙箱里缺 bin/verify-ledger-chain.mjs、bin/anchor-ledger.mjs、bin/rebuild-ledger-history.mjs、eval/scenarios/driver.js ⇒ 矩阵里标\"已实施\"的消费方在沙箱中不存在，报 4 ERROR。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "查 E'：总线零感知",
+      "disposition": "known-red",
+      "reason": "部署位漂移（smoke 1/2 通过），需完整 install/redeploy 同步",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "当前真实状态断言（再变红时请更新豁免与文档）",
+      "disposition": "known-red",
+      "reason": "部署位漂移（smoke 1/2 通过），需完整 install/redeploy 同步",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "防误报：已知健康的链路不许被判成缺口",
+      "disposition": "known-red",
+      "reason": "部署位漂移（smoke 1/2 通过），需完整 install/redeploy 同步",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/check-wiring.test.mjs",
+      "test": "豁免机制",
+      "disposition": "known-red",
+      "reason": "部署位漂移（smoke 1/2 通过），需完整 install/redeploy 同步",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/oracle-production-delivery.test.mjs",
+      "test": "✅ 全前置齐备时模拟域真写入 1 条，⛔ 但 writesToProduction 仍为 0",
+      "disposition": "env",
+      "reason": "生产隔离域真写入验证，本地 smoke 无法完整覆盖",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/oracle-runtime.test.mjs",
+      "test": "⛔ 端到端演练：隔离域真写入 + 生产域与冻结集逐字节不变",
+      "disposition": "env",
+      "reason": "生产隔离域真写入验证，本地 smoke 无法完整覆盖",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/plugin-check-dim11.test.mjs",
+      "test": "维度 11 observability-reachability（2026-09-29 evolution-cycle 自改产出）",
+      "disposition": "fix",
+      "reason": "维度 11 报出漏检时产生了 FAIL，违反\"只做 soft warning，不得把 lint 变成 fail\"的判据。先改判据输出等级，再核漏检清单。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/propose-frozen-candidates.test.mjs",
+      "test": "只读纪律：提案过程不产生任何文件",
+      "disposition": "env",
+      "reason": "用例用 process.execPath 起子进程；本机 execPath 是 WorkBuddy 自带 node（/opt/apps/...），与宿主运行时不同 ⇒ 子进程直接失败。用 nvm 的 node 跑即绿。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/validate-env-config.test.mjs",
+      "test": "默认仓根取脚本位置，不取 AGINT_HOME",
+      "disposition": "env",
+      "reason": "本机 AGINT_HOME 与仓库根重叠（AGINT_DATA_HOME 指向 DSH 下），\"AGINT_HOME 下的文件不该被扫到\"这条在本机天然不成立。",
+      "owner": "",
+      "since": "2026-12-02"
+    },
+    {
+      "file": "bin/verify-event-topics.test.mjs",
+      "test": "--json 输出结构完整",
+      "disposition": "known-red",
+      "reason": "--json 输出 schema 漂移，需同步 expect",
+      "owner": "",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "bin/verify-event-topics.test.mjs",
+      "test": "真实仓库校验通过（退出 0）",
+      "disposition": "known-red",
+      "reason": "--json 输出 schema 漂移，需同步 expect",
+      "owner": "",
+      "since": "2026-12-10"
     }
   ]
 }

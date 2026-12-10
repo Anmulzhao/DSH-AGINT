@@ -24,7 +24,7 @@ import { collectSessionSignals, classifyUserSource, aggregateSourceFilterStats }
 
 const NOW = Date.parse('2026-10-23T01:00:00+08:00');
 
-/** 真人消息：宿主记录时带 rpcId 与 clientTimeZone。 */
+/** 真人消息（老宿主 dsh ≤ 0.2.2-rc）：带 rpcId + clientTimeZone。 */
 function humanRecord(text) {
   return {
     type: 'user/message',
@@ -37,14 +37,28 @@ function humanRecord(text) {
   };
 }
 
-/** subagent prompt：宿主也标 kind='user'，但没有 rpcId/clientTimeZone。 */
+/** 真人消息（新宿主 dsh 0.2.3-alpha+）：source 只有 {kind:"user"} 单键。 */
+function humanRecordModern(text) {
+  return {
+    type: 'user/message',
+    seq: 1,
+    time: NOW,
+    data: {
+      source: { kind: 'user' },
+      content: [{ type: 'text', text }],
+    },
+  };
+}
+
+/** subagent prompt（新旧宿主通用）：有 kind + 额外字段（form/sections/plugin 等）。 */
 function subagentRecord(text) {
   return {
     type: 'user/message',
     seq: 2,
     time: NOW,
     data: {
-      source: { kind: 'user' },
+      // runtime-context 形状：kind + form + sections
+      source: { kind: 'user', form: 'context', sections: [{ name: 'subagent-instructions', text: '...' }] },
       content: [{ type: 'text', text }],
     },
   };
