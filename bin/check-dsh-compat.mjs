@@ -475,9 +475,16 @@ function checkRenames(refs, installed) {
  *     属设计行为，只提示「预期 profile 会被改写一次，不是数据损坏」。
  */
 function loadRetiredBundles(dshDir) {
+  // dshDir 形如 `<root>/node_modules/@deepseek-ai/dsh`：
+  //   dirname 一次 = scope 目录 `@deepseek-ai`，直接 + 包名才是正确路径。
+  // 2026-12-13 修：旧候选第 2 条拼成 `@deepseek-ai/@deepseek-ai/dsh-official-bundles`
+  // （多一层 scope），而第 1 条在 npm 平铺布局下不存在（dsh 包内部没有 node_modules）
+  // ⇒ 两条全空 ⇒ RETIRED_BUNDLES 恒读不到 ⇒ 退役包被判成 critical。
+  const scopeDir = path.dirname(dshDir);
   const candidates = [
+    path.join(scopeDir, 'dsh-official-bundles'),
+    path.join(path.dirname(scopeDir), '@deepseek-ai', 'dsh-official-bundles'),
     path.join(dshDir, 'node_modules', '@deepseek-ai', 'dsh-official-bundles'),
-    path.join(path.dirname(dshDir), '@deepseek-ai', 'dsh-official-bundles'),
   ];
   for (const c of new Set(candidates)) {
     try {
@@ -524,9 +531,18 @@ function checkProfileBundles(dshDir, installed) {
 
     for (const name of bundles) {
       if (typeof name !== 'string' || name === '') continue;
+      // 2026-12-13 修两处（两个都让这条判据长期假红）：
+      // ① `installed` 参数收进来却从没用过 —— 它已按宿主版本锚定，是最权威的包清单，
+      //    漏用等于把「宿主/解析根里明明有这个包」判成 missing。
+      // ② `inTop` 拼成了 `@deepseek-ai/@deepseek-ai/dsh-base`（多一层 scope）：
+      //    dshDir 已是 `<root>/node_modules/@deepseek-ai/dsh`，再 dirname 一次才是 scope 目录，
+      //    而 name 本身带 `@deepseek-ai/` 前缀，必须上溯两级到 node_modules。
+      const bare = name.replace(/^@deepseek-ai\//, '');
+      if (installed.has(name) || installed.has(bare)) continue;
       const inProfile = fs.existsSync(path.join(prof.dir, 'node_modules', name, 'package.json'));
       const inHostTree = fs.existsSync(path.join(dshDir, 'node_modules', name, 'package.json'));
-      const inTop = fs.existsSync(path.join(path.dirname(dshDir), name, 'package.json'));
+      const inTop = fs.existsSync(
+        path.join(path.dirname(path.dirname(dshDir)), name, 'package.json'));
       if (inProfile || inHostTree || inTop) continue;
 
       if (retiredKnown && retired.has(name)) {
