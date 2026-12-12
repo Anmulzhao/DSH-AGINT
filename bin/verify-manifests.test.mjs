@@ -126,16 +126,16 @@ test('manifest.json 不是合法 JSON ⇒ ERROR（解析不了根本没法挂）
   }
 });
 
-// ── WARN 级：漂移，默认不拦 ─────────────────────────────────────────────────
-test('version 漂移 ⇒ WARN 而非 ERROR（权威源未定义，不能替人拍板）', () => {
+// ── ERROR 级：漂移，2026-12-13 起以 package.json.version 为权威 ─────────────
+test('version 漂移 ⇒ ERROR（package.json.version 是权威源）', () => {
   const p = makePlugin('agint-demo', {
     ...GOOD_FILES,
     'package.json': { ...GOOD_PACKAGE, version: '9.9.9' },
   });
   try {
     const r = checkPlugin(p.dir, 'agint-demo');
-    assert.equal(r.errors.length, 0, 'version 漂移不该是 ERROR');
-    assert.ok(r.warnings.some((w) => w.kind === 'VERSION_DRIFT'));
+    assert.ok(r.errors.some((e) => e.kind === 'VERSION_DRIFT'), 'version 漂移必须拦，不能只 WARN');
+    assert.ok(!r.warnings.some((w) => w.kind === 'VERSION_DRIFT'), '同一问题不要同时报 WARN 与 ERROR');
   } finally {
     cleanup(p);
   }
@@ -267,9 +267,9 @@ test('★ 真实仓库：MANIFEST_MISSING 为 0（3 处旧报已确认为误报�
   }
 });
 
-test('真实仓库 --strict 退出 1（存量 WARN  backlog 未清）', () => {
+test('真实仓库 --strict 退出 0（2026-12-13 版本漂移已清零）', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--strict'], { cwd: REPO_ROOT, encoding: 'utf8' });
-  assert.equal(r.status, 1, 'strict 模式应把 WARN 计为失败');
+  assert.equal(r.status, 0, `strict 模式应全绿，实际 exit ${r.status}\n${r.stdout}`);
 });
 
 test('--json 输出结构完整', () => {

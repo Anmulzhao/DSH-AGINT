@@ -107,7 +107,7 @@ export function readAsarFile(asarPath, innerPath) {
  * @param {string} [opts.repoRoot] 仓根（默认按本文件位置推导）
  * @returns {{path: string, source: string} | null} 找不到 ⇒ null（**不猜**）
  */
-export function findHostAppAsar({ env = process.env, repoRoot = null } = {}) {
+export function findHostAppAsar({ env = process.env, repoRoot = null, extraBases = [] } = {}) {
   const e = env ?? {};
   const fromEnv = e.DSH_HOST_APP_ASAR;
   if (fromEnv && existsSync(fromEnv)) return { path: fromEnv, source: 'env:DSH_HOST_APP_ASAR' };
@@ -116,8 +116,8 @@ export function findHostAppAsar({ env = process.env, repoRoot = null } = {}) {
   try {
     const localFile = join(root, 'AGENTS.local.md');
     if (existsSync(localFile)) {
-      const m = /^\s*hostAppAsar\s*:\s*(.+?)\s*$/m.exec(readFileSync(localFile, 'utf8'));
-      const p = m ? m[1].replace(/^["']|["']$/g, '').trim() : '';
+      const m = /^\s*(?:-\s*)?\*{0,2}hostAppAsar\*{0,2}\s*[:：]\s*(.+?)\s*$/m.exec(readFileSync(localFile, 'utf8'));
+      const p = m ? m[1].replace(/^["'`]|["'`]$/g, '').trim() : '';
       if (p && existsSync(p)) return { path: p, source: 'AGENTS.local.md:hostAppAsar' };
     }
   } catch { /* 读不到就往下走 */ }
@@ -126,6 +126,7 @@ export function findHostAppAsar({ env = process.env, repoRoot = null } = {}) {
     e.LOCALAPPDATA ? join(e.LOCALAPPDATA, 'Programs') : null,
     e.ProgramFiles || null,
     e['ProgramFiles(x86)'] || null,
+    ...extraBases,
   ].filter(Boolean);
   for (const base of bases) {
     let entries = [];

@@ -127,7 +127,7 @@
       name: '@deepseek-ai/dsh-plan-mode'
       config:
         section: |
-              You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+              You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
 
               Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
 
@@ -195,20 +195,26 @@
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
+      # 0.3.0 默认允许中断子代理。与官方 cordis preset 一致，关掉模型主动中断；
+      # 中断仍可由人从界面发起。
+      config:
+        interrupt: false
 
     - id: tool-subagent
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: spawn
         toolName: subagent
-        backgroundMode: continuable
+        # 0.3.0 删除了 backgroundMode；continuable 由 provider 能力决定，
+        # 不再由 preset 配置。不要写回旧键：schema 会接受但无人读取。
+        # 也不开 modelSelection / modelDiscovery：AGINT 子代理固定继承宿主模型，
+        # 不给模型加选择参数，省 schema 与误选成本。
 
     - id: tool-subagent-fork
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: fork
         toolName: subagent_fork
-        backgroundMode: continuable
 
     # Product providers are host-plane singletons. Copy this preset, then
     # remove `disabled` from either ordinary tool row to expose that product
@@ -219,7 +225,6 @@
       config:
         provider: codex
         toolName: subagent_codex
-        enableRunInBackground: false
         maxDepth: provider-managed
 
     - id: tool-subagent-claude-code
@@ -228,7 +233,6 @@
       config:
         provider: claude-code
         toolName: subagent_claude_code
-        enableRunInBackground: false
         maxDepth: provider-managed
 
     - id: workflow-ptc
@@ -255,12 +259,18 @@
   config:
     allowParallelInProgress: true
 
+# 0.3.0 新增。宿主 web-app bundle 已挂 `office-kit` 与 `skill-office`，
+# 这里只补模型侧工具行。三个工具都要求同名 office 技能已加载，未加载时
+# 返回 UNKNOWN_TOOL，不会占常驻上下文。
+- id: tool-document
+  name: '@deepseek-ai/dsh-tool-document'
+
 # The `web` service and its search provider stay in the host composition; only
 # the model-facing tool is per-session.
 - id: tool-web
   name: '@deepseek-ai/dsh-tool-web'
   config:
-    fetch: false
+    fetch: true
     searchTimeoutMs: 60000
 
 # ── self-modification / skills ──
@@ -280,6 +290,12 @@
 
 - id: tool-skill
   name: '@deepseek-ai/dsh-tool-skill'
+  # `official-plugins` 与 `personalized-pages` 教模型改官方安装与页面。
+  # AGINT 的自修改边界只到本 preset 与 bundle，不把这两个技能暴露给模型。
+  config:
+    excludedSkills:
+      - official-plugins
+      - personalized-pages
 
 # ── 智进 memory tools ──
 # Consumes the host `agint.memory` service (row added in the profile patch)

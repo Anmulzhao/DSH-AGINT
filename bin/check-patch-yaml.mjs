@@ -31,8 +31,9 @@
  *   1. 仓库根 `cordis.patch.yml`
  *   2. `$DSH_HOME/.agint-bundle/cordis.patch.yml`（bundle 真身）
  *   3. `$DSH_HOME/.agent-presets/<id>/agent.cordis.yml`（cordis:include 指过去的 preset 组合）
- *   4. `$DSH_HOME/profiles/<p>/plugins/cordis.patch.yml`（镜像位）
- *   5. `$DSH_HOME/profiles/<p>/cordis.patch.yml`（profile 级 patch）
+ *   4. `$DSH_HOME/profiles/<p>/cordis.patch.yml`（profile 级 patch）
+ * 镜像位 `profiles/<p>/plugins/cordis.patch.yml` 已于 2026-12-13 删除：app-boot 不读它，
+ * 它长期与 bundle 真身漂移，留着只会让门禁把一份死文件当活配置。备份在 `_legacy/`。
  * 备份文件（`*.bak-*`）默认不查 —— 它们本来就可能保留坏形态作取证。
  *
  * 退出码：0 = 全部可解析 / 1 = 有文件解析失败 / 2 = 环境不满足
@@ -89,10 +90,6 @@ function discoverTargets() {
   if (fs.existsSync(profilesDir)) {
     for (const d of fs.readdirSync(profilesDir, { withFileTypes: true })) {
       if (!d.isDirectory()) continue;
-      out.push({
-        label: `mirror:profiles/${d.name}`,
-        file: path.join(profilesDir, d.name, 'plugins', 'cordis.patch.yml'),
-      });
       out.push({
         label: `profile:profiles/${d.name}`,
         file: path.join(profilesDir, d.name, 'cordis.patch.yml'),

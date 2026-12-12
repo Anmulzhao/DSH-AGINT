@@ -67,6 +67,11 @@ const COUNTER_METRIC_KEYS = {
   'quality.contract.violated': 'quality.contractViolatedCount',
   'abtest.started': 'abtest.startedCount',
   'abtest.concluded': 'abtest.concludedCount',
+  // ── 2026-12-13：策展失败终态（check-wiring 硬缺口 NO_SUBSCRIBER）──
+  // 发布方 agint-cron/lib/event-trigger.js:93（字面量 topic）。
+  // 失败此前只写进 job 的 lastError，metrics 侧没有锚点，无法回答
+  // 「本周策展失败几次、失败在哪个触发源」。payload = { jobId, triggerTopic, error }。
+  'curator.run-failed': 'curator.runFailedCount',
   // ── 2026-11-19：observe 编排事件（check-wiring 唯一硬缺口 NO_SUBSCRIBER）──
   // 发布方 agint-abtest/lib/observe.js，payload 三形状：skip / abort / summary。
   // summary 的 winner/pValue/effectSize 随 meta 落库，实验结论证据不丢。
@@ -92,6 +97,7 @@ const COUNTER_METRIC_LABELS = {
   'quality.contract.violated': 'L0 frozen-field write attempt blocked',
   'abtest.started': 'A/B test started count',
   'abtest.concluded': 'A/B test concluded count',
+  'curator.run-failed': 'curator run failed count (jobId / triggerTopic / error in meta)',
   'abtest.observe': 'A/B observe orchestration event count (skip / abort / summary; verdict evidence in meta)',
   'input.signal.host.domain-changed': 'host storage-domain write count (whitelisted domains only)',
   'input.signal.host.workflow-end': 'workflow run settled count (any stop reason)',
@@ -114,7 +120,7 @@ const SUBSCRIBED_TOPICS = Object.keys(COUNTER_METRIC_KEYS);
  */
 const SUBSCRIPTION = {
   subscriber: 'agint-metrics',
-  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'input.signal.host.domain-changed', 'input.signal.host.workflow-end', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'input.signal.host.workflow-phase'],
+  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'curator.run-failed', 'input.signal.host.domain-changed', 'input.signal.host.workflow-end', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'input.signal.host.workflow-phase'],
   mode: 'async', // sync 配额全局上限 3，留给真正的门禁边
   timeoutMs: 5000,
 };

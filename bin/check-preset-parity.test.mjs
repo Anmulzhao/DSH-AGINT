@@ -248,7 +248,9 @@ describe('本机真实状态', () => {
   let report;
   let exitCode;
   try {
-    ({ report, exitCode } = runJson());
+    // Electron 桌面版独占 profile，dsh 拒绝外部 dump-config ⇒ live 基线按设计不可得。
+    // 用 shipped 视图查能力行缺失与双副本漂移（2026-12-13 起本机默认口径）。
+    ({ report, exitCode } = runJson(['--target=shipped']));
   } catch (e) {
     if (e.status === 2) return; // 本机没装 dsh，这组断言不适用
     throw e;

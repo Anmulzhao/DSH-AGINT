@@ -117,6 +117,17 @@ if (TARGET_FILTER !== null && TARGET_FILTER !== 'live' && TARGET_FILTER !== 'shi
 function dshRootCandidates() {
   const out = [];
   if (process.env.DSH_ROOT) out.push(process.env.DSH_ROOT);
+  // 本机真实宿主：Electron 把 dsh 装进 profile 的插件树，且 `yaml` 在 profile
+  // node_modules 里可被 createRequire 向上解析到。仓内副本常常没有 yaml。
+  const dshHome = process.env.DSH_HOME;
+  if (dshHome) {
+    try {
+      const profilesDir = path.join(dshHome, 'profiles');
+      for (const name of fs.readdirSync(profilesDir)) {
+        out.push(path.join(profilesDir, name, 'plugins', 'node_modules', '@deepseek-ai', 'dsh'));
+      }
+    } catch { /* 没有 profiles 就跳过 */ }
+  }
   const appData = process.env.APPDATA;
   const localAppData = process.env.LOCALAPPDATA;
   if (appData) out.push(path.join(appData, 'npm', 'node_modules', '@deepseek-ai', 'dsh'));
@@ -192,6 +203,9 @@ function collectRows(plugins, out = [], depth = 0) {
       name: entry.name === undefined ? null : String(entry.name),
       disabled: entry.disabled,
       depth,
+      // 组行的 config 是子行数组，由上面的递归处理；这里只留叶子行的配置，
+      // 供「同 id 配置键漂移」判据使用。
+      config: Array.isArray(entry.config) ? undefined : entry.config,
     });
     if (Array.isArray(entry.config)) collectRows(entry.config, out, depth + 1);
   }
@@ -215,13 +229,13 @@ function readTargetOverrides() {
   });
 }
 
-/** shipped cordis preset 的形态：patch 文件里 `insert:` 段落下的 preset-cordis 行。 */
-function readShippedStyle(file) {
+/** shipped preset 的形态：patch 文件里 `insert:` 段落下的 preset-<id> 行。 */
+function readShippedStyle(file, presetId = 'preset-cordis') {
   const doc = parseYaml(fs.readFileSync(file, 'utf8'));
   const entries = Array.isArray(doc) ? doc : [doc];
   for (const entry of entries) {
     for (const row of entry?.insert ?? []) {
-      if (row?.id === 'preset-cordis') return collectRows(row.config?.plugins);
+      if (row?.id === presetId) return collectRows(row.config?.plugins);
     }
   }
   // 兜底：也接受裸 plugins 数组，让自测不必非包一层 insert
@@ -229,29 +243,59 @@ function readShippedStyle(file) {
 }
 
 /**
- * shipped 基线：上游 dsh 自带的 cordis preset。
+ * 找 dsh-web-app 的 presets 目录。
  *
- * ⚠️ 2026-10-20 修：此前只探一条路径
- *   `<dsh>/node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml`
- * 但 npm 平铺布局下 **dsh-web-app 是 dsh 的兄弟**，不在 dsh 包内：
- *   `<node_modules>/@deepseek-ai/dsh/`
- *   `<node_modules>/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml`  ← 实际在这
- * 本机实测（dsh 装在 `.agint-deps/dsh-runtime/node_modules/@deepseek-ai/dsh`）：
- *   旧路径不存在 ⇒ 门禁报「读不到 shipped 基线」⇒ exit 2，门禁彻底用不了。
- * 现在两种布局都探，命中即用。
+ * 三种真实布局：
+ *   1. npm 平铺：<node_modules>/@deepseek-ai/dsh 与 dsh-web-app 是兄弟。
+ *   2. 仓库内 dsh：<repo>/node_modules/@deepseek-ai/dsh，但仓库不装 dsh-web-app。
+ *   3. Electron 桌面：dsh 在 app.asar，live 的 dsh-web-app 落在
+ *      $DSH_HOME/profiles/<p>/plugins/node_modules/@deepseek-ai/dsh-web-app。
+ *
+ * 2026-12-13 修：第 2 种布局下旧逻辑两条候选都落空，门禁只能靠手传 DSH_ROOT。
+ * 现在补 profile 插件树与 .agint-deps 内核树；都没有才判「基线不可得」。
  */
-function readShippedTarget() {
-  const candidates = [
-    path.join(dsh.dir, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-    path.join(path.dirname(dsh.dir), 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-    path.join(path.dirname(path.dirname(dsh.dir)), 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-  ];
-  for (const file of candidates) {
+function dshWebAppPresetDirs() {
+  const dirs = [];
+  dirs.push(path.join(dsh.dir, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets'));
+  dirs.push(path.join(path.dirname(dsh.dir), 'dsh-web-app', 'presets'));
+  dirs.push(path.join(path.dirname(path.dirname(dsh.dir)), 'dsh-web-app', 'presets'));
+
+  const profile = resolveLiveProfileName(dshHome);
+  dirs.push(path.join(dshHome, 'profiles', profile, 'plugins', 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets'));
+
+  for (const root of [path.join(dshHome, '.agint-deps'), path.join(dshHome, '.runtime')]) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory());
+    } catch { /* 目录不存在就跳过 */ }
+    for (const entry of entries) {
+      dirs.push(path.join(root, entry.name, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets'));
+    }
+  }
+  return [...new Set(dirs)];
+}
+
+function readShippedPreset(fileName, presetId, label) {
+  for (const dir of dshWebAppPresetDirs()) {
+    const file = path.join(dir, fileName);
     if (!fs.existsSync(file)) continue;
-    const rows = readShippedStyle(file);
-    if (rows.length > 0) return { label: 'shipped', file, rows };
+    const rows = readShippedStyle(file, presetId);
+    if (rows.length > 0) return { label, file, rows };
   }
   return null;
+}
+
+function readShippedTarget() {
+  return readShippedPreset('cordis.patch.yml', 'preset-cordis', 'shipped');
+}
+
+/**
+ * standard preset 是第二份上游基线。0.3.0 起它比 cordis 多出行
+ * （2026-12-13 实测：tool-document 先出现在 standard / ptc）。只查 cordis
+ * 会漏掉「上游加了、agint 没跟」的工具。
+ */
+function readShippedStandardTarget() {
+  return readShippedPreset('standard.patch.yml', 'preset-standard', 'standard');
 }
 
 /**
@@ -414,6 +458,59 @@ function rowKey(row) {
   return `${row.id}::${row.name ?? ''}`;
 }
 
+/**
+ * 同 id 行的配置键允许分歧清单。
+ *
+ * 只登记「明知不同、且理由成立」的键；其余一律报 config-drift。
+ * 2026-12-13 加这条判据的直接原因：0.3.0 删了 `backgroundMode` /
+ * `enableRunInBackground`，旧门禁只比行 id，两个死键挂了半年没人发现。
+ */
+const CONFIG_ALLOWLIST = new Map([
+  ['persona.prefix', 'AGINT 的 persona 是智进自己的身份，必须与 coding agent 不同'],
+  ['tool-subagent.modelSelection', 'AGINT 子代理固定继承宿主模型，不给模型加选择参数'],
+  ['tool-subagent.modelDiscovery', '同上：不开模型发现，省 schema 与误选成本'],
+  ['skill-filesystem.customSkillDirs', '两边都指向 preset 自带 skills/，表达式形态不同'],
+  ['tool-skill.excludedSkills', 'AGINT 不暴露 official-plugins / personalized-pages 两个上游技能入口（0.3.0 宿主包名变化，避免列出不可用项）'],
+]);
+
+function stableValue(value) {
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${stableValue(value[k])}`).join(',')}}`;
+  }
+  if (value === undefined) return 'undefined';
+  return JSON.stringify(value);
+}
+
+function shortValue(value) {
+  const text = stableValue(value);
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+/** 叶子行配置深比较。只报差异键，不把整份 config 铺进日志。 */
+function compareConfig(tRow, cRow, copyLabel) {
+  const issues = [];
+  const t = tRow.config ?? {};
+  const c = cRow.config ?? {};
+  const keys = [...new Set([...Object.keys(t), ...Object.keys(c)])].sort();
+  for (const key of keys) {
+    if (stableValue(t[key]) === stableValue(c[key])) continue;
+    const allowKey = `${tRow.id}.${key}`;
+    if (CONFIG_ALLOWLIST.has(allowKey)) continue;
+    issues.push({
+      level: 'info',
+      kind: 'config-drift',
+      row: tRow.id,
+      key,
+      target: tRow.name,
+      copy: copyLabel,
+      message: `能力行 ${tRow.id} 的配置键 ${key} 两边不同：上游 ${shortValue(t[key])}，agint/${copyLabel} ${shortValue(c[key])}`,
+      remedy: '确认是刻意改写还是漏跟上游；刻意改写请登记到 CONFIG_ALLOWLIST 并写理由',
+    });
+  }
+  return issues;
+}
+
 function compare(target, copy) {
   const issues = [];
   const targetById = new Map(target.rows.map((r) => [r.id, r]));
@@ -472,6 +569,7 @@ function compare(target, copy) {
         remedy: '',
       });
     }
+    issues.push(...compareConfig(tRow, cRow, copy.label));
   }
 
   for (const [id, cRow] of copyById) {
@@ -536,11 +634,7 @@ if (TARGET_OVERRIDES.length > 0) {
     const shipped = readShippedTarget();
     if (!shipped) {
       // 附上已探测的位置，别只丢一句「找不到」让人无从下手
-      const tried = [
-        path.join(dsh.dir, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-        path.join(path.dirname(dsh.dir), 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-        path.join(path.dirname(path.dirname(dsh.dir)), 'dsh-web-app', 'presets', 'cordis.patch.yml'),
-      ];
+      const tried = dshWebAppPresetDirs().map((dir) => path.join(dir, 'cordis.patch.yml'));
       const hit = tried.find((f) => fs.existsSync(f));
       const hint = hit
         ? `${hit} 存在但里面没有 preset-cordis 行（该文件可能被换版）`
@@ -549,6 +643,10 @@ if (TARGET_OVERRIDES.length > 0) {
       process.exit(2);
     }
     targets.push(shipped);
+
+    // standard 是第二份上游基线。它缺失时只跳过 standard 视角，不影响 cordis 判定。
+    const standard = readShippedStandardTarget();
+    if (standard) targets.push(standard);
   }
   if (TARGET_FILTER !== 'shipped') {
     const live = readLiveTarget(resolveLiveProfileName(dshHome));
@@ -603,7 +701,7 @@ try {
 function mergeIssues(issues) {
   const byKey = new Map();
   for (const issue of issues) {
-    const key = `${issue.kind}|${issue.row ?? ''}|${issue.copy ?? ''}`;
+    const key = `${issue.kind}|${issue.row ?? ''}|${issue.copy ?? ''}|${issue.key ?? ''}`;
     const hit = byKey.get(key);
     if (hit) {
       if (issue.target && !hit.targets.includes(issue.target)) hit.targets.push(issue.target);
@@ -633,11 +731,12 @@ for (const i of compareCopies(
 const critical = issues.filter((i) => i.level === 'critical');
 const info = issues.filter((i) => i.level === 'info');
 
-/** 两个基线是否描述同一份上游能力。 */
+/** shipped(cordis) 与 live 是否描述同一份上游能力；standard 是另一份基线，不参与此判据。 */
 function targetsAgree() {
-  if (targets.length < 2) return null;
+  const a = targets.find((t) => t.label === 'shipped');
+  const b = targets.find((t) => t.label === 'live');
+  if (!a || !b) return null;
   const key = (t) => t.rows.map((r) => `${r.id}::${r.name ?? ''}::${String(r.disabled ?? '')}`).sort().join('\n');
-  const [a, b] = targets;
   return key(a) === key(b);
 }
 

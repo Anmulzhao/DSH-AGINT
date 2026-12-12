@@ -1421,6 +1421,9 @@ import re, sys
 text = open(sys.argv[1], encoding='utf-8').read()
 SEG = re.compile(r'^(\s*)-\s+id:\s+(agint-[a-z0-9-]+)\s*(?:#.*)?$')
 MOUNT_KEYS = ('name', 'path', 'main', 'entry', 'plugin')
+# `agint-*-global` 是宿主平面全 preset 工具行（2026-11-26 老板令），
+# 按设计就写在 profile 级、由 profile patch 挂载，不是 bundle 重复挂载。
+PROFILE_LOCAL_MOUNT_IDS = ('agint-bash-global',)
 
 def indent_of(ln):
     return len(ln) - len(ln.lstrip(' '))
@@ -1432,7 +1435,10 @@ def close():
     global cur_id, cur_mount
     if cur_id is None:
         return
-    (hits if cur_mount else overrides).append(cur_id)
+    if cur_id in PROFILE_LOCAL_MOUNT_IDS or cur_id.endswith('-global'):
+        overrides.append(cur_id)
+    else:
+        (hits if cur_mount else overrides).append(cur_id)
     cur_id, cur_mount = None, False
 
 for ln in text.split('\n'):

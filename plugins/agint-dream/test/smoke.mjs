@@ -5,9 +5,8 @@
  * covers three layers required by plugin-preflight:
  *   1. import: sweep.js loads cleanly, key exports present
  *   2. contract: readSessionLog reads a real zstd-compressed session file
- *   3. fallback: when zstd CLI is missing, the new isZstdAvailable() guard
- *      surfaces a friendly error instead of letting execFile ENOENT for
- *      every single session (the 2026-09-12 silent-failure root cause).
+ *   3. decoder: node:zlib multi-frame zstd decode (no CLI required); a missing
+ *      file still surfaces a friendly error instead of a bare ENOENT stack.
  *
  * Exit 0 = pass. Exit non-zero = smoke FAILED.
  *
@@ -27,6 +26,8 @@ import {
   runSweep,
   DEFAULTS,
   listSessionLogs,
+  isZstdAvailable,
+  decodeZstdFrames,
 } from '../lib/sweep.js';
 
 console.log('[smoke] module=agint-dream');
@@ -127,100 +128,29 @@ try {
   }
 }
 
-// ── 3. fallback: isZstdAvailable() guard ────────────────────────────────
-// Tests both branches of the 2026-09-12 contract:
-//   - happy path: zstd CLI present → isZstdAvailable() === true
-//   - sad path:  zstd CLI missing   → isZstdAvailable() === false,
-//                                   AND readSessionLog() throws the
-//                                   friendly bootstrap-script error
-//                                   (NOT the raw ENOENT we saw for 2 weeks).
-//
-// We can't actually delete /usr/bin/zstd (root-owned), so the sad path
-// runs in a child Node process with a stripped PATH.
-import { isZstdAvailable } from '../lib/sweep.js';
-
-// 3a. happy path
-assert.equal(isZstdAvailable(), true, 'isZstdAvailable() should be true when zstd is in PATH');
+// ── 3. decoder: node:zlib zstd (2026-12-13) ─────────────────────────────
+// 3a. builtin decoder present
+assert.equal(isZstdAvailable(), true, 'isZstdAvailable() should be true when node:zlib exposes zstd');
 console.log('[smoke] isZstdAvailable() === true ✓');
 
-// 3b. sad path: child process with PATH that has no zstd
-//
-// Trick: we can't actually delete /usr/bin/zstd (root-owned), and we can't
-// strip PATH too aggressively or node loses access to its own internal
-// modules. So we:
-//   1. Write a fake `zstd` (always-exit-1) to a temp dir
-//   2. Put that temp dir FIRST in PATH (so command -v zstd resolves to it)
-//   3. Also remove the real /usr/bin and /usr/local/bin from PATH
-//   4. Invoke a probe script via absolute node path (so PATH-stripping doesn't
-//      kill node itself)
-const fakeZstdDir = mkdtempSync(join(tmpdir(), 'agint-dream-nozstd-'));
-const probePath = join(fakeZstdDir, '_probe.mjs');
-try {
-  writeFileSync(join(fakeZstdDir, 'zstd'), '#!/bin/sh\nexit 1\n');
-  // Windows 没有 chmod（也没有 shebang 执行位概念）：跳过这步，否则 execFileSync
-  // 直接 ENOENT 把整个 smoke 炸掉（2026-09-18 实测）。本用例测的是"zstd 存在但
-  // 执行失败"，在 Windows 上靠 PATH 顺序已经能命中假 zstd。
-  if (process.platform !== 'win32') {
-    _efs('chmod', ['+x', join(fakeZstdDir, 'zstd')], { stdio: 'ignore' });
-  }
-  // Compute the absolute path to sweep.js BEFORE writing probe, so the
-  // probe's `import` resolves correctly regardless of where probePath lives.
-  const sweepAbsPath = new URL('../lib/sweep.js', import.meta.url).pathname;
-  writeFileSync(probePath, `
-import { isZstdAvailable, readSessionLog } from ${JSON.stringify(sweepAbsPath)};
-const has = isZstdAvailable();
-console.log('IS_AVAILABLE:', has);
-try {
-  await readSessionLog('/tmp/nonexistent.jsonl.zstd');
-  console.log('NO_ERROR_THROWN');
-  process.exit(2);
-} catch (e) {
-  console.log('CAUGHT:', e.message);
-  process.exit(0);
-}
-`);
-
-  const filtered = process.env.PATH.split(':')
-    .filter((p) => p !== '/usr/bin' && p !== '/usr/local/bin');
-  const newPath = [fakeZstdDir, ...filtered].join(':');
-
-  let probeStdout = '';
-  let probeStderr = '';
-  try {
-    // execFileSync returns the stdout Buffer/string directly (not an object
-    // with .stdout/.stderr fields). To get stderr separately we need
-    // stdio: ['ignore', 'pipe', 'pipe'] AND we use the throw variant.
-    const stdoutBuf = _efs(process.execPath, [probePath], {
-      env: { ...process.env, PATH: newPath },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
-    });
-    probeStdout = stdoutBuf || '';
-  } catch (e) {
-    // If the probe exits non-zero, stdout/stderr live on the error object.
-    probeStdout = (e.stdout?.toString('utf8') || '').toString();
-    probeStderr = (e.stderr?.toString('utf8') || '').toString();
-  }
-  // Windows 上这段前提不成立：假 zstd 是个无扩展名的 `#!/bin/sh` 脚本，
-  // Windows 不认它为可执行文件，PATH 查找会跳过它、仍然解析到真 zstd.exe
-  // （2026-09-18 实测：改完 chmod 后这里变成 IS_AVAILABLE: true）。
-  // 硬造一个 zstd.bat 去顶替又会牵扯 PATH 顺序与 CreateProcess 语义，
-  // 属于测试基建改造，不属于本次要验的东西 —— 明确跳过并留原因。
-  if (process.platform === 'win32') {
-    console.log('[smoke] zstd-missing guard ⊘ skipped on win32（假 zstd 无法顶替 PATH）');
-  } else {
-    assert.equal(probeStdout.includes('IS_AVAILABLE: false'), true,
-      `isZstdAvailable() should be false when PATH has no zstd, got stdout=${probeStdout.slice(0, 200)} stderr=${probeStderr.slice(0, 200)}`);
-    assert.ok(/zstd CLI not found in PATH/.test(probeStdout),
-      `must throw friendly zstd-missing error, got stdout=${probeStdout.slice(0, 200)}`);
-    assert.ok(/agint-zstd-bootstrap/.test(probeStdout),
-      `error message must reference bootstrap script, got stdout=${probeStdout.slice(0, 200)}`);
-    console.log('[smoke] zstd-missing guard ✓ (child PATH stripped)');
-  }
-} finally {
-  try { rmSync(fakeZstdDir, { recursive: true, force: true }); } catch {}
-}
-
+// 3b. node:zlib multi-frame decode (2026-12-13)
+// 宿主会话日志是多帧拼接；单次 zstdDecompressSync 只解第一帧（实测 272B vs 163913B）。
+// 固定样本 = 两个独立帧拼接，解出来必须是两行 JSON。
+const TWO_FRAME_ZSTD = Buffer.from(
+  'KLUv/SQIQQAAeyJhIjoxfQri7+zgKLUv/SQIQQAAeyJiIjoyfQoE7lfA',
+  'base64',
+);
+assert.equal(isZstdAvailable(), true, 'node:zlib must provide zstd on Node >=22.15');
+const decoded = decodeZstdFrames(TWO_FRAME_ZSTD);
+assert.ok(decoded, 'decodeZstdFrames must return a buffer for a valid two-frame input');
+assert.equal(decoded.toString('utf8'), '{"a":1}\n{"b":2}\n',
+  'multi-frame decode must concatenate every frame, not just the first');
+await assert.rejects(
+  () => readSessionLog('/tmp/nonexistent-agint-dream.jsonl.zstd'),
+  /zstd decode .* failed/,
+  'missing session file must throw a friendly zstd decode error',
+);
+console.log('[smoke] zstd multi-frame decoder ✓ (node:zlib, no CLI)');
 // ── 4. manifest sanity (manifest.json shell field is the 2026-09-12 fix) ──
 const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 assert.ok(Array.isArray(manifest.spec.permissions.shell), 'permissions.shell must be an array (declaring zstd CLI dependency)');

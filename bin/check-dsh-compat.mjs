@@ -360,6 +360,121 @@ function checkPeerCompatibility(semver, runtimeVersion, installed) {
   return issues;
 }
 
+/* ------------------------------------------------------------------ *
+ * 2.4 manifest 契约（0.3.0 起）
+ * ------------------------------------------------------------------ *
+ * 宿主 app-boot 的版本判据是「own engines.dsh 优先，否则看 dsh peers」。
+ * AGINT 根包两样都没有时，升级到 0.4.0 也不会被拦，故障会静默。
+ * 2026-12-13 新增：把 manifestVersion / engines.dsh / engines.node / peer 声明
+ * 变成静态可判定项。
+ */
+
+function readJsonFile(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+function checkManifestContract(semver, runtimeVersion, dshRoot) {
+  const issues = [];
+  const rootFile = path.join(REPO_ROOT, 'package.json');
+  const pkg = readJsonFile(rootFile);
+  if (!pkg) {
+    return [{
+      level: 'critical',
+      kind: 'manifest-unreadable',
+      file: 'package.json',
+      message: '根 package.json 读不了，无法检查 manifest 契约',
+      remedy: '修 JSON 语法后再跑门禁',
+    }];
+  }
+
+  const manifestVersion = pkg.dsh?.manifestVersion;
+  if (manifestVersion !== 1) {
+    issues.push({
+      level: 'critical',
+      kind: 'manifest-version-missing',
+      file: 'package.json',
+      message: `根 package.json 缺 dsh.manifestVersion（现值 ${JSON.stringify(manifestVersion)}，应为 1）`,
+      remedy: '加 "dsh": { "manifestVersion": 1, "bundle": { ... } }；0.3.0 的 package-manifest 按此识别新清单',
+    });
+  }
+
+  const dshRange = pkg.engines?.dsh;
+  if (typeof dshRange !== 'string' || dshRange.trim() === '') {
+    issues.push({
+      level: 'critical',
+      kind: 'engines-dsh-missing',
+      file: 'package.json',
+      message: '根 package.json 缺 engines.dsh —— 宿主没有版本闸，升级到不兼容内核时不会拦 AGINT',
+      remedy: '加 "engines": { "dsh": ">=0.2.2-0 <0.4.0" }（或按当前支持策略收紧下限）',
+    });
+  } else if (!semver.satisfies(runtimeVersion, dshRange, { includePrerelease: true })) {
+    issues.push({
+      level: 'critical',
+      kind: 'engines-dsh-incompatible',
+      file: 'package.json',
+      message: `根 package.json 的 engines.dsh ${dshRange} 不包含当前宿主 ${runtimeVersion}`,
+      remedy: '放宽 engines.dsh，或确认这次升级是否真要支持该宿主版本',
+    });
+  }
+
+  const ownNode = pkg.engines?.node;
+  const hostPkg = readJsonFile(path.join(dshRoot, 'package.json'));
+  const hostNode = hostPkg?.engines?.node;
+  if (typeof ownNode !== 'string' || ownNode.trim() === '') {
+    issues.push({
+      level: 'critical',
+      kind: 'engines-node-missing',
+      file: 'package.json',
+      message: '根 package.json 缺 engines.node',
+      remedy: '与宿主 dsh 的 engines.node 对齐，避免“能装但宿主跑不起来”的假兼容',
+    });
+  } else if (typeof hostNode === 'string' && hostNode.trim() !== ''
+    && !semver.subset(ownNode, hostNode, { includePrerelease: true })) {
+    issues.push({
+      level: 'critical',
+      kind: 'engines-node-weaker',
+      file: 'package.json',
+      message: `根 package.json 的 engines.node ${ownNode} 宽于宿主要求 ${hostNode} —— 宿主跑不起来的 Node 也会被判为可装`,
+      remedy: `把 engines.node 收到 ${hostNode}`,
+    });
+  }
+
+  // 插件导入宿主包却没声明 peer：运行期靠提升/注入还能跑，包管理器看不到依赖关系。
+  // 这是声明缺口，不阻塞挂载，报 info。
+  const missingPeers = [];
+  for (const file of walk(path.join(REPO_ROOT, 'plugins'))) {
+    if (path.basename(file) !== 'package.json') continue;
+    const plugin = readJsonFile(file);
+    if (!plugin) continue;
+    const dir = path.dirname(file);
+    const imports = new Set();
+    for (const js of walk(dir)) {
+      if (path.extname(js) !== '.js') continue;
+      if (js.split(path.sep).includes('test')) continue;
+      const text = fs.readFileSync(js, 'utf8');
+      for (const hit of text.matchAll(/from\s+['"]@deepseek-ai\/(dsh-tools|dsh-storage-domain|dsh-storage-json)['"]/g)) {
+        imports.add(`@deepseek-ai/${hit[1]}`);
+      }
+    }
+    if (imports.size === 0) continue;
+    const peers = plugin.peerDependencies ?? {};
+    const missing = [...imports].filter((name) => !(name in peers));
+    if (missing.length > 0) {
+      missingPeers.push(`${plugin.name ?? path.relative(REPO_ROOT, dir)} → ${missing.join(', ')}`);
+    }
+  }
+  if (missingPeers.length > 0) {
+    issues.push({
+      level: 'info',
+      kind: 'peer-declaration-missing',
+      message: `${missingPeers.length} 个插件 import 宿主包但未声明 peer：${missingPeers.slice(0, 8).join('；')}${missingPeers.length > 8 ? ' …' : ''}`,
+      remedy: '在这些插件的 package.json peerDependencies 里补上对应包；不补也能跑，但包管理器无法预演缺包',
+    });
+  }
+
+  return issues;
+}
+
 /** C 项：VERSION 兼容矩阵声明的 tested 版本 vs 本机实际。 */
 function checkVersionDrift(runtimeVersion, semver) {
   const versionFile = path.join(REPO_ROOT, 'VERSION');
@@ -668,6 +783,7 @@ const judgeSource = hostRuntime ? hostRuntime.source : '仓内副本（未找到
 const issues = [
   ...checkDangling(refs, installed),
   ...checkPeerCompatibility(semver, judgedVersion, installed),
+  ...checkManifestContract(semver, judgedVersion, dsh.dir),
   ...checkVersionDrift(judgedVersion, semver),
   ...checkRenames(refs, installed),
   // E 项：部署位 profile 的 bundle 是否真的可解析（2026-12-07）

@@ -14,13 +14,15 @@
  *            human-readable dream diary under <diaryRoot>/YYYY-MM-DD.md.
  *
  * Everything here is deterministic and dependency-light: session parsing uses
- * the `zstd` CLI (present on this host), scoring is pure arithmetic, and the
+ * node:zlib's zstd decoder (with the `zstd` CLI as fallback), scoring is pure
+ * arithmetic, and the
  * only external service touched is `agint.memory` (injected at sweep time).
  * The intelligence stays in the model — this pass catches what explicit
  * memory_write missed, and the diary is written for a human/agent to read.
  */
 
 import { execFile, execFileSync } from 'node:child_process';
+import { zstdDecompressSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { readFile, readdir, writeFile, mkdir, stat } from 'node:fs/promises';
 import { join, resolve, basename } from 'node:path';
@@ -199,6 +201,12 @@ export async function listSessionLogs(sessionsRoot, lookbackDays, maxSessions) {
 // 曾把这段守卫一并删掉 —— 那等于回退 2026-09-12 的修复（zstd 缺失时静默产出空信号
 // 约两周）。反向同步回仓库时补回，并由 test/smoke.mjs 的 sad path 守着。
 export function isZstdAvailable() {
+  if (typeof zstdDecompressSync === 'function') return true;
+  return hasZstdCli();
+}
+
+/** CLI 是否可用。node:zlib 缺席时才需要它。 */
+export function hasZstdCli() {
   try {
     execFileSync('zstd', ['--version'], { stdio: 'ignore' });
     return true;
@@ -207,6 +215,64 @@ export function isZstdAvailable() {
   }
 }
 let zstdMissingWarned = false;
+
+// ── 多帧 zstd 解码（2026-12-13）──────────────────────────────────────────
+// 宿主会话日志是**拼接的多帧** zstd。node:zlib 的 zstdDecompressSync 只解第一帧
+// （实测 8 帧文件只出 272 字节，CLI 出 163913 字节），所以必须按帧边界切开。
+// 头解析按 RFC 8878：descriptor → window/dict/contentSize → block 循环 → checksum。
+const ZSTD_MAGIC_LE = 0xfd2fb528;
+
+function zstdFrameEnd(buf, start) {
+  if (start + 5 > buf.length) return -1;
+  const descriptor = buf[start + 4];
+  const fcsFlag = descriptor >> 6;
+  const singleSegment = (descriptor >> 5) & 1;
+  const checksum = (descriptor >> 2) & 1;
+  const dictIdFlag = descriptor & 3;
+
+  let p = start + 5;
+  if (!singleSegment) p += 1; // Window_Descriptor
+  p += [0, 1, 2, 4][dictIdFlag];
+  p += fcsFlag === 0 ? (singleSegment ? 1 : 0) : fcsFlag === 1 ? 2 : fcsFlag === 2 ? 4 : 8;
+  if (p > buf.length) return -1;
+
+  for (;;) {
+    if (p + 3 > buf.length) return -1;
+    const header = buf[p] | (buf[p + 1] << 8) | (buf[p + 2] << 16);
+    p += 3;
+    const last = header & 1;
+    const type = (header >> 1) & 3;
+    const size = header >> 3;
+    if (type === 0 || type === 2) p += size;
+    else if (type === 1) p += 1;      // RLE：1 字节重复 size 次
+    else return -1;                    // reserved block type
+    if (p > buf.length) return -1;
+    if (last) break;
+  }
+  if (checksum) p += 4;
+  return p <= buf.length ? p : -1;
+}
+
+/** 逐帧解压；遇到解析不了的尾部就停（不抛）。 */
+export function decodeZstdFrames(buf) {
+  const parts = [];
+  let offset = 0;
+  while (offset + 4 <= buf.length) {
+    if (buf.readUInt32LE(offset) !== ZSTD_MAGIC_LE) {
+      offset += 1; // 容忍帧间空白 / 旧实现留下的非帧字节
+      continue;
+    }
+    const end = zstdFrameEnd(buf, offset);
+    if (end < 0) break;
+    try {
+      parts.push(zstdDecompressSync(buf.subarray(offset, end)));
+    } catch {
+      break;
+    }
+    offset = end;
+  }
+  return parts.length === 0 ? null : Buffer.concat(parts);
+}
 
 /**
  * 只解压、不解析：返回会话日志的**原始文本**。
@@ -223,14 +289,28 @@ let zstdMissingWarned = false;
  * @returns {Promise<string>} 解压后的文本
  */
 export async function readSessionLogText(logPath) {
-  if (!isZstdAvailable()) {
+  // 首选 node:zlib（Node 22.15+ 内置，本机 22/24 都有）。按帧切开再解，
+  // 不再要求 PATH 里有 zstd CLI，也不再依赖外部进程。
+  if (typeof zstdDecompressSync === 'function') {
+    let buf;
+    try {
+      buf = await readFile(logPath);
+    } catch (err) {
+      throw new Error(`zstd decode ${basename(logPath)} failed: ${err.message}`);
+    }
+    // 解码失败不在这里终止：可能是 CLI 能处理的边界形态，留给下面的兜底。
+    try {
+      const out = decodeZstdFrames(buf);
+      if (out !== null) return out.toString('utf8');
+    } catch { /* fall through to CLI */ }
+  }
+
+  if (!hasZstdCli()) {
     if (!zstdMissingWarned) {
-      // Warn once per sweep; the diary will record this as the root cause
-      // for sessions=0 if no candidate surfaces.
-      console.warn('[agint-dream] zstd CLI not found in PATH. Run install/agint-zstd-bootstrap.sh to install. Sweep will produce empty signals until resolved.');
+      console.warn('[agint-dream] neither node:zlib.zstdDecompressSync nor the zstd CLI is available. Run install/agint-zstd-bootstrap.sh or upgrade Node. Sweep will produce empty signals until resolved.');
       zstdMissingWarned = true;
     }
-    throw new Error(`zstd CLI not found in PATH (run install/agint-zstd-bootstrap.sh to install)`);
+    throw new Error(`no zstd decoder available (node ${process.version} lacks zlib zstd, and zstd CLI is not in PATH)`);
   }
   const { stdout } = await execFileAsync('zstd', ['-dc', logPath], {
     maxBuffer: 64 * 1024 * 1024,

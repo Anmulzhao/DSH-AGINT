@@ -326,12 +326,15 @@ describe('查 E\'：总线零感知', () => {
     }
   });
 
-  test('插件豁免生效：tool-stats / quality-sdk / quality-static 不计入 UNWIRED', () => {
+  test('插件豁免生效：quality-sdk / quality-static 不计入 UNWIRED', () => {
     const unwired = blind.unwired.map((p) => p.plugin);
-    for (const ex of ['agint-tool-stats', 'agint-quality-sdk', 'agint-quality-static']) {
+    for (const ex of ['agint-quality-sdk', 'agint-quality-static']) {
       assert.ok(!unwired.includes(ex), `${ex} 已豁免却仍计入 UNWIRED —— 豁免清单没被读进来`);
       assert.ok(blind.exempted.some((p) => p.plugin === ex), `${ex} 应出现在 exempted 里`);
     }
+    // agint-tool-stats 自 2026-10-21 接 session-source 后已监听总线，不再需要豁免；
+    // 但它仍不得落进 UNWIRED（否则说明订阅又被拆了）。
+    assert.ok(!unwired.includes('agint-tool-stats'), 'agint-tool-stats 已接线，不该计入 UNWIRED');
     // 豁免条目必须三要素齐全，否则等于埋雷（wiring-exemptions.json 自己的规矩）
     for (const e of blind.exempted) assert.ok(e.reason, `${e.plugin} 的豁免缺少 reason`);
   });

@@ -16,5 +16,7 @@
     "p75"
   ],
   "license": "MIT",
-  "peerDependencies": {}
+  "peerDependencies": {
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.4.0"
+  }
 }

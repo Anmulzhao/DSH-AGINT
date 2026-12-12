@@ -12,8 +12,9 @@
  *   bin/agint-mount.sh:150,199 读 manifest.json 的 .name / .main / .config 来决定挂载；
  *   install/install.sh:734-747 把仓库 manifest.json **逐字节**同步到 host。
  *   ⇒ **manifest.json 是运行时权威**；package.json 是 npm 解析侧。
- *   因此 name / main 以 manifest 为准；version 谁是权威**没有文档定义**
- *   （实测 34 个插件里 14 个两边不一致），故 version 漂移只报不拦，等定权威源。
+ *   因此 name / main 以 manifest 为准；version 自 2026-12-13 起以
+ *   **package.json.version 为权威**（发布与依赖都读它），manifest.version 必须同步。
+ *   两值不等即 ERROR —— 版本表不可信，等于声明坏掉。
  *
  * 挂载声明才是「谁需要 manifest」的判据（2026-10-02 修订，修掉 3 处误报）：
  *   旧版对 plugins/* 做 glob，凡目录无 manifest.json 一律报警。实测 3 处全是误报 ——
@@ -258,10 +259,12 @@ export function checkPlugin(pluginDir, dirName, opts = {}) {
         });
       }
       if (p.version && m.version && p.version !== m.version) {
-        warnings.push({
+        // 2026-12-13：权威源已定 —— package.json.version 为准。
+        // 两值不等说明有一侧漏改，等于“版本表不可信”；这类声明缺口直接判 ERROR。
+        errors.push({
           plugin: dirName,
           kind: 'VERSION_DRIFT',
-          detail: `manifest.version=${m.version} ≠ package.version=${p.version}（权威源未定义，见脚本头注释）`,
+          detail: `manifest.version=${m.version} ≠ package.version=${p.version}（权威源：package.json.version）`,
         });
       }
       if (p.main && m.main && normalizeMain(p.main) !== normalizeMain(m.main)) {

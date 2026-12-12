@@ -40,6 +40,7 @@ import { readdirSync, readFileSync, existsSync, statSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findHostAppAsar } from './asar-read.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // 本机私有：不入库（.gitignore），两台机器各持一份。唯一输出目标。
@@ -67,7 +68,9 @@ function resolveHostProfileName() {
 const HOST_PROFILE = resolveHostProfileName();
 const HOST_PLUGINS_DIR = join(DSH_HOME, 'profiles', HOST_PROFILE, 'plugins');
 const HOST_PRESET_DIR = join(DSH_HOME, '.agent-presets', 'agint');
-const HOST_PATCH_YML = join(DSH_HOME, 'profiles', HOST_PROFILE, 'plugins', 'cordis.patch.yml');
+// 2026-12-13：镜像位 `profiles/<p>/plugins/cordis.patch.yml` 已删除（app-boot 不读它，
+// 且长期与 bundle 漂移：52,202B/47 行 vs 63,628B/47 行）。只读真身 `.agint-bundle`。
+const HOST_PATCH_YML = join(DSH_HOME, '.agint-bundle', 'cordis.patch.yml');
 const HOST_CRON_JSON = join(DSH_HOME, 'storages', 'agint_cron.json');
 const REPO_PLUGINS_DIR = join(REPO_ROOT, 'plugins');
 
@@ -228,6 +231,16 @@ function renderLocal(p) {
       : `${p.cronJobs.length} 个 job，${cronBad.length} 个异常：`
         + cronBad.map((j) => `${j.name} ⚠️${j.lastResult}（${cronFmt(j.lastRunAt)}）`).join('、');
 
+  // 2026-12-13：宿主 Electron 不在默认安装基（本机是 D:\Programs\...），
+  // AGENTS.local.md 又整份重写 ⇒ 手工写的 hostAppAsar 会被安装冲掉，
+  // check-dsh-compat 的判据随即回落到仓内副本（假绿风险）。生成时自查并写入。
+  const hostAsar = findHostAppAsar({
+    repoRoot: REPO_ROOT,
+    // 本机实测：DeepSeek Harness 装在 D:\Programs（不在 Program Files）。
+    // 只在这里显式补扫，避免污染 asar-read 的既有判据与它的阴性对照测试。
+    extraBases: ['D:\\Programs', 'C:\\Programs', 'E:\\Programs'],
+  });
+
   return [
     '# 本机实况（自动生成，**不入库**）',
     '',
@@ -240,6 +253,7 @@ function renderLocal(p) {
     '',
     `- **DSH_HOME**：\`${DSH_HOME}\``,
     '  （推导：优先 `$DSH_HOME`；未设置时取用户主目录下的 `.dsh`）',
+    `- **hostAppAsar**：${hostAsar ? `\`${hostAsar.path}\`` : '（未找到；check-dsh-compat 会回落到仓内副本）'}`,
     `- **本机平台**：${process.platform} / ${process.arch}，Node ${process.version}`,
     `- **仓库根**：\`${REPO_ROOT}\``,
     `- **仓库 ↔ host 同步**：${syncLine}`,
