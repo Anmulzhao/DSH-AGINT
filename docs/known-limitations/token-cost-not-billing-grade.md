@@ -4,6 +4,32 @@
 > agint-quality-eval 0.4.0 / agint-quality-policy 0.9.0。
 > 相关：[`docs/capability-boundary.md`](../capability-boundary.md) §4 F3 / §5 D2。
 
+> ### ✅ 2026-12-13：精确路径已落地（`agint-tool-stats` 0.4.0）
+>
+> `deltaTokens` **不改**。新增并列数据源：`agint_turn_usage.jsonl` 的
+> `source: "session-events"` 行，由 `deriveTurnTokenUsage(events)` 折叠会话事件流得到。
+> 下游 `resourceWindow().turnTokens` 优先用它（该路径 2026-12-09 已就绪，
+> 此前因 `claudeCodeMods` 无 provider 而永远为空）。
+>
+> | 项 | 结果（2026-12-13 实测） |
+> |---|---|
+> | 回填 30 天历史 | 扫 877 个会话 / 641 个完整 turn；落盘 500 行；141 个 turn 折叠不出来（fail-closed 跳过）；耗时 76s |
+> | 当期窗（近 7 天）turn 覆盖率 | 0.8462（先跑 `toolStats.backfill()` 补齐工具行缺失的 turn —— 全文件更新 35 行） |
+> | 基线窗（7–14 天前）turn 覆盖率 | 0.5254 |
+> | 当期窗 turn 总量 | 1,744,487 tokens（工具级 deltaTokens 同窗 179,825 —— 相差一个量级） |
+>
+> **为什么不是直接替换 `deltaTokens`**：量纲不同。`deltaTokens` 是**一次工具调用**的读数，
+> `deriveTurnTokenUsage` 是**一个 turn** 的读数。一个 turn 可以含多次工具调用：
+> 写进每次调用 = 重复计费；只写一次 = 其余调用凭空为 0。两条口径必须并列。
+>
+> **剩余的坑（不是返工项）**：
+> 1. 工具行缺 `turn` 时无法归属任务 ⇒ 覆盖率被拉低。已有 `toolStats.backfill()`
+>    按 `callId` 从会话日志回填，部署后跑一次即可（本次实测把当期窗从 0.40 抬到 0.85）。
+> 2. 141/641 个 turn 折叠不出来（usage 缺失或计数矛盾）。这是上游 fail-closed 的设计，
+>    不是本仓的 bug；覆盖率因此不可能到 1。
+> 3. `turnTokens.coverage` 的分母是**工具任务数**，不是 turn 总数。没有工具调用的 turn
+>    （纯聊天）计入 token 求和，不计入覆盖率分母。
+
 > ### ⚠️ 2026-11-06 复核：三周后覆盖率仍在门槛下，升级路径**仍未启用**
 >
 > | 判据 | 2026-10-26 记录 | 2026-11-06 实读 |
@@ -64,7 +90,11 @@ D-QAF §5.2 的分母现在**算得出来**了（token 项接上上游 `ctx.toke
 这是刻意的 —— 与其用「步数 + 耗时」算半个分母冒充完整读数，不如老实说测不出来。
 覆盖率会随日期推进自动达标，不需要人工干预。
 
-## 想要 billing 级精确值时的升级路径（已勘察，未实施）
+## 想要 billing 级精确值时的升级路径（2026-12-13 已实施，见文首）
+
+> ⛔ 2026-11-06 那次的结论「全仓仍未消费」已经过期。2026-12-13 起
+> `agint-tool-stats/lib/turn-usage.js` 用懒动态 import 消费了本节的入口，
+> 实现细节与实测数字见文首表格。以下保留原始勘察记录，作为选型依据。
 
 上游 **已经提供**精确用量，只是 AGINT 尚未消费：
 

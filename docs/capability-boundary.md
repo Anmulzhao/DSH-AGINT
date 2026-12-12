@@ -171,7 +171,7 @@
 
 | dsh 能力 | 入口 | AGINT 现状 |
 |---|---|---|
-| token 计量 | `ctx.tokenMeter.measure(session)` / `estimateMessage(msg)`（`dsh-token-meter`） | **已接**（2026-10-26，D2 收口）：`agint-tool-stats` 落 `deltaTokens`/`tokenSource`，`avgTokenCost` 有真值，D-QAF 有效进化增量的 token 项可算。精度口径与残余限制见 §4 F3 + `docs/known-limitations/token-cost-not-billing-grade.md` |
+| token 计量 | `ctx.tokenMeter.measure(session)` / `estimateMessage(msg)`（`dsh-token-meter`） | **已接**（2026-10-26，D2 收口）：`agint-tool-stats` 落 `deltaTokens`/`tokenSource`，`avgTokenCost` 有真值，D-QAF 有效进化增量的 token 项可算。**2026-12-13 补精确源**：`deriveTurnTokenUsage(events)` 折叠 turn 级 provider 上报用量，`resourceWindow().turnTokens` 优先用它。精度口径与残余限制见 §4 F3 + `docs/known-limitations/token-cost-not-billing-grade.md` |
 | 会话查询 | `ctx.sessionQuery.listSessions/readSession/observeSession/searchSessions/searchEvents`（`dsh-session-query` + `dsh-session-query-sqlite`） | **半接**（见 §4-F2） |
 | 协作队伍 | `dsh-experimental-agent-team` + `tool-agent-team` + `client-ui-agent-team` | 未接（AGINT 另有 `docs/agent-collaboration.md` 规约） |
 | 工作树隔离 | `dsh-experimental-worktree` + `tool-worktree` | 未接（10-19 已论证：AGINT 无裸 worktree 可替换） |
@@ -250,9 +250,14 @@
      （`ineffective` ⇒ AUTO_DEPLOY 封顶 PENDING_REVIEW，即宪法 §5.3 的「拒绝部署」）。
   4. **残余限制（不是返工项，是已知边界）**：`deltaTokens` 是**压力差估计**而非
      billing 级计费，且「同一 turn 内只有首次调用拿得到非零差值」⇒ 逐次均值会被 0 稀释，
-     技能经济性要用**任务级求和**。精确值上游已有（`@deepseek-ai/dsh-token-meter/client`
-     的 `deriveTurnTokenUsage(events)`，provider 上报 usage、可回溯历史），
-     勘察结论与升级路径见 `docs/known-limitations/token-cost-not-billing-grade.md`。
+     技能经济性要用**任务级求和**。
+     ✅ **2026-12-13 补第二口径**：`agint-tool-stats` 0.4.0 接
+     `@deepseek-ai/dsh-token-meter/client` 的 `deriveTurnTokenUsage(events)`，
+     turn 级精确用量落 `agint_turn_usage.jsonl`（`source: session-events`），
+     `resourceWindow().turnTokens` 优先用它。`deltaTokens` 原样保留 —— 两者量纲不同
+     （工具调用级 vs turn 级），替换会把 turn 总量重复计到每次调用上。
+     历史可回填：`toolStats.backfillTurnUsage({days})`。实测与残余限制见
+     `docs/known-limitations/token-cost-not-billing-grade.md`。
 
 ### F4 · 机器私有路径写进库文件
 
