@@ -38,6 +38,16 @@ function arg(name, fallback) {
     : fallback;
 }
 
+/**
+ * 数据根必填（2026-12-13）：原先兜底写死本机路径，源码里留了机器私有事实，
+ * 换机器就静默扫错目录。现在缺失即 fail-closed —— 门禁读错根比报错更危险。
+ */
+const DSH_HOME = process.env.DSH_HOME;
+if (!DSH_HOME) {
+  console.error('[check-preset-registry] 缺 DSH_HOME —— 设环境变量，或在 $DSH_HOME/.env 里给');
+  process.exit(2);
+}
+
 /** 只遍历「条目数组」，不深入 config 对象（config.id 不是插件 id）。 */
 function rows(node, out = []) {
   if (!Array.isArray(node)) return out;
@@ -57,7 +67,7 @@ function loadPatch(file) {
 
 function findKernel(explicit) {
   if (explicit) return explicit;
-  const home = process.env.DSH_HOME ?? 'D:/DSH/AGINT-date';
+  const home = DSH_HOME;
   const deps = path.join(home, '.agint-deps');
   if (!fs.existsSync(deps)) return undefined;
   const kernels = fs.readdirSync(deps)
@@ -68,7 +78,7 @@ function findKernel(explicit) {
 
 const profile = arg('profile', 'desktop');
 const kernel = findKernel(arg('kernel', undefined));
-const home = process.env.DSH_HOME ?? 'D:/DSH/AGINT-date';
+const home = DSH_HOME;
 const profilePatch = path.join(home, 'profiles', profile, 'cordis.patch.yml');
 
 if (!kernel) {

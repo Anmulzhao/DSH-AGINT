@@ -33,7 +33,7 @@ const KERNEL = opt('kernel') || path.join(process.env.DSH_HOME || '', '.agint-de
 
 const DSH_HOME = process.env.DSH_HOME;
 if (!DSH_HOME) {
-  console.error('缺 DSH_HOME。例：DSH_HOME=D:/DSH/AGINT-date node bin/migrate-profile-dsh030.mjs --profile desktop');
+  console.error('缺 DSH_HOME。例：DSH_HOME=<你的 dsh 数据根> node bin/migrate-profile-dsh030.mjs --profile desktop');
   process.exit(2);
 }
 const profileDir = path.join(DSH_HOME, 'profiles', PROFILE);

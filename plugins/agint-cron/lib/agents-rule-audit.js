@@ -290,7 +290,7 @@ function checkCronInLine(rule, ctx, out) {
     // 里的技能名报成了不存在的 cron job —— 同一条长句里两个不相干的词不能互相牵连。
     // 已知限制：写到「笔误 `x`」这种远离关键词的句式不会被检出（宁可漏报，不要假阳性）。
     const prefix = rule.text.slice(0, tk.index);
-    if (!/(?:cron|job|schedule|每日|每周|周[一二三四五六日]|[0-2]?\d:\d\d)\s*[:：]?\s*$/i.test(prefix)) continue;
+    if (!/(?:cron|job|schedule|每日|每周|周[一二三四五六日]|[0-2]?\d[:：]\d\d)\s*[:：]?\s*$/i.test(prefix)) continue;
     if (ctx.cronJobIds.has(bare)) continue;
     // 与已知 id 仅差下划线/连字符时，明确指出正确写法 —— 这是最高频的一类笔误
     const near = [...ctx.cronJobIds].find((id) => id.replace(/-/g, '_') === bare.replace(/-/g, '_'));

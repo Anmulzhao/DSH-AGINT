@@ -6,6 +6,10 @@
 
 set -uo pipefail
 
+# 仓库根：check_one 判「该目录是否需要 manifest」要读 cordis.patch.yml 的声明集合，
+# 而 check_one 在脚本很早就被调用 ⇒ 必须在顶部解析一次（2026-12-13）。
+repo_root="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"
+
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 # 本机「AGINT 装在哪个 profile」的真源：install.sh 3.7 写的安装事实文件。
 # ⚠️ 2026-10-21 修：此前写死 `$HOME/.dsh/profiles/web/plugins`。两个错：
@@ -66,20 +70,46 @@ check_one() {
   echo
   echo "─── $name ───"
 
+  # manifest 是运行时权威，但**只有被挂载声明的目录才需要它**
+  # （2026-12-13，与 verify-manifests.mjs:18-22 同一判据 —— 那里早就修订过，
+  #  本脚本没跟上，长期把三类非插件报成 FAIL）：
+  #   · agint-quality  嵌套父容器：patch 里挂的是它的子模块，父目录本就不该有 manifest
+  #   · agint-session-extract / agint-session-source  被别的插件 import 的库，不挂载
+  #   · _shared        测试桩
+  # 判据来源：cordis.patch.yml 里**直接挂在 lib/ 下**的 entry 路径。
+  # ⛔ 只收 `./plugins/<name>/lib/` 这一形态：`agint-quality` 是 cordis:group 容器，
+  #    它的子模块写成 `./plugins/agint-quality/agint-quality-contract/lib/…`，
+  #    多一段路径 —— 用宽口径（只认 id 出现）会把父容器误判成需要 manifest 的插件。
+  local declared=""
+  if [ -f "$repo_root/cordis.patch.yml" ]; then
+    declared="$(grep -oE '\./plugins/[a-z0-9-]+/lib/' "$repo_root/cordis.patch.yml" 2>/dev/null \
+      | sed 's|^\./plugins/||; s|/lib/$||' | sort -u)"
+  fi
+  local needs_manifest=0
+  if [ -n "$declared" ] && printf '%s\n' "$declared" | grep -qx "$name"; then
+    needs_manifest=1
+  fi
+
   local mf="$dir/manifest.json"
   if [ -f "$mf" ]; then
     log_ok "manifest.json 存在"
-  else
-    log_err "manifest.json 缺失"
+  elif [ "$needs_manifest" -eq 1 ]; then
+    log_err "manifest.json 缺失（该目录已在 cordis.patch.yml 声明）"
     fails=$((fails + 1))
+  else
+    log_warn "manifest.json 缺失（未在 patch 声明 ⇒ 库/meta/测试桩，非插件）"
+    warns=$((warns + 1))
   fi
 
   local pkg="$dir/package.json"
   if [ -f "$pkg" ]; then
     log_ok "package.json 存在"
-  else
+  elif [ "$needs_manifest" -eq 1 ]; then
     log_err "package.json 缺失"
     fails=$((fails + 1))
+  else
+    log_warn "package.json 缺失（未在 patch 声明 ⇒ 非插件目录）"
+    warns=$((warns + 1))
   fi
 
   local rdm="$dir/README.md"

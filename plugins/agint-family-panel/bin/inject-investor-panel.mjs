@@ -24,10 +24,13 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const DEFAULT_CRISIS = 'D:/DSH/决策系统/crisis_board/crisis_board.html'
+// 机器私有路径不入库（AGENTS.md 红线）：默认值走 env 通道，未配则要求显式传参。
+const DEFAULT_CRISIS = process.env.AGINT_CRISIS_BOARD || ''
 const DEFAULT_PANEL = resolve(HERE, '..', 'assets', 'panel-v2.html')
 
-const crisisPath = resolve(process.argv[2] || DEFAULT_CRISIS)
+const crisisInput = process.argv[2] || DEFAULT_CRISIS
+if (!crisisInput) throw new Error('缺危机看板路径：传第一个参数，或设 AGINT_CRISIS_BOARD')
+const crisisPath = resolve(crisisInput)
 const panelPath = resolve(process.argv[3] || DEFAULT_PANEL)
 
 if (!existsSync(crisisPath)) throw new Error(`缺危机看板文件：${crisisPath}`)

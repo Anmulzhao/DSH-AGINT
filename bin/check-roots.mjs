@@ -27,7 +27,12 @@ const getArg = (n, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 
-const HOME = getArg('--home', process.env.DSH_HOME || 'D:/DSH/AGINT-date');
+// 2026-12-13：去掉本机路径兜底（机器私有事实不入库）。缺失即 fail-closed。
+const HOME = getArg('--home', process.env.DSH_HOME);
+if (!HOME) {
+  console.error('[check-roots] 缺 DSH_HOME —— 设环境变量或传 --home');
+  process.exit(2);
+}
 const PROFILE = getArg('--profile', 'desktop');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

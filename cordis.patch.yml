@@ -319,7 +319,7 @@
             # 没有入口在执行它（决策系统侧登记为 CF-39）。
             # ⛔ 同样必须走 !!js 单行标量（多行块集合会让整份 patch 解析失败 ⇒ dsh 静默
             #   跳过整个 @agint/host ⇒ 智进消失）。⛔ 未配 ⇒ job 抛错不静默 skip（K134）。
-            propWatch: !!js "({root: process.env.DSH_PROPWATCH_ROOT || 'D:/DSH/决策系统', script: process.env.DSH_PROPWATCH_SCRIPT || 'D:/DSH/决策系统/prop_watch.py', python: ['py', '-3.14'], timeoutMs: 300000})"
+            propWatch: !!js "({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, python: ['py', '-3.14'], timeoutMs: 300000})"
 
 
         # agint-self-model: read-only observer v0.7.1. Capability map
