@@ -514,6 +514,53 @@ function profilePackageCandidates() {
   return out;
 }
 
+/**
+ * asar 内是否存在某个包。
+ *
+ * Electron 宿主把 dsh 运行时连同官方 bundle 打进 app.asar（`dsh/node_modules/...`），
+ * 磁盘上没有对应目录。只查 profile 位 / 宿主树 / npm 顶层，会把这类包判成 missing。
+ * 2026-12-13 `@deepseek-ai/dsh-desktop-host` 就是这样假红 —— 它在
+ * `app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/package.json`，文件齐全。
+ */
+const asarPackageCache = new Map();
+function asarHasPackage(asarPath, pkgName) {
+  if (typeof asarPath !== 'string' || asarPath === '') return false;
+  let names = asarPackageCache.get(asarPath);
+  if (names === undefined) {
+    names = new Set();
+    try {
+      const fd = fs.openSync(asarPath, 'r');
+      try {
+        const head = Buffer.alloc(16);
+        fs.readSync(fd, head, 0, 16, 0);
+        const headerSize = head.readUInt32LE(12);
+        const raw = Buffer.alloc(headerSize);
+        fs.readSync(fd, raw, 0, headerSize, 16);
+        const header = JSON.parse(raw.toString('utf8').replace(/\u0000+$/u, ''));
+        const stack = [['', header]];
+        while (stack.length > 0) {
+          const [prefix, node] = stack.pop();
+          for (const [name, child] of Object.entries(node.files ?? {})) {
+            const at = prefix === '' ? name : `${prefix}/${name}`;
+            if (child.files) {
+              stack.push([at, child]);
+              continue;
+            }
+            const hit = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\/package\.json$/u.exec(at);
+            if (hit) names.add(hit[1]);
+          }
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      // 读不到 asar 就留空集；调用方按其它三处判定，不因此报红。
+    }
+    asarPackageCache.set(asarPath, names);
+  }
+  return names.has(pkgName);
+}
+
 function checkProfileBundles(dshDir, installed) {
   const issues = [];
   const profiles = profilePackageCandidates();
@@ -543,7 +590,9 @@ function checkProfileBundles(dshDir, installed) {
       const inHostTree = fs.existsSync(path.join(dshDir, 'node_modules', name, 'package.json'));
       const inTop = fs.existsSync(
         path.join(path.dirname(path.dirname(dshDir)), name, 'package.json'));
-      if (inProfile || inHostTree || inTop) continue;
+      // ④ Electron 宿主专属位置：官方 bundle 打进 app.asar，磁盘上没有目录。
+      const inAsar = asarHasPackage(hostAsar?.path, name);
+      if (inProfile || inHostTree || inTop || inAsar) continue;
 
       if (retiredKnown && retired.has(name)) {
         issues.push({
