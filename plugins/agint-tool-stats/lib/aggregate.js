@@ -111,16 +111,23 @@ export function repeatPatterns(records, opts = {}) {
     const avgIntervalMs = span / Math.max(1, g.hits.length - 1);
     const frequency = Math.min(1, g.hits.length / 10);
     const diversity = Math.min(1, g.sessions.size / 5);
+    // storeArgs:false 的行没有 args 正文（只有 argsBytes / argsPreview）。
+    // 降级而不是抛错：分组键是 argFingerprint，正文缺席不影响"这是同一模式"的判定，
+    // 只影响展示样例与技能命名。标 argsUnavailable 让上层知道这是降级结果。
+    const argsUnavailable = g.sampleArgs === undefined || g.sampleArgs === null;
     out.push({
       fingerprint: (g.fingerprint ?? '').slice(0, 12),
       tool: g.tool,
-      sampleArgs: g.sampleArgs,
+      sampleArgs: argsUnavailable ? undefined : g.sampleArgs,
+      argsUnavailable,
       count: g.hits.length,
       sessions: [...g.sessions],
       firstSeen: g.hits[0],
       lastSeen: g.hits[g.hits.length - 1],
       avgIntervalMs: Math.round(avgIntervalMs),
-      suggestedSkillName: suggestName(g.tool, g.sampleArgs),
+      suggestedSkillName: argsUnavailable
+        ? `${g.tool ?? 'unknown'}-pattern`.toLowerCase().slice(0, 32)
+        : suggestName(g.tool, g.sampleArgs),
       confidence: +(0.6 * frequency + 0.4 * diversity).toFixed(2),
     });
   }
@@ -163,9 +170,20 @@ export function classifyError(tool, resultText) {
   return null;
 }
 
-/** Classify ok/err from a result message. */
+/**
+ * Classify ok/err from a result message.
+ *
+ * 判据优先级（2026-12-13 改）：
+ *   ① 上游权威字段 `isError` —— dsh `tool/result.message` 自带布尔，执行器直接给，
+ *      不依赖文案。纯文本启发式在正常输出恰好含 `Error:` / `exit code: 1` 时会误判。
+ *   ② 无 `isError` 时回退文本启发式 —— v3 会话与旧 emit 形态不带该字段，这条不能丢。
+ */
 export function classifyOk(resultMessage) {
   if (!resultMessage) return false;
+  const isError = typeof resultMessage.isError === 'boolean'
+    ? resultMessage.isError
+    : (typeof resultMessage.message?.isError === 'boolean' ? resultMessage.message.isError : null);
+  if (isError !== null) return !isError;
   const text = JSON.stringify(resultMessage);
   if (/sandbox: file access denied|exit code: [1-9]|approval.*reject|denied.*approval/i.test(text)) return false;
   if (/^\s*\{?\s*"error"\s*:/i.test(text)) return false;

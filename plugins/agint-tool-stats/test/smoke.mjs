@@ -55,6 +55,7 @@ async function readLines(path) {
 function makeCtx() {
   const handlers = new Map();
   const provides = new Map();
+  const effects = [];
   return {
     on(ev, fn) {
       if (!handlers.has(ev)) handlers.set(ev, []);
@@ -67,6 +68,13 @@ function makeCtx() {
       return provides.has(key) ? provides.get(key) : null;
     },
     tools: { register() {} },
+    // Cordis 标准 API：apply 里用它登记清理函数（mod hook 的 disposer）。
+    // 桩实现只执行一次并收集 disposer，不做生命周期编排 —— smoke 不测 dispose 时机。
+    effect(fn) {
+      const d = fn();
+      effects.push(d);
+      return d;
+    },
     async emit(ev, ...args) {
       for (const fn of handlers.get(ev) ?? []) await fn(...args);
     },

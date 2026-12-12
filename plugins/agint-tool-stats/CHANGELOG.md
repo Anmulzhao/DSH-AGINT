@@ -3,6 +3,106 @@
 > 本文件此前缺失（manifest 声明了 `CHANGELOG.md` 但文件不存在），2026-10-02 补建。
 > 条目来源：`git log -- plugins/agint-tool-stats`，只记录有提交可查的变更。
 
+## 0.4.0 (2026-12-13) — turn 级精确 token：接上游 `deriveTurnTokenUsage`
+
+`deltaTokens` 不动。新增一条并列数据源，补上精度与覆盖率。
+
+### Added
+
+- **`lib/turn-usage.js`** —— 折叠一个完整 turn 的会话事件流，取 provider 上报用量
+  （`@deepseek-ai/dsh-token-meter/client` 的 `deriveTurnTokenUsage(events)`）。
+  - `input_tokens` = `uncachedInputTokens`；`output_tokens` = `outputTokens`；
+    `total_tokens` = provider 上报总量（**含缓存**）。
+  - 上游未上报的缓存分桶写 `null`，不写 0。
+  - 事件不全 / usage 缺失 / 计数不安全 ⇒ 返回 `undefined` ⇒ 不落盘（fail-closed）。
+  - 上游包用**懒动态 import**，缺失时出声一次并停用 —— 顶层 import 会让仓库侧
+    `plugin-check` 逐插件 import 整片红。
+- **`ctx.on('session/event')` 接线** —— `turn/start … turn/end` 收口后追加
+  `agint_turn_usage.jsonl`，`source: 'session-events'`。单 turn 超过 2000 个折叠事件
+  ⇒ 整轮放弃（fail-closed），不写半份读数。
+- **`agint.toolStats.backfillTurnUsage({ days })`** —— 扫历史会话补 turn 记录。
+  按文件 mtime 过滤（默认 30 天）；已落盘的 `(sessionId, turn)` 不重写（幂等）。
+  这是覆盖率的那一半：`deriveTurnTokenUsage` 吃事件流 ⇒ 装上新版本之前的 turn 也能算。
+
+### Changed
+
+- **`resource-window.js` 三处口径**：
+  1. turn 总量以 `total_tokens` 为准。四字段相加会漏缓存 —— 实测同一 turn：
+     `input 14758 + output 1062 = 15820`，provider 报 `total 44474`。
+     旧行（`turn.complete`）没有该字段 ⇒ 仍按四字段相加，行为不回归。
+  2. 同一 `(sessionId, turn)` 出现两条记录时**优先 `turn.complete`**（宿主计费引擎直给），
+     不重复计。
+  3. `turnTokens.coverage` 由恒 1 改为「窗口内有读数的任务数 / 任务数」。
+     无工具任务时（tasks=0）退回 1，不伪造 0 覆盖率。
+- **修 2 条存量测试**：`summarizeResourceWindow(records, { sinceMs })` 把 opts 当成了
+  `turnRecords`，时间窗断言因此失真（7/9 通过）。改为传 `[]` 占位。
+
+### 为什么 `deltaTokens` 不替换（这是本条的设计判据）
+
+量纲不同。`deltaTokens` 是**一次工具调用**的读数；`deriveTurnTokenUsage` 是**一个 turn**
+的读数。一个 turn 可以含多次工具调用：
+
+- 把 turn 总量写进每一次调用 ⇒ 重复计费；
+- 只写给其中一次 ⇒ 其余调用凭空为 0。
+
+两种都叫「精度下降」。所以两条口径并列：工具级 `deltaTokens` 原样保留，
+turn 级精确值进 `turnTokens`；消费方（`effectiveDelta`）优先用 turn 级。
+
+### 测试
+
+- `test/turn-usage.test.mjs`（10 条）：真调 `deriveTurnTokenUsage`；覆盖
+  缺 `turn/end`、缺 `usage`、缓存分桶缺失、回填幂等、回填窗口外会话；
+  另有 1 条 `apply()` 接线用例（只测函数发现不了「监听器没注册」）。
+- `test/resource-window.test.mjs`（14 条）：新增 `total_tokens` 优先、双来源去重、
+  turn 覆盖率 3 条。
+
+## 0.3.0 (2026-12-13) — 参数指纹化落地 + `prune` 接线 + `isError` 判据
+
+这一版**没有写新能力**，做的是把 2026-11-12 已经设计好、`test/smoke.mjs`
+早已写好断言、但实现一直缺一半的三件事补齐。补齐前 smoke 16 条里 8 条红。
+
+### Added
+
+- **`Config.storeArgs`（默认 `false`）** —— 写侧参数指纹化。
+  `false`：行内不落 `args` 正文，只落 `argsBytes`（原参数字节数）+ `argsPreview`（前 120 字符）。
+  `true`：与旧行为逐字一致，供排障期临时开启。
+  依据：每行**已经**有 `argFingerprint`(sha256) + `argsHash`，正文对统计口径零增量。
+- **`agint.toolStats.prune`** —— `agint-cron/lib/storage-prune.js` 的清理清单里登记了很久
+  （注释原话「eventBus/toolStats/skillAutocreate 至今没有提供 prune 能力」），
+  口径本体 `lib/prune.js` 早已实现，缺的只是 `ctx.provide` 这一行 + 事件接线。
+  默认**真跑**（`dryRun` 需显式传 true）：调用方是周清理 job，它有自己那层 dryRun 纪律。
+- **`test/classify-ok.test.mjs`** —— 6 条，钉住 isError 上位与文本回退两条路径。
+
+### Changed
+
+- **`classifyOk()` 改用上游 `isError`**（dsh `tool/result.message` 的布尔字段，
+  `persistence-catalog` 明确定义）。原实现纯文本启发式：正常输出里恰好含
+  `Error:` / `exit code: 1`（grep 日志、跑测试都会踩到）会被判成失败。
+  无 `isError` 时（v3 会话、旧 emit 形态）仍回退文本判据，行为不回归。
+- **`repeatPatterns()` 支持无 args 记录**：`storeArgs:false` 的行没有正文，
+  分组键仍是 `argFingerprint`，所以照常分组；结果标 `argsUnavailable: true`、
+  `sampleArgs: undefined`、技能名降级为 `${tool}-pattern`。不抛错。
+- **`apply()` 入口归一化**：`config = Config.parse(config ?? {})`。
+  之前直接读字段，测试或嵌入方只传部分配置时会在 `resolvePath(undefined)` 抛错，
+  而抛错发生在 `default()` 生效之前。
+- **`persist` 导出**（smoke 的 ①② 直接调它）。
+
+### 测试替身修正
+
+- `test/smoke.mjs` 的 `makeCtx()` 补 `effect()` 桩。`apply` 自 2026-12-09 起用
+  `ctx.effect` 登记 mod hook disposer，而替身没有这个 Cordis 标准 API ⇒ apply 级用例全红。
+  补桩不改任何断言。
+
+### 实测（本机生产数据，2026-12-13）
+
+| 项 | 值 |
+|---|---|
+| 存量行数 | 32,171 |
+| args 正文占比 | 57.5%（16.1 MB / 28 MB） |
+| args 长度分位 | p50=180 / p75=508 / p90=1083 / p99=5314 |
+| smoke | 16/16（补齐前 8/16） |
+| 插件全量测试 | 55/57（2 条 `resource-window` 为存量债，基线版本同样红） |
+
 ## 0.2.1 (2026-12-08) — 工具面减法：`tools.restrict` 静态收窄（默认 dryRun）
 
 ### Added

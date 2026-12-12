@@ -35,9 +35,9 @@ export function lazyService(ctx, key) {
   };
 }
 
-import { resolve as resolvePath } from 'node:path';
+import { resolve as resolvePath, dirname as dirnamePath, join as joinPath } from 'node:path';
 import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { pruneToolStats, ROLLUP_FILENAME } from './prune.js';import { createHash } from 'node:crypto';
 import { z } from 'zod';
 // 会话解析统一走中立提取器（双格式 v3/jsonl + 去重）——修 backfill 只认
 // session.jsonl.zstd、漏读全部 v3 会话的历史 bug（Phase 1，2026-09-17）。
@@ -62,6 +62,14 @@ import {
 // 资源窗口聚合（2026-10-26，D2）：给 D-QAF「有效进化增量」供料。
 // 口径只在 resource-window.js 定义一次；本插件只负责读盘 + 传窗口。
 import { summarizeResourceWindow } from './resource-window.js';
+// turn 级精确 token（2026-12-13）：折叠会话事件流拿 provider 上报用量。
+// ⛔ 不替换 deltaTokens（量纲不同，见文件头）；写 agint_turn_usage.jsonl 供 turnTokens 消费。
+import {
+  TURN_EVENT_TYPES,
+  loadDeriveTurnTokenUsage,
+  recordTurnUsage,
+  backfillTurnUsage as backfillTurnUsageFromLogs,
+} from './turn-usage.js';
 // 工具面静态减法（2026-12-08）：deferLoading 路线在当前路由上被宿主剥掉、
 // 端点也不认（见 gate.js 顶部取证），restrict 是唯一现成可用的减法。
 import { installToolGate } from './gate.js';
@@ -93,9 +101,21 @@ const Config = z.object({
     extraDeny: z.array(z.string()).default(() => []),
     allow: z.array(z.string()).default(() => []),
   }).default(() => ({ enabled: true, dryRun: true, extraDeny: [], allow: [] })),
+  // 参数正文落盘开关（2026-12-13 落地既有契约，见 test/smoke.mjs ①/②）。
+  //
+  // 默认 **false**：只落 `argsBytes`（原参数字节数）+ `argsPreview`（前 120 字符），
+  // 不落 args 正文。理由（生产实测）：args 占全文件 57.5%，而每行**已经**有
+  // `argFingerprint`(sha256) + `argsHash` ⇒ 正文对统计口径零增量，纯体积负担。
+  // 需要看原始参数的场景（重复模式的人工核对）用 argsPreview 足够。
+  // 置 true 恢复旧行为（落全文），供排障期临时开启。
+  storeArgs: z.boolean().default(false),
 });
 
 function apply(ctx, config) {
+  // 归一化入口（2026-12-13）：宿主传的是已解析配置，但测试与嵌入方可能直接
+  // 传部分字段（如只给 jsonlPath + storeArgs）。不归一化会让 `resolvePath(undefined)` 抛错，
+  // 而抛错发生在 default() 生效之前 —— 默认值本来就该在这里补齐。
+  config = Config.parse(config ?? {});
   const jsonlPath = resolvePath(config.jsonlPath);
   const turnUsagePath = resolvePath(config.turnUsagePath);
   const sessionsRoot = resolvePath(config.sessionsRoot);
@@ -406,10 +426,92 @@ function apply(ctx, config) {
     const tokenSource = getTokenMeter() ? 'tokenMeter' : null;
 
     writeQueue = writeQueue
-      .then(() => persist(exec, result, currentSessionId, jsonlPath, { deltaTokens, tokenSource }))
+      .then(() => persist(exec, result, currentSessionId, jsonlPath, {
+        deltaTokens,
+        tokenSource,
+        storeArgs: config.storeArgs,
+      }))
       .catch((err) => {
         console.error('agint-tool-stats: persist failed', err.message);
       });
+  });
+
+  // ── turn 级精确 token（2026-12-13，接上游 deriveTurnTokenUsage）────────
+  //
+  // 为什么在 turn 级另开一路而不是改 deltaTokens：
+  //   deltaTokens = 一次工具调用前后的会话累计压力差（含该轮模型回复、启发式估算）。
+  //   一个 turn 里多次工具调用共享同一笔模型开销 ⇒ 差值只落在第一次调用上。
+  //   `deriveTurnTokenUsage(events)` 是 **一个完整 turn** 的 provider 上报总量，
+  //   把它写进每次工具调用会重复计费，写进其中一次会让其余调用凭空为 0。
+  //   ⇒ 两条口径并列：工具级 deltaTokens 不动，turn 级精确值落 agint_turn_usage.jsonl。
+  //
+  // 数据来源是 post-commit 的 `session/event` feed（与 agint-compress-guard 同款），
+  // 不是 live Session 对象 —— 事件流可重放，历史 turn 也能算（见 backfillTurnUsage）。
+  //
+  // 纪律：
+  //   ① 只缓冲折叠需要的事件类型，单 turn 超过 MAX_TURN_EVENTS ⇒ 整轮放弃（fail-closed）；
+  //   ② derive 缺失（仓库侧解析不到上游包）/ 事件不全 ⇒ 不落盘，**不写 0**；
+  //   ③ 监听器里不许抛（抛了会击穿宿主的 session/event 订阅链）。
+  const MAX_TURN_EVENTS = 2000;
+  const MAX_TURN_BUFFERS = 32;
+  const turnBuffers = new Map();
+  let turnWriteQueue = Promise.resolve();
+  let deriveMissingLogged = false;
+
+  ctx.on('session/event', (session, event) => {
+    try {
+      const type = event?.type;
+      const turn = event?.data?.turn;
+      if (!Number.isInteger(turn)) return;
+      const sid = session?.id ?? session?.sessionId ?? currentSessionId ?? null;
+      const key = `${sid ?? 'no-session'}#${turn}`;
+
+      if (type === 'turn/start') {
+        // 缓冲上限：失控的 turn 不该把内存吃光。淘汰最旧的一条（它是未收口的 turn）。
+        if (turnBuffers.size >= MAX_TURN_BUFFERS) turnBuffers.delete(turnBuffers.keys().next().value);
+        turnBuffers.set(key, { events: TURN_EVENT_TYPES.has(type) ? [event] : [], overflow: false, reason: '' });
+        return;
+      }
+
+      const buf = turnBuffers.get(key);
+      if (!buf) return;
+      if (TURN_EVENT_TYPES.has(type)) {
+        if (buf.events.length < MAX_TURN_EVENTS) buf.events.push(event);
+        else buf.overflow = true;
+      }
+      if (type !== 'turn/end') return;
+
+      buf.reason = typeof event?.data?.reason?.kind === 'string' ? event.data.reason.kind : '';
+      turnBuffers.delete(key);
+      if (buf.overflow) {
+        console.info(`[agint-tool-stats] turn ${key} 事件数超过 ${MAX_TURN_EVENTS}，跳过 turn 级精确 token（fail-closed）`);
+        return;
+      }
+      const endTime = Number.isFinite(event?.time) ? event.time : Date.now();
+      turnWriteQueue = turnWriteQueue
+        .then(async () => {
+          const derive = await loadDeriveTurnTokenUsage((m) => console.info(m));
+          if (!derive) {
+            if (!deriveMissingLogged) {
+              deriveMissingLogged = true;
+              console.info('[agint-tool-stats] turn 级精确 token 停用：上游 deriveTurnTokenUsage 不可用'); 
+            }
+            return;
+          }
+          await recordTurnUsage({
+            events: buf.events,
+            sessionId: sid,
+            turn,
+            reason: buf.reason,
+            turnUsagePath,
+            derive,
+            ts: endTime,
+          });
+        })
+        .catch((err) => console.debug('[agint-tool-stats] turn usage persist failed:', err?.message ?? err));
+    } catch (err) {
+      console.debug('[agint-tool-stats] session/event turn usage failed:', err?.message ?? err);
+    }
   });
 
   // ── D1 迁移：会话内容读优先走上游 sessionQuery ──────────────────────────
@@ -502,9 +604,80 @@ function apply(ctx, config) {
       // D1：优先用本 apply 里创建的 sessionSource（上游优先）
       return backfill(root, jsonlPath, sessionSource);
     },
+
+    /**
+     * 历史回填 turn 级精确 token（2026-12-13）。
+     *
+     * 为什么需要：live 监听只能覆盖「装上新版本之后」的 turn；D-QAF 的基线窗
+     * 是 **上一个 7 天**，不回填就永远比不出东西。
+     * `deriveTurnTokenUsage` 吃事件流 ⇒ 历史会话可重放 ⇒ 基线窗立刻有数。
+     *
+     * ⛔ 幂等：已落盘的 `(sessionId, turn)` 不重写；上游包缺失时返回明确原因，不假装成功。
+     *
+     * @param {{days?: number, sessionsRoot?: string}} [args]
+     */
+    async backfillTurnUsage(args = {}) {
+      const derive = await loadDeriveTurnTokenUsage((m) => console.info(m));
+      if (!derive) {
+        return {
+          ok: false,
+          reason: 'deriveTurnTokenUsage-unavailable',
+          sessions: 0, turns: 0, written: 0, skipped: 0, unmeasurable: 0, failedSessions: 0,
+        };
+      }
+      const root = args.sessionsRoot ? resolvePath(args.sessionsRoot) : sessionsRoot;
+      const loadLog = async (info) => {
+        if (sessionSource) {
+          const read = await sessionSource.readEvents({ dir: info.sessionId, path: info.path, upstream: true });
+          return read.events;
+        }
+        return loadSession(info.path);
+      };
+      const stats = await backfillTurnUsageFromLogs({
+        sessionsRoot: root,
+        turnUsagePath,
+        days: Number.isFinite(args.days) ? args.days : 30,
+        derive,
+        listLogs: (r) => listSessionLogs(r, { warn: (m) => console.warn(`[agint-tool-stats] ${m}`) }),
+        loadLog,
+        log: (m) => console.warn(m),
+      });
+      return { ok: true, ...stats };
+    },
+
+    /**
+     * 明细回收 + 周 rollup（2026-12-13 接线；口径本体在 lib/prune.js）。
+     *
+     * 这是 `agint-cron/lib/storage-prune.js` 清理清单里登记了很久的
+     * `agint.toolStats.prune` —— 能力早就实现，缺的只是 provide 这一行。
+     *
+     * ⛔ 默认**真跑**（`dryRun` 必须显式传 true）：调用方是周清理 job，
+     *    它自己有 dryRun 纪律；本方法再叠一层默认关闭会让那个 job 永远空转。
+     * ⛔ 事件投递失败不影响 prune 成败 —— 总线只是通知，不是 RPC。
+     */
+    async prune(args = {}) {
+      const rollupPath = args.rollupPath ?? joinPath(dirnamePath(jsonlPath), ROLLUP_FILENAME);
+      const publish = async (topic, payload) => {
+        const fn = ctx.get('agint.eventBus.publish');
+        if (typeof fn !== 'function') return;
+        await fn({ topic, payload });
+      };
+      return pruneToolStats({
+        jsonlPath,
+        rollupPath,
+        opts: {
+          maxAgeDays: args.maxAgeDays,
+          dryRun: args.dryRun === true,
+        },
+        publish,
+        now: typeof args.now === 'number' ? args.now : Date.now(),
+      });
+    },
   };
 
   ctx.provide('agint.toolStats', toolStats);
+  // 单独 provide 一个键：smoke 与 cron 的清理清单都按这个键取，不经过对象属性。
+  ctx.provide('agint.toolStats.prune', (args) => toolStats.prune(args));
 
   // ── 注册 model-visible 工具（让模型能在会话中调 summary） ──
   ctx.tools.register(defineTool({
@@ -541,6 +714,25 @@ function apply(ctx, config) {
       return { summary: all.slice(0, limit) };
     },
   }));
+}
+
+/**
+ * 按 `storeArgs` 产出参数相关字段（2026-12-13）。
+ *
+ * - `storeArgs:true`  ⇒ `{ args }`，与旧行为逐字一致（排障期临时开启）
+ * - `storeArgs:false` ⇒ `{ argsBytes, argsPreview }`，正文不落盘
+ *
+ * `argsPreview` 固定 120 字符：足够人工核对"这个重复模式在调什么"，
+ * 又不会让预览本身变成新的体积来源。
+ *
+ * @param {unknown} args
+ * @param {boolean} storeArgs
+ * @returns {{args?: unknown, argsBytes?: number, argsPreview?: string}}
+ */
+function argsFieldOf(args, storeArgs) {
+  if (storeArgs) return { args };
+  const text = JSON.stringify(args) ?? 'null';
+  return { argsBytes: Buffer.byteLength(text, 'utf8'), argsPreview: text.slice(0, 120) };
 }
 
 async function persist(exec, result, sessionId, jsonlPath, tokenInfo = {}) {
@@ -588,7 +780,10 @@ async function persist(exec, result, sessionId, jsonlPath, tokenInfo = {}) {
     // ⚠️ 口径：这是"调用前后的累计差"，含该轮模型回复，不等于本次工具调用本身的计费额。
     deltaTokens: tokenInfo.deltaTokens ?? null,
     tokenSource: tokenInfo.tokenSource ?? null,
-    args,
+    // ── 参数落盘（2026-12-13）──
+    // storeArgs=false（默认）⇒ 不落正文，只落字节数与前 120 字符。
+    // 判据：指纹（sha256）已在上面用**完整** args 算完，正文对统计口径零增量。
+    ...argsFieldOf(args, tokenInfo.storeArgs === true),
   };
   await appendFile(jsonlPath, JSON.stringify(record) + '\n', 'utf8');
 }
@@ -684,4 +879,4 @@ async function backfill(sessionsRoot, jsonlPath, sessionSource = null) {
   return { records: records.length, updated, unmatched, sessions: logs.length };
 }
 
-export { Config, apply, inject, name, backfill };
+export { Config, apply, inject, name, backfill, persist };
