@@ -38,7 +38,7 @@ export function assertSafeCandidateId(id) {
 /**
  * YAML 标量加引号（**只在该加时加**）。
  *
- * 模型名里会出现 `minimax-cn/MiniMax-M3.1-Flash-Preview` 这类含 `/` `.` `-`
+ * 模型名里会出现 `minimax-cn/MiniMax-M4` 这类含 `/` `.` `-`
  * 的串，以及 `provider/model` 形态。YAML 里 `/` 与 `.` 开头在特定位置有语法
  * 含义（`/` 无、`~` 与 `*` 有），未加引号的 `~`/`*` 开头会解析失败 → 整个
  * frontmatter 报错 → **宿主静默忽略整个技能文件**（最高危的失效形态）。

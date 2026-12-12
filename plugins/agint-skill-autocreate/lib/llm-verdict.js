@@ -372,9 +372,9 @@ export const DEFAULT_AGENT_PRESET = 'agint';
 //   （与 agint-dream/lib/consolidation.js 的 DEFAULT_PROVIDER / DEFAULT_MODEL
 //   同源同值；测试请 import 常量而非再写一遍字面量。）
 export const DEFAULT_PROVIDER = 'minimax-cn';
-// 2026-10-25：host 注册模型已是 MiniMax-M3.1-Flash（-Preview 不可路由）。
-export const DEFAULT_MODEL = 'MiniMax-M3.1-Flash';
-// MiniMax-M3.1-Flash 强制 adaptive thinking；不传档位会 400。
+// 2026-12-13：host 注册模型已是 MiniMax-M4（10-25 那次是 M3.1-Flash，已退役）。
+export const DEFAULT_MODEL = 'MiniMax-M4';
+// MiniMax-M4 强制 adaptive thinking；不传档位会 400。
 export const DEFAULT_REASONING_EFFORT = 'high';
 
 /**

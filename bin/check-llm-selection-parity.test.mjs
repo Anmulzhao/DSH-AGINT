@@ -48,6 +48,17 @@ const plugins = KNOWN_LLM_PLUGINS.map((name) => ({
 }));
 const codes = (fs) => fs.map((f) => f.code);
 
+/**
+ * 按插件名取一条 fixture 再改它。
+ * ⛔ 不要用 `bad[2]` 这类下标：fixture 由 KNOWN_LLM_PLUGINS 生成，新增登记项
+ *    会让所有下标位移（2026-12-13 加 agint-abtest 时就踩了）。
+ */
+const mutateByName = (name, fn) => {
+  const out = structuredClone(plugins);
+  fn(out[out.findIndex((p) => p.name === name)]);
+  return out;
+};
+
 // ── ① 负例：不该报 ────────────────────────────────────────────────────────
 
 test('注释行不参与判定（事故记录里的旧模型名不该打红）', () => {
@@ -96,8 +107,9 @@ test('工具描述里残留 -Preview 会被抓（文档漂移也算漂移）', (
 });
 
 test('兜底常量与宿主目录漂移 ⇒ STALE_MODEL_LITERAL', () => {
-  const bad = structuredClone(plugins);
-  bad[2].tokens.push({ file: 'lib/index.js', line: 7, token: 'MiniMax-M3.1-Flash-Preview' });
+  const bad = mutateByName('agint-evolution-driver', (p) => {
+    p.tokens.push({ file: 'lib/index.js', line: 7, token: 'MiniMax-M3.1-Flash-Preview' });
+  });
   const fs = evaluate({ host, plugins: bad });
   assert.ok(codes(fs).includes('STALE_MODEL_LITERAL'));
   assert.match(fs.find((f) => f.code === 'STALE_MODEL_LITERAL').detail, /agint-evolution-driver/);
@@ -111,8 +123,7 @@ test('推理档位不在宿主 reasoningEfforts ⇒ STALE_EFFORT_LITERAL', () =>
 });
 
 test('某个插件没读 agentDefaultModel ⇒ NO_HOST_SELECTION', () => {
-  const bad = structuredClone(plugins);
-  bad[3].hasHostSelection = false;
+  const bad = mutateByName('agint-skill-autocreate', (p) => { p.hasHostSelection = false; });
   const fs = evaluate({ host, plugins: bad });
   assert.ok(codes(fs).includes('NO_HOST_SELECTION'));
   assert.match(fs.find((f) => f.code === 'NO_HOST_SELECTION').detail, /agint-skill-autocreate/);

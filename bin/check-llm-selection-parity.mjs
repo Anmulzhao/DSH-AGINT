@@ -37,6 +37,11 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 
 /** 已知走宿主子代理服务面调 LLM 的插件。自动发现与之对拍，防止新增插件绕过门禁。 */
 export const KNOWN_LLM_PLUGINS = [
+  // 2026-12-13 登记：A/B 观测与 L2 盲评调宿主子代理（observe.js / scoring.js）。
+  // 两处都已显式读 agentDefaultModel.currentSelection() —— 之前经
+  // agint-skill-autocreate/lib/llm-verdict.js 的 resolveLlmSelection 间接触达，
+  // 门禁按插件目录扫不到，一直报 unregistered。
+  'agint-abtest',
   'agint-aesthetic-oracle',
   // 2026-11-18 提案 10d2d87f 选项 2 拍板：curriculum 方案 3 复读语义判据接入宿主 LLM。
   // 明知违反纲领 §9.5「评分链路永久零 LLM」，用户承担架构决策；此处按门禁要求登记，

@@ -37,9 +37,9 @@ import { randomUUID } from 'node:crypto';
 
 // ── 模型兜底常量（K99：仅在 agentDefaultModel 服务不可用时使用；不硬编码是原则） ──
 const DEFAULT_LLM_PROVIDER = 'minimax-cn';
-// 2026-10-25：host 注册模型已是 MiniMax-M3.1-Flash；旧值 -Preview 不可路由。
-const DEFAULT_LLM_MODEL = 'MiniMax-M3.1-Flash';
-// MiniMax-M3.1-Flash 强制 adaptive thinking；不传档位会退化成 thinking disabled → 400。
+// 2026-12-13：host 注册模型已是 MiniMax-M4（10-25 那次是 M3.1-Flash，已退役）。
+const DEFAULT_LLM_MODEL = 'MiniMax-M4';
+// MiniMax-M4 强制 adaptive thinking；不传档位会退化成 thinking disabled → 400。
 const DEFAULT_REASONING_EFFORT = 'high';
 const DEFAULT_AGENT_PRESET = 'agint';
 

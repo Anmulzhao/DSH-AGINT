@@ -132,7 +132,16 @@ export async function judgeArtifact({
   provider = '', model = '', reasoningEffort = '',
   timeoutMs = 300_000, signal = null,
 } = {}) {
-  const selection = resolveLlmSelection(ctx ?? {}, { provider, model, reasoningEffort });
+  // 2026-12-13：显式声明「宿主选择」依赖（门禁 C1 按插件自己的 lib 目录扫，
+  // 经 helper 间接触达会误报 NO_HOST_SELECTION）。显式层优先，语义与之间接一致。
+  const hostSel = (() => {
+    try { return ctx?.get?.('agentDefaultModel')?.currentSelection?.() ?? null; } catch { return null; }
+  })();
+  const selection = resolveLlmSelection(ctx ?? {}, {
+    provider: provider || hostSel?.provider,
+    model: model || hostSel?.model,
+    reasoningEffort: reasoningEffort || hostSel?.reasoningEffort,
+  });
   const meta = () => ({ provider: selection.provider, model: selection.model });
   const failed = (reason, attempted = false) => ({ ok: false, mode: 'failed', reason, attempted, meta: meta() });
 
@@ -162,6 +171,8 @@ export async function judgeArtifact({
   }, timeoutMs);
 
   // 输出 schema 按 rubric 维度动态生成（宿主受限子集内：object/number/string/required）
+  // ⛔ 两层 object 都要显式 additionalProperties（K19）：缺它 dsh loader 严格校验失败
+  // ⇒ 整个 preset 挂载失败。维度已由 rubric 全枚举 ⇒ 两层都封闭（false）。
   const outputSchema = {
     type: 'object',
     properties: {
@@ -169,10 +180,12 @@ export async function judgeArtifact({
         type: 'object',
         properties: Object.fromEntries(rubric.dims.map((d) => [d, { type: 'number' }])),
         required: rubric.dims,
+        additionalProperties: false,
       },
       reason: { type: 'string' },
     },
     required: ['scores'],
+    additionalProperties: false,
   };
 
   let handle = null;

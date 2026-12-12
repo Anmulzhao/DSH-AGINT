@@ -77,13 +77,16 @@ export function buildExecutorPrompt({ task, variantText, assetKind }) {
 }
 
 function executorSchema(answerShape) {
+  // ⛔ 每个 object schema 必须显式 additionalProperties（K19）：dsh loader 用 ajv
+  // 严格模式校验，缺这个字段会让**整个 preset 挂载失败**，UI 只报 "Failed to fetch"。
+  // 这里三条都是封闭形状（字段已全部枚举）⇒ false。
   if (answerShape === 'steps') {
-    return { type: 'object', properties: { steps: { type: 'array', items: { type: 'string' } } }, required: ['steps'] };
+    return { type: 'object', properties: { steps: { type: 'array', items: { type: 'string' } } }, required: ['steps'], additionalProperties: false };
   }
   if (answerShape === 'conclusion') {
-    return { type: 'object', properties: { conclusion: { type: 'string' } }, required: ['conclusion'] };
+    return { type: 'object', properties: { conclusion: { type: 'string' } }, required: ['conclusion'], additionalProperties: false };
   }
-  return { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+  return { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false };
 }
 
 async function defaultExecutor({ ctx, task, variantText, assetKind, preset, timeoutMs = 300_000 }) {
@@ -95,7 +98,18 @@ async function defaultExecutor({ ctx, task, variantText, assetKind, preset, time
   const hasActivation = typeof subagents.startActivation === 'function';
   if (!hasActivation && typeof subagents.start !== 'function') return failed('subagents method missing');
 
-  const selection = resolveLlmSelection(ctx, {});
+  // 2026-12-13：显式声明「宿主选择」依赖。helper（llm-verdict::resolveLlmSelection）
+  // 内部确实读 agentDefaultModel.currentSelection()，但门禁 C1 是按**插件自己的 lib 目录**
+  // 扫的 —— 经 helper 间接触达扫不到，会误报 NO_HOST_SELECTION（运行时仍走死常量）。
+  // 这里先显式取一次再交给 helper：explicit 优先语义不变（宿主值 || 兜底），行为等价。
+  const hostSel = (() => {
+    try { return ctx?.get?.('agentDefaultModel')?.currentSelection?.() ?? null; } catch { return null; }
+  })();
+  const selection = resolveLlmSelection(ctx, {
+    provider: hostSel?.provider,
+    model: hostSel?.model,
+    reasoningEffort: hostSel?.reasoningEffort,
+  });
   const agentOptions = { provider: selection.provider, model: selection.model, reasoningEffort: selection.reasoningEffort };
   const abortController = new AbortController();
   let rejectOnTimeout = null;

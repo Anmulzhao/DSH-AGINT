@@ -408,7 +408,8 @@ test('judgeFacts: startActivation 参数摊在 spec 顶层，不再带 request',
   assert.equal(spec.label, 'agint-upstream-watch dsh-v0.2.2-alpha.3');
   assert.equal(spec.agentPreset, 'agint');
   assert.deepEqual(spec.agentOptions, {
-    provider: 'minimax-cn', model: 'MiniMax-M3.1-Flash', reasoningEffort: 'high',
+    // 2026-12-13：宿主目录已升到 MiniMax-M4，兜底常量同步（门禁 C2 对拍同一个值）。
+    provider: 'minimax-cn', model: 'MiniMax-M4', reasoningEffort: 'high',
   });
   assert.equal(spec.outputSchema, JUDGE_OUTPUT_SCHEMA);
   assert.equal(spec.prompt[0].type, 'text');

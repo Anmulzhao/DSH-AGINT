@@ -20,7 +20,7 @@ import { randomUUID } from 'node:crypto';
  * 与 agint-dream / agint-aesthetic-oracle / agint-evolution-driver 同源同值；
  * 由 `bin/check-llm-selection-parity.mjs` 与宿主 profile 模型目录静态对拍。 */
 export const DEFAULT_PROVIDER = 'minimax-cn';
-export const DEFAULT_MODEL = 'MiniMax-M3.1-Flash';
+export const DEFAULT_MODEL = 'MiniMax-M4';
 export const DEFAULT_REASONING_EFFORT = 'high';
 export const DEFAULT_AGENT_PRESET = 'agint';
 export const DEFAULT_TIMEOUT_MS = 90_000;

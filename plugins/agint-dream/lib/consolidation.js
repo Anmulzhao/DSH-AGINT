@@ -67,8 +67,8 @@ export const DEFAULT_TIMEOUT_MS = 60_000;
 // DSH 部署可用 provider 由宿主 profile 决定，⛔ 绝不硬编码 'deepseek'/'deepseek-chat'
 // （deepseek 只是 fallback adapter）。
 export const DEFAULT_PROVIDER = 'minimax-cn';
-// 2026-10-25：host 注册模型已是 MiniMax-M3.1-Flash（-Preview 不可路由）。
-export const DEFAULT_MODEL = 'MiniMax-M3.1-Flash';
+// 2026-12-13：host 注册模型已是 MiniMax-M4（10-25 那次是 M3.1-Flash，已退役）。
+export const DEFAULT_MODEL = 'MiniMax-M4';
 // 2026-10-07 取证：DEFAULT_MODEL 要求的模型**强制 adaptive thinking**，
 // 而 agents.create() 的 agentOptions 不传 reasoningEffort 时子代理退化成
 // thinking 关闭 → MiniMax 返 400（
@@ -83,7 +83,7 @@ export const DEFAULT_MODEL = 'MiniMax-M3.1-Flash';
 // 宿主在 resolveReasoningLevel() 里对「模型没声明的档位」直接抛
 // UNSUPPORTED_REASONING_EFFORT（dsh-llm-pi-ai/lib/index.js:1810-1814）。
 // 本机 profile 的模型条目一度没声明 reasoningEfforts ⇒ 目录里没有裸 id
-// MiniMax-M3.1-Flash（目录里的 id 都是 provider-scoped）⇒ 模型被当成非推理模型
+// MiniMax-M3.1-Flash（当时那版模型；目录里的 id 都是 provider-scoped）⇒ 模型被当成非推理模型
 // ⇒ 支持档位只剩 off ⇒ 每次 P1 调用都 error（实测 stopReason=error、diagnostic 空）。
 // 两处都要对：① 宿主侧声明该模型的 reasoningEfforts（profile patch，本机私有）；
 // ② 本插件优先取宿主 agentDefaultModel.currentSelection() 的档位，取不到才用这个兜底。

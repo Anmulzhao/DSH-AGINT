@@ -142,9 +142,9 @@ export const DEFAULT_AGENT_PRESET = 'agint';
 // 值与 dream 的 DEFAULT_PROVIDER/MODEL 同源（本机 ~/.dsh 实测 minimax-cn / MiniMax-M3），
 // ⛔ deepseek 在本机只是 fallback adapter，别写它（K99）。
 const DEFAULT_LLM_PROVIDER = 'minimax-cn';
-// 2026-10-25：host 注册模型已是 MiniMax-M3.1-Flash（-Preview 不可路由）。
-const DEFAULT_LLM_MODEL = 'MiniMax-M3.1-Flash';
-// MiniMax-M3.1-Flash 强制 adaptive thinking；不传档位会 400。
+// 2026-12-13：host 注册模型已是 MiniMax-M4（10-25 那次是 M3.1-Flash，已退役）。
+const DEFAULT_LLM_MODEL = 'MiniMax-M4';
+// MiniMax-M4 强制 adaptive thinking；不传档位会 400。
 const DEFAULT_REASONING_EFFORT = 'high';
 
 /** 结构化输出契约（subagents.start 方言：required 挂在父对象数组上，K70） */
