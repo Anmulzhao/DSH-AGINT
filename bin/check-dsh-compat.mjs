@@ -266,6 +266,24 @@ const RENAMED = [
       + 'SessionStore.create|prepare|fork 全部删除。写在组合/patch 的 name: 值里会报 '
       + '`invalid plugin, expect function or object with an "apply" method`',
   },
+  {
+    // 2026-12-12 新增（dsh 0.3.0-rc.1，工具执行器改注册表）。
+    // rc.1 把「工具执行器」换成可组合的 Native/PTC **注册表**：
+    // `dsh-tool-executor-native|-ptc` 两个包在 npm 上停在 0.2.2-rc.5 之前，
+    // rc.1 的 dsh 依赖里只带 `dsh-tool-registry-native|-ptc`
+    // （实测 kernel-0.3.0 树内两个 executor 包均不存在）。
+    // 组合/patch 里再写旧名 ⇒ profile 起服务前就解析失败。
+    from: '@deepseek-ai/dsh-tool-executor-native',
+    to: '@deepseek-ai/dsh-tool-registry-native',
+    since: '0.3.0-rc.1',
+    why: 'rc.1 起工具执行器改为可组合 Native/PTC 注册表，包名由 tool-executor-* 改为 tool-registry-*',
+  },
+  {
+    from: '@deepseek-ai/dsh-tool-executor-ptc',
+    to: '@deepseek-ai/dsh-tool-registry-ptc',
+    since: '0.3.0-rc.1',
+    why: 'rc.1 起 PTC 走注册表形态（Node PTC 默认持久 scoped REPL，Python PTC 已移除）',
+  },
 ];
 
 /** A 项：悬挂包名 —— referenced 但本机 dsh 里不存在。 */
