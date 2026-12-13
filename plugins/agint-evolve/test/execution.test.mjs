@@ -119,7 +119,7 @@ const futureIso = (ms) => new Date(Date.now() + ms).toISOString();
 
 // ── ① 批准 + 立即 ⇒ 入队 ──────────────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '改 a', body: '正文', category: 'doc' });
+  const p = await evo.propose({ title: '改 a', body: '改 `plugins/agint-evolve/lib/index.js`', category: 'doc' });
   const rec = await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   assert.equal(rec.status, 'approved');
   assert.equal(rec.execMode, 'immediate');
@@ -159,7 +159,7 @@ await withApp(async ({ evo }) => {
 
 // ── ②③ blocker 语义 ──────────────────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '改 b', body: '正文' });
+  const p = await evo.propose({ title: '改 b', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate', blocker: '等 8-12 周样本' });
   assert.equal((await evo.listExecutions({ proposalId: p.id })).length, 0, '有 blocker 不得入队');
   assert.equal((await evo.getProposal(p.id)).execState, 'idle');
@@ -188,7 +188,7 @@ await withApp(async ({ evo }) => {
   assert.equal(rec.execMode, 'manual', '显式 manual 必须被尊重');
   assert.equal((await evo.listExecutions({ proposalId: explicit.id })).length, 0, 'manual 不得自动执行');
 
-  const auto = await evo.propose({ title: '改 c-2', body: '正文' });
+  const auto = await evo.propose({ title: '改 c-2', body: '改 `plugins/agint-evolve/lib/index.js`' });
   assert.equal(auto.execMode, 'immediate', '不传 execMode 默认 immediate（批准即形成任务）');
   const rec2 = await evo.setStatus(auto.id, 'approved');
   assert.equal(rec2.execMode, 'immediate');
@@ -198,7 +198,7 @@ await withApp(async ({ evo }) => {
 // ── ⑤ 定时未到不跑 ───────────────────────────────────────────────────
 await withApp(async ({ evo }) => {
   const at = futureIso(3600 * 1000);
-  const p = await evo.propose({ title: '改 d', body: '正文' });
+  const p = await evo.propose({ title: '改 d', body: '改 `plugins/agint-evolve/lib/index.js`' });
   const rec = await evo.setStatus(p.id, 'approved', '定时', { execMode: 'scheduled', execAt: at });
   assert.equal(rec.execMode, 'scheduled');
   assert.equal(rec.execAt, at);
@@ -211,7 +211,7 @@ await withApp(async ({ evo }) => {
 
 // ── ⑦ 失败留原因 + 重试排队 ──────────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '改 e', body: '正文' });
+  const p = await evo.propose({ title: '改 e', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, { ok: false, error: 'no target asset resolved' });
@@ -234,7 +234,7 @@ await withApp(async ({ evo }) => {
 
 // ── 手动撤销（面板/工具出口）────────────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '改 f', body: '正文' });
+  const p = await evo.propose({ title: '改 f', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const cancelled = await evo.cancelExecution(p.id, '不想跑了');
   assert.equal(cancelled.length, 1);
@@ -246,7 +246,7 @@ await withApp(async ({ evo }) => {
 
 // ── executionStats 口径 ──────────────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '改 g', body: '正文' });
+  const p = await evo.propose({ title: '改 g', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const s1 = await evo.executionStats({ now: Date.now() });
   assert.equal(s1.queued, 1);
@@ -263,7 +263,7 @@ await withApp(async ({ evo }) => {
 // 2026-10-27 曾按「复核类没有可改目标」挡在队列外。老板裁定撤销：批准即自动执行，
 // 跑不动由执行器的目标解析给确定性失败原因（零目标时连 LLM 都不起）。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '复核类提案', body: '正文', source: 'agint-aesthetic-oracle', autoExecutable: false });
+  const p = await evo.propose({ title: '复核类提案', body: '改 `plugins/agint-evolve/lib/index.js`', source: 'agint-aesthetic-oracle', autoExecutable: false });
   assert.equal((await evo.getProposal(p.id)).autoExecutable, false, '字段仍然照实落库（惰性历史标记）');
 
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
@@ -276,7 +276,7 @@ await withApp(async ({ evo }) => {
 
 // ── force 与普通入队同一结果（这个标记不参与判据）────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '复核类提案二', body: '正文', autoExecutable: false });
+  const p = await evo.propose({ title: '复核类提案二', body: '改 `plugins/agint-evolve/lib/index.js`', autoExecutable: false });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'manual' });
   const forced = await evo.enqueueExecution(p.id, { force: true });
   assert.equal(forced.enqueued, true, 'force 照样能排 —— 不再有不可强穿的语义闸');
@@ -284,7 +284,7 @@ await withApp(async ({ evo }) => {
 
 // ── 老提案（无 autoExecutable 字段）仍可自动执行 ──────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '普通提案', body: '正文' });
+  const p = await evo.propose({ title: '普通提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   assert.equal((await evo.getProposal(p.id)).autoExecutable, true, '默认 true —— 字段是后加的，老提案不受影响');
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   assert.equal((await evo.listExecutions({ proposalId: p.id })).length, 1, '普通提案照常入队');
@@ -292,7 +292,7 @@ await withApp(async ({ evo }) => {
 
 // ── setStatus 仍可写这个标记，但它**不许**撤队列（2026-10-29）──────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '先可执行后标记', body: '正文' });
+  const p = await evo.propose({ title: '先可执行后标记', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   assert.equal((await evo.listExecutions({ proposalId: p.id })).length, 1);
   const rec = await evo.setStatus(p.id, 'approved', '补一个历史标记', { autoExecutable: false });
@@ -306,7 +306,7 @@ await withApp(async ({ evo }) => {
 // 归进「已批准·等手动执行（工作单）」—— 正是老板说的「让我去执行」。
 // 根因不在面板分档，而在 partial 之后没人问「剩下的谁来跑」。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '多单元提案', body: '正文' });
+  const p = await evo.propose({ title: '多单元提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, {
@@ -332,7 +332,7 @@ await withApp(async ({ evo }) => {
 
 // ── 没推进就不许再排：否则是烧 token 的死循环 ────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '卡住的提案', body: '正文' });
+  const p = await evo.propose({ title: '卡住的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
 
   const [j1] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
@@ -360,7 +360,7 @@ await withApp(async ({ evo }) => {
 
 // ── 没有剩余单元 ⇒ 不续跑（requiresNewAsset 的空快照也走这条）─────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '要新建资产的提案', body: '正文' });
+  const p = await evo.propose({ title: '要新建资产的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, {
@@ -373,7 +373,7 @@ await withApp(async ({ evo }) => {
 
 // ── 配置可关掉续跑（0 = 回到 2026-10-28 的行为）───────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '关掉续跑', body: '正文' });
+  const p = await evo.propose({ title: '关掉续跑', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, {
@@ -392,7 +392,7 @@ await withApp(async ({ evo }) => {
 // 但没有任何东西在跑 —— 宿主在执行途中重启，结算撞上已 dispose 的存储域被吞掉。
 // 队列不自愈：running 行永不被 claim，又被 activeJobsFor 算成活跃 job。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '重启遗留的提案', body: '正文' });
+  const p = await evo.propose({ title: '重启遗留的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
 
@@ -415,7 +415,7 @@ await withApp(async ({ evo }) => {
 
 // ── 回收不得吃掉本进程正在跑的 job ────────────────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '本进程正在跑的提案', body: '正文' });
+  const p = await evo.propose({ title: '本进程正在跑的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
 
@@ -429,7 +429,7 @@ await withApp(async ({ evo }) => {
 
 // ── 超时兜底：没有跨进程证据时，靠 staleMs 判孤儿 ────────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '卡住很久的提案', body: '正文' });
+  const p = await evo.propose({ title: '卡住很久的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
 
@@ -443,7 +443,7 @@ await withApp(async ({ evo }) => {
 
 // ── 非 running 行不得被回收（回收范围只限 running）─────────────────────
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '正常排队的提案', body: '正文' });
+  const p = await evo.propose({ title: '正常排队的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const out = await evo.reapOrphanExecutions({ now: Date.now() + 999_999_999, mountedAt: Date.now() + 1 });
   assert.equal(out.count, 0, 'queued 行不是孤儿');
@@ -454,7 +454,7 @@ await withApp(async ({ evo }) => {
 //
 // driver 一次执行交回 commits[]，面板只读 proposal 表 ⇒ 必须在这里同步写过去。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '一次改两个文件', body: '正文' });
+  const p = await evo.propose({ title: '一次改两个文件', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, {
@@ -481,7 +481,7 @@ await withApp(async ({ evo }) => {
 // 老板 2026-11-08 裁定：执行器要么给执行结果，要么给最终判决并结案，不许留悬案。
 // 旧口径（保留 approved + 「请人工结案」）已被替换。结案可逆：改回 proposed 再批准。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '特性级提案', body: '正文没有仓库路径' });
+  const p = await evo.propose({ title: '特性级提案', body: '正文没有仓库路径', execMode: 'manual' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   await evo.finishExecution(job.id, { ok: false, error: 'no target asset resolved' });
@@ -509,7 +509,7 @@ await withApp(async ({ evo }) => {
 // 不退额度的话，通道恢复时这条提案已经被烧完 2 次、永久失去自动执行资格
 // （实机 cdf41d63：批准后 9 秒内两次撞同一个通道故障）。
 await withApp(async ({ evo }) => {
-  const p = await evo.propose({ title: '通道故障期间被顺延的提案', body: '正文' });
+  const p = await evo.propose({ title: '通道故障期间被顺延的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
   const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
   assert.equal(job.attempts, 1, '前置：claim 会消耗一次额度');

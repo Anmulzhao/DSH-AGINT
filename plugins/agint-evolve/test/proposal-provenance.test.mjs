@@ -114,7 +114,7 @@ const seedRow = (over) => ({
 
 test('① propose() 自动记下当前判尺口径', async () => {
   await withApp(async ({ evolve }) => {
-    const rec = await evolve.propose({ title: '新提案', body: '正文' });
+    const rec = await evolve.propose({ title: '新提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     assert.equal(rec.formulaVersion, 'r4', 'oracle 报 r4 ⇒ 新提案的成立口径就是 r4');
     assert.equal(rec.staleSince, '', '刚创建不可能已经失效');
     assert.deepEqual(rec.conflictsWith, [], '没声明互斥 ⇒ 空数组，不是 undefined');
@@ -168,12 +168,12 @@ test('④ staleSince 是派生值，不落盘', async () => {
 test('⑤ 与已生效提案（applied / approved）互斥 ⇒ 拒绝创建', async () => {
   await withApp(async ({ evolve }) => {
     await assert.rejects(
-      () => evolve.propose({ title: '互斥提案', body: '正文', conflictsWith: ['p-applied'] }),
+      () => evolve.propose({ title: '互斥提案', body: '改 `plugins/agint-evolve/lib/index.js`', conflictsWith: ['p-applied'] }),
       /互斥/,
       'applied = 已生效，与之互斥的提案不该进池',
     );
     await assert.rejects(
-      () => evolve.propose({ title: '互斥提案', body: '正文', conflictsWith: ['p-approved'] }),
+      () => evolve.propose({ title: '互斥提案', body: '改 `plugins/agint-evolve/lib/index.js`', conflictsWith: ['p-approved'] }),
       /互斥/,
     );
   }, {
@@ -189,7 +189,7 @@ test('⑥ 与未生效提案声明互斥 ⇒ 允许创建，并留档 conflictsW
   await withApp(async ({ evolve, raw }) => {
     const rec = await evolve.propose({
       title: '配套提案',
-      body: '正文',
+      body: '改 `plugins/agint-evolve/lib/index.js`',
       conflictsWith: ['p-proposed', 'p-rejected', 'p-gone'],
     });
     assert.deepEqual(rec.conflictsWith, ['p-proposed', 'p-rejected', 'p-gone']);

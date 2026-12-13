@@ -125,12 +125,18 @@ function apply(ctx) {
     name: 'evolve_propose',
     description:
       '提出一条改进提案（复盘闭环 Phase 3）。category: rule=新增/修改规则门禁, skill=技能, doc=文档/wiki, preset=预设组合, service=host 服务, plugin=整 cordis 模块级改动, other。' +
-      '提案生成后请评估影响（Phase 4），确认可执行再落地，落地后 evolve_set_status 标记 applied。',
+      '提案生成后请评估影响（Phase 4），确认可执行再落地，落地后 evolve_set_status 标记 applied。' +
+      '⚠️ 正文必须用反引号写出要改的**仓库相对路径**（如 `plugins/agint-cron/lib/jobs.js`）：执行器靠它定位目标，' +
+      '抽不到路径的提案会被拒绝创建。这条提案本来就要人做 ⇒ 传 execMode: "manual"（只存为建议、不进自动执行队列）。',
     parameters: {
       title: { type: 'string', required: true, description: '一句话提案标题（动词开头）' },
-      body: { type: 'string', required: true, description: '提案详情：现状问题、改动方案、预期收益、风险' },
+      body: { type: 'string', required: true, description: '提案详情：现状问题、改动方案、预期收益、风险。要改的文件必须用反引号写成仓库相对路径' },
       category: { type: 'string', enum: CATEGORIES, description: '提案类别（默认 other）' },
       source: { type: 'string', description: '来源报告路径（如 2026-08-17-周复盘.md）' },
+      // 2026-12-13：锚定门的出路 ②。默认走服务端 defaultExecMode（immediate）；
+      // 显式 manual ⇒ 只存为建议，不进自动执行队列，也不需要正文写路径。
+      execMode: { type: 'string', enum: EXEC_MODES, description: '执行计划：manual=只存为建议（人做）；immediate=批准即自动执行（默认）；scheduled=按 execAt 定时' },
+      execAt: { type: 'string', description: 'scheduled 模式的执行时间（ISO 8601）' },
       // 2026-10-27：成立条件。formulaVersion 由服务端自动填（当前判尺口径），
       // 调用方只需要在「结论依赖某个具体口径」时用 assumedBy 写更强假设锚点。
       assumedBy: { type: 'string', description: '可选：这条结论依赖的具体假设锚点（如 scoring.js@r2 / HTTP 超时 5s）。省略=只记当前判尺口径' },

@@ -73,7 +73,7 @@ try {
     },
   });
 
-  const p1 = await evolve.propose({ title: '改 e1', body: '正文' });
+  const p1 = await evolve.propose({ title: '改 e1', body: '改 `plugins/agint-evolve/lib/index.js`' });
   const approved1 = await evolve.setStatus(p1.id, 'approved', '批', { execMode: 'immediate' });
   assert.equal(approved1.execState, 'queued', '真实 setStatus 应把提案放进队列');
 
@@ -88,7 +88,7 @@ try {
   assert.match(after1.note, /自动执行落地/);
 
   // ── 2. 定时未到：执行器不该跑 ────────────────────────────────────────
-  const p2 = await evolve.propose({ title: '改 e2', body: '正文' });
+  const p2 = await evolve.propose({ title: '改 e2', body: '改 `plugins/agint-evolve/lib/index.js`' });
   const at = new Date(Date.now() + 3600_000).toISOString();
   await evolve.setStatus(p2.id, 'approved', '定时跑', { execMode: 'scheduled', execAt: at });
   const tick2 = await executor.tick({ force: true, now: Date.now() + 1000 });
@@ -113,7 +113,7 @@ try {
   assert.equal(execRows[0].attempts, 1);
 
   // ── 3. 驱动缺席：失败要留下"没有执行能力"，而不是静默或顺延 ─────────────
-  const p3 = await evolve.propose({ title: '改 e3', body: '正文' });
+  const p3 = await evolve.propose({ title: '改 e3', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evolve.setStatus(p3.id, 'approved', '批', { execMode: 'immediate' });
   ctx._provides.delete('agint.evolutionDriver');
   const tick4 = await executor.tick({ force: true, now: Date.now() + 1000 });
@@ -147,7 +147,7 @@ try {
       };
     },
   });
-  const p4 = await evolve.propose({ title: '收紧替身', body: '抽一份共用的替身，再逐个迁。' });
+  const p4 = await evolve.propose({ title: '收紧替身', body: '抽一份共用的替身 `plugins/_shared/stub.mjs`，再逐个迁。' });
   await evolve.setStatus(p4.id, 'approved', '批', { execMode: 'immediate' });
   const tick5 = await executor.tick({ force: true, now: Date.now() + 1000 });
   assert.equal(tick5.results[0].ok, true, '单元确实落地了 ⇒ job 是成功的');
@@ -214,7 +214,7 @@ try {
       };
     },
   });
-  const p5 = await evolve.propose({ title: '特性级提案', body: '正文没有仓库路径' });
+  const p5 = await evolve.propose({ title: '特性级提案', body: '正文没有仓库路径', execMode: 'manual' });
   await evolve.setStatus(p5.id, 'approved', '批准', { execMode: 'immediate' });
   const tick6 = await executor.tick({ force: true, now: Date.now() + 1000 });
   assert.equal(tick6.results[0].action, 'fail');

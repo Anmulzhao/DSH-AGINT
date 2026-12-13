@@ -64,7 +64,7 @@ async function withApp(fn) {
 
 test('① settleExecution：判决字段 + 终态 + 撤队列 + 复活路径一次做完', async () => {
   await withApp(async ({ evo }) => {
-    const p = await evo.propose({ title: '额度耗尽的提案', body: '正文' });
+    const p = await evo.propose({ title: '额度耗尽的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(p.id, 'approved', '批准', { execMode: 'immediate' });
     const before = await evo.listExecutions({ proposalId: p.id });
     assert.ok(before.some((j) => j.state === 'queued'), '前置：批准即入队');
@@ -86,13 +86,13 @@ test('① settleExecution：判决字段 + 终态 + 撤队列 + 复活路径一�
 
 test('② 只动 approved：非 approved 不抢写；重复结案幂等', async () => {
   await withApp(async ({ evo }) => {
-    const p = await evo.propose({ title: '人已实现的提案', body: '正文' });
+    const p = await evo.propose({ title: '人已实现的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(p.id, 'applied', '已实现', {});
     const late = await evo.settleExecution(p.id, { verdict: 'exhausted', reason: 'late' });
     assert.equal(late, null, '没结成必须如实返回 null，不许谎报成功');
     assert.equal((await evo.getProposal(p.id)).status, 'applied', '人的改判不许被覆盖');
 
-    const q = await evo.propose({ title: '待结案提案', body: '正文' });
+    const q = await evo.propose({ title: '待结案提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(q.id, 'approved', '批准', { execMode: 'manual' });
     const first = await evo.settleExecution(q.id, { verdict: 'not-actionable', reason: 'no target asset resolved' });
     const note1 = first.note;
@@ -104,7 +104,7 @@ test('② 只动 approved：非 approved 不抢写；重复结案幂等', async 
 
 test('③ listUnsettledProposals：只列有执行行证据、且未判决的悬案', async () => {
   await withApp(async ({ evo }) => {
-    const a = await evo.propose({ title: '失败过的提案', body: '正文' });
+    const a = await evo.propose({ title: '失败过的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(a.id, 'approved', '批准', { execMode: 'immediate' });
     const [job] = await evo.claimDueExecutions({ now: Date.now() + 1000, limit: 5 });
     await evo.finishExecution(job.id, { ok: false, error: 'no target asset resolved' });
@@ -119,7 +119,7 @@ test('③ listUnsettledProposals：只列有执行行证据、且未判决的悬
     assert.equal((await evo.listUnsettledProposals()).length, 0, '已判决的不再列');
 
     // negative control：approved + manual、从没执行过 ⇒ 没有证据，不列。
-    const b = await evo.propose({ title: '只批准没执行的提案', body: '正文' });
+    const b = await evo.propose({ title: '只批准没执行的提案', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(b.id, 'approved', '批准', { execMode: 'manual' });
     assert.equal((await evo.listUnsettledProposals()).length, 0, '不许凭 execError 文本编一个判决');
   });
@@ -138,7 +138,7 @@ test('④ ticketStage：已结案要说清判成了什么；老 wontfix 不受�
 
 test('⑤ markNotActionable 是 settleExecution(not-actionable) 的等价兼容入口', async () => {
   await withApp(async ({ evo }) => {
-    const p = await evo.propose({ title: '兼容入口', body: '正文' });
+    const p = await evo.propose({ title: '兼容入口', body: '改 `plugins/agint-evolve/lib/index.js`' });
     await evo.setStatus(p.id, 'approved', '批准', { execMode: 'manual' });
     const r = await evo.markNotActionable(p.id, 'no target asset resolved');
     assert.equal(r.status, 'wontfix');
