@@ -669,8 +669,14 @@ export function apply(ctx, rawConfig) {
   });
 
   // ── 读取路径 B：每个 step 的准入点。必须交回控制流（waterfall 契约）──
+  // err-scope: waterfall-next —— 决策失败不得拦住 pre-step 链。
+  //   cordis 4.2 起 emit/waterfall 的监听器抛错不再被吞：抛了就断链。
   ctx.on('agent/pre-step', async (payload, next) => {
-    await runDecision(payload?.agent, { turn: payload?.turn, step: payload?.step, trigger: 'pre-step' });
+    try {
+      await runDecision(payload?.agent, { turn: payload?.turn, step: payload?.step, trigger: 'pre-step' });
+    } catch (err) {
+      noteError('agent/pre-step', err);
+    }
     return next();
   });
 
