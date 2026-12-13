@@ -1,5 +1,12 @@
 # Changelog — agint-event-bus
 
+## 未发版（2026-12-13）— 上下文瘦身：摘除 1 条零调用工具
+
+**改动**：模型面摘除 eventBus_subscribe。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.9.0 (2026-11-03) — W1/W4：宿主事件桥扩容（subagent / skills / goal / workflow-phase）
 
 **一句话**：0.8.0 接上了「存储写入」与「工作流结束」两类信号，但盘点剩下的三类

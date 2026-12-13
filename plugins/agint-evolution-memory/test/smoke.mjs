@@ -170,7 +170,7 @@ nodeTest('plugin 真实路径 logPhase4Buffered + flushLogBufferNow 端到端', 
 
 // ── 2. tools.js preset-scoped apply() 路径 ─────────────────────────
 
-nodeTest('tools.js: apply(ctx) 不抛 + 13 工具注册成功', async () => {
+nodeTest('tools.js: apply(ctx) 不抛 + 10 工具注册成功', async () => {
   const toolRegistry = [];
   const fakeTools = { register: (t) => { toolRegistry.push(t); return t; } };
   const fakeCtx = {
@@ -207,13 +207,12 @@ nodeTest('tools.js: apply(ctx) 不抛 + 13 工具注册成功', async () => {
   const { apply } = await import('../lib/tools.js');
   apply(fakeCtx);
 
+  // 2026-12-13 上下文瘦身：logPhase4Buffered / flushLogBufferNow / addSuccess 三条零调用工具已从
+  // 模型面摘除（tools.js 里保留注释代码），期望列表随之收缩。
   const expectedTools = [
     'evolution_logPhase4',
-    'evolution_logPhase4Buffered',
     'evolution_readLogRangeMerged',
-    'evolution_flushLogBufferNow',
     'evolution_addFailure',
-    'evolution_addSuccess',
     'evolution_queryFailures',
     'evolution_queryTemplates',
     'evolution_getLogRange',

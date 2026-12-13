@@ -1,5 +1,12 @@
 # agint-skill-graph 变更日志
 
+## 未发版（2026-12-13）— 上下文瘦身：摘除 4 条零调用工具
+
+**改动**：模型面摘除 skillGraph_export / skillGraph_propose_consolidate / skillGraph_recommend / skillGraph_set_mode。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.1.1 — 2026-10-05
 
 ### manifest 删 `agint.skillAutocreate` 悬空声明（纯契约，无代码改动）

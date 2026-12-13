@@ -79,7 +79,7 @@ test('input_gateway_channel_status: execute() 正常', async () => {
   assert.equal(result.channelId, 'self-observation');
 });
 
-test('所有 6 个工具的 execute() 都不抛同步/异步错配错误', async () => {
+test('所有 3 个工具的 execute() 都不抛同步/异步错配错误', async () => {
   const mockService = {
     getStatus: () => ({ enabled: true, channelCount: 0, channels: [] }),
     getChannelStatus: (id) => ({ channelId: id }),
@@ -90,7 +90,7 @@ test('所有 6 个工具的 execute() 都不抛同步/异步错配错误', async
   const { ctx, registered } = makeMockCtx(mockService);
   tools.apply(ctx);
 
-  assert.equal(registered.length, 6, '应有 6 个工具');
+  assert.equal(registered.length, 3, '应有 3 个工具');
 
   for (const tool of registered) {
     try {
@@ -111,7 +111,7 @@ test('所有 6 个工具的 execute() 都不抛同步/异步错配错误', async
 // （upstream-watch v0.3.0 现场：`output.render failed: userRender is not a function`）。
 // ⛔ 光有 execute 的测试，这类缺陷一条都抓不到。
 
-test('所有 6 个工具的 output.render 都存在且能真调一次', async () => {
+test('所有 3 个工具的 output.render 都存在且能真调一次', async () => {
   const mockService = {
     getStatus: () => ({ enabled: true, channelCount: 0, channels: [] }),
     getChannelStatus: (id) => ({ channelId: id }),
@@ -121,7 +121,7 @@ test('所有 6 个工具的 output.render 都存在且能真调一次', async ()
   };
   const { ctx, registered } = makeMockCtx(mockService);
   tools.apply(ctx);
-  assert.equal(registered.length, 6, '应有 6 个工具');
+  assert.equal(registered.length, 3, '应有 3 个工具');
 
   for (const tool of registered) {
     const args = { channelId: 'self-observation', quota: 10 };

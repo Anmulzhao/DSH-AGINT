@@ -1,9 +1,12 @@
 # Changelog — agint-diagnosis
 
-所有破坏性变更必须记录于此。详见 `docs/plugins/PLUGIN-SPEC.md` 维度 8。
+## 未发版（2026-12-13）— 上下文瘦身：摘除 3 条零调用工具
 
----
+**改动**：模型面摘除 diagnosis_analyzeFailedSmoke / diagnosis_cluster / diagnosis_counterfactual。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
 
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.7.3（2026-11-19）— 修 sandbox.failed 订阅「挂载序陷阱」：整条自动归因链路静默零流量
 
 ### 依据（实跑取证）

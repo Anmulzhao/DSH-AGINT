@@ -44,11 +44,7 @@
         "skillGraph_get_skill",
         "skillGraph_neighbors",
         "skillGraph_clusters",
-        "skillGraph_recommend",
-        "skillGraph_list_for_prompt",
-        "skillGraph_export",
-        "skillGraph_set_mode",
-        "skillGraph_propose_consolidate"
+        "skillGraph_list_for_prompt"
       ]
     },
     "storage": {

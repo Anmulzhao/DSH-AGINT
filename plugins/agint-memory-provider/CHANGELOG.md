@@ -1,5 +1,13 @@
 # Changelog — agint-memory-provider
 
+## 未发版（2026-12-13）— 上下文瘦身：7 条 memory_provider_* 工具保留不摘
+
+**决定**：`activate` / `deactivate` / `test` / `config_set` / `health_check` / `pause` / `resume` 这 7 条不摘。
+理由：它们是记忆服务故障时的修复面。同日 `agint` 工具面减法（`toolGate.extraDeny`）已把同一组列为「刻意保留」。
+代价：这 7 条工具定义共 5,672 B（约 1,620 tokens）。可接受。
+
+**现状**：本插件仍注册 12 条工具，`manifest.spec.cordis.tools` 未改。同日其余 10 个插件摘除 25 条零调用工具。
+
 ## 0.3.0（2026-10-01）
 
 P1-1 阶段 3「完善与文档」落地（设计稿 §12.3 三项：定期健康检查 / 外部 provider

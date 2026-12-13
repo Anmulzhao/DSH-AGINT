@@ -1,5 +1,12 @@
-﻿# Changelog
+# Changelog
 
+## 未发版（2026-12-13）— 上下文瘦身：摘除 3 条零调用工具
+
+**改动**：模型面摘除 input_gateway_set_quota / input_gateway_channel_enable / input_gateway_channel_disable。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.1.12 — 2026-12-01
 
 ### 修复：五条采集线饿死 23 天 —— 调度器缺补跑，不是采集失败
