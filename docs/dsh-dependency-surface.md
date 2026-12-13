@@ -39,13 +39,13 @@
 |---|---|---|---|
 | 插件生命周期 | `apply(ctx)` + `ctx.effect()` disposer | 宿主改插件模型（如改成分阶段 hooks） | 未触发 |
 | 服务注入 | `inject: []` + `ctx.get(name)` | 服务键改名 / 改成异步解析 | 未触发（`ctx.get('tools')` 3 处） |
-| 事件总线 | `ctx.on/emit/waterfall`，16 个事件名 | 事件改名 / 语义从 emit 改 waterfall | 未触发（`working-directory/change`→`workspace-root/change` 未订阅） |
+| 事件总线 | `ctx.on/emit/waterfall`，16 个事件名 | 事件改名 / 语义从 emit 改 waterfall | **已触发**（0.3.0-rc.1：同步 emit 改为聚合抛 `AggregateError`。AGINT 侧 `ctx.emit` **0 处**，风险在监听器侧；22 个接线点已全部本地兜底，见 §2.6） |
 
 ### 2.2 工具面（最活跃、变更最频繁）
 
 | 依赖 | 入口 | 失效条件 | 状态 |
 |---|---|---|---|
-| 工具注册 | `ctx.tools.register(defineTool({...}))`（**153 处**） | 注册签名改 / `defineTool` 选项改 | 未触发 |
+| 工具注册 | `ctx.tools.register(defineTool({...}))`（**119 处生效** + 25 条已注释摘除） | 注册签名改 / `defineTool` 选项改 | 未触发（0.3.0-rc.1 改的是执行器注册表，不是签名） |
 | 工具定义读取 | `ctx.tools.get(name)`（**4 处**，生产 1 处 `agint-ov-strategy/lib/index.js:280`） | 语义变"根注册表条目"；PTC 根下只剩 `run_code`；被 `restrict` 掉后读到"不存在" | **已触发**（0.2.3-alpha.2） |
 | 执行准入 | `tools/pre-execute` waterfall（`agint-rules/lib/index.js:1083`） | 未声明的工具在到它之前就 `UNKNOWN_TOOL` | **已触发**（0.2.3-alpha.2 语义） |
 | 条件注册 | —（AGINT 未用 `register(tool,{when})`） | **该 API 已于 0.2.3-alpha.2 移除**，替代为 `AgentToolRegistry.set(agent,names)` | 已消解（未使用即无债） |
@@ -75,6 +75,37 @@
 | 模型目录 | `agentDefaultModel.currentSelection()` | 目录结构改 | 未触发 |
 | 工具更新协议 | `toolUpdate: 'in-history' \| 'addition-only'`（`deepseek-flash` 默认 addition-only） | 默认值改 / 新增第三种模式 | 未触发 |
 | 延迟加载标志 | `DefineToolOptions.deferLoading` | 字段移除或语义改 | 未触发（0.2.3 仍在） |
+
+### 2.6 dsh 0.3.0-rc.1 破坏项核查（2026-12-13 逐条实测）
+
+上游 rc.1 正文列了九条破坏项。下表每条都是**本机实测**，不是引用 release 正文。
+
+| # | 上游变更 | AGINT 命中面（实测） | 结论 |
+|---|---|---|---|
+| 1 | `ctx.emit()` 跑完监听器后聚合抛 `AggregateError` | `ctx.emit(` **0 处**；事件接线点 **22 处**（20 个 `ctx.on` + 2 个 `ctx.emitEvent`） | **已触发**。5 处原先无本地兜底，已补。门禁：`plugins/agint-tool-stats/test/err-scope.test.mjs` |
+| 2 | 移除 `agent-loop` 工厂与声明式 `agents` 配置 | 12 处，全在注释与字符串里，无 import | 不命中 |
+| 3 | Session 拆生命周期/数据/前端投影，弃用 `Session.create` | `Session.create` 0 处；152 处 `storages/*.json` 直读写仍在 | 接口不命中；持久层是存量风险 |
+| 4 | 工具执行器改 Native/PTC 可组合注册表 | `ctx.tools.register` 144 处（25 条已注释摘除，生效 119），签名未变 | 不命中 |
+| 5 | 文件编辑切 `apply_patch`；Office 工具改名 `document_*` | `apply_patch` 1 处（名单字符串）；`tool-office` 1 处（preset 行，已改 `tool-document`） | 不命中 |
+| 6 | 模型/搜索/抓取统一走 `ctx.deepseekAuth` | 0 引用 | 不命中 |
+| 7 | Node 要求 `^24.22.3` 或 `>=26.13.1` | 根包 `engines.node` 已对齐宿主；本机工具链 22.23.4 不满足（npm 只 warn） | 需处理：门禁能跑，engines 不满足 |
+| 8 | 会话状态迁 `dsh-client-ui-session-status`，读状态须在 `inject` 声明 | 0 引用 | 不命中 |
+| 9 | 工作树改 `enter_worktree` / `exit_worktree`，移除 `working_directory` 与委派 cwd 参数 | 2 处，均为 `gate.js` 的工具名名单字符串，无 API 调用 | 不命中 |
+
+**⚠️ 修正一条二手数字**：`docs/三仓库对比分析报告-20261213.md` 写「`ctx.emit(` 55 处」。
+实测为 **0 处**。AGINT 不调 `ctx.emit` —— 它用自建 `agint-event-bus`（`bus.publish`）发布，
+用 `ctx.on` 订阅。**风险面在监听器侧，不在发布侧**。方向搞反会导致审错对象。
+
+**错误归属的三档写法**（代码里用 `err-scope:` 标记，grep 即可审计）：
+
+| 标记 | 含义 | 谁兜 |
+|---|---|---|
+| `err-scope: host-aggregate` | 宿主同步 emit 的监听器，抛错会聚合抛回宿主调用方 | 本地 catch，只留日志 |
+| `err-scope: waterfall-next` | 宿主 waterfall 监听器，抛错即断链（工具结果/步骤回不到调用方） | 本地 catch，且必须 `return next()` |
+| 自建总线（`bus.publish`） | 不经 cordis emit | AGINT 内闭环 |
+
+门禁覆盖边界（诚实写明）：静态审计只保证「接线点有本地 try」+「waterfall 有能交回控制流的出口」。
+它**不能**保证 try 覆盖了回调里的每一行 —— 例如 `agint-rules` 的 `bump()` 仍在 try 之外。
 
 ## 3. 判据怎么用（三个场景）
 
