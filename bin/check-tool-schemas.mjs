@@ -75,12 +75,45 @@ async function loadDshTools() {
   }
 }
 
+/**
+ * 把注释与字符串内容替换成等长空格（保留换行 ⇒ 行号与偏移不变）。
+ *
+ * 用途：`schema: {` 的**起点**必须落在代码态。2026-12-13 上下文瘦身把
+ * cron_event_trigger_status 整块注释掉后，门禁仍把注释里的 oneOf 报成
+ * invalid —— 原实现只在括号**配对**时跳过注释，起点匹配没看注释状态。
+ */
+function maskNonCode(src) {
+  const out = src.split('');
+  let state = 'code';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i], n = src[i + 1];
+    if (state === 'code') {
+      if (c === "'") state = 'sq';
+      else if (c === '"') state = 'dq';
+      else if (c === '`') state = 'tpl';
+      else if (c === '/' && n === '/') { state = 'line'; out[i] = ' '; out[i + 1] = ' '; i++; }
+      else if (c === '/' && n === '*') { state = 'block'; out[i] = ' '; out[i + 1] = ' '; i++; }
+    } else {
+      if (state === 'line') { if (c === '\n') { state = 'code'; continue; } out[i] = ' '; }
+      else if (state === 'block') {
+        out[i] = ' ';
+        if (c === '*' && n === '/') { out[i + 1] = ' '; i++; state = 'code'; }
+      }
+      else if (state === 'sq') { if (c === '\\') { out[i] = ' '; if (n !== undefined) out[i + 1] = ' '; i++; } else if (c === "'") state = 'code'; }
+      else if (state === 'dq') { if (c === '\\') { out[i] = ' '; if (n !== undefined) out[i + 1] = ' '; i++; } else if (c === '"') state = 'code'; }
+      else if (state === 'tpl') { if (c === '\\') { out[i] = ' '; if (n !== undefined) out[i + 1] = ' '; i++; } else if (c === '`') state = 'code'; }
+    }
+  }
+  return out.join('');
+}
+
 /** 在源码中提取所有 `schema: { ... }` 字面量的文本与行号（括号配对，跳过字符串/注释）。 */
 function extractSchemaLiterals(src) {
   const out = [];
+  const masked = maskNonCode(src);
   const re = /schema:\s*\{/g;
   let m;
-  while ((m = re.exec(src)) !== null) {
+  while ((m = re.exec(masked)) !== null) {
     const start = src.indexOf('{', m.index);
     let depth = 0, i = start, state = 'code';
     while (i < src.length) {

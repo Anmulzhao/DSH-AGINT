@@ -121,29 +121,49 @@ function main() {
   // ── 解析 KNOWLEDGE.md 里的 K 号标题 ────────────────────────────────
   const kLines = kd.split(/\r?\n/);
   const headings = new Map(); // K号 -> [行号]
-  kLines.forEach((line, i) => {
-    // 只认「## K123」后接空白或行尾。⛔ 不能用 (?!\d)：`## K199-B` 会被算成 K199，
-    // 把带后缀的附录条目误报成重复（2026-11-07 实测：12 组里 2 组是假重复）。
-    const m = /^##\s+K(\d+)(?=\s|$)/.exec(line);
-    if (m) {
-      const n = Number(m[1]);
-      if (!headings.has(n)) headings.set(n, []);
-      headings.get(n).push(i + 1);
-    }
-  });
+  const parseHeadings = (text, into) => {
+    text.split(/\r?\n/).forEach((line, i) => {
+      // 只认「## K123」后接空白或行尾。⛔ 不能用 (?!\d)：`## K199-B` 会被算成 K199，
+      // 把带后缀的附录条目误报成重复（2026-11-07 实测：12 组里 2 组是假重复）。
+      const m = /^##\s+K(\d+)(?=\s|$)/.exec(line);
+      if (m) {
+        const n = Number(m[1]);
+        if (!into.has(n)) into.set(n, []);
+        into.get(n).push(i + 1);
+      }
+    });
+  };
+  parseHeadings(kd, headings);
+
+  // ── archive 里的 K 标题（2026-12-13 起正文压缩成「现行事实 + 索引」）──
+  // 12-13 KNOWLEDGE.md 从 8291 行压到 329 行，221 条原文移入 KNOWLEDGE-archive.md。
+  // 索引存在性判据必须同时认 archive，否则 81 条**有效**引用被误报 dangling。
+  // ⛔ 重复 K / 孤儿 K 仍只看正文：archive 是历史存档，不要求编入索引、也不重判重复。
+  const archivePath = path.join(MEM_DIR, 'KNOWLEDGE-archive.md');
+  const archiveHeadings = new Map();
+  if (fs.existsSync(archivePath)) {
+    parseHeadings(fs.readFileSync(archivePath, 'utf8'), archiveHeadings);
+  }
 
   // ── [F] 索引存在性：MEMORY.md 引用的 K 号必须真实存在 ───────────────
   const cited = new Set();
   for (const m of mem.matchAll(/\bK(\d{1,3})\b/g)) cited.add(Number(m[1]));
   stats.kHeadings = headings.size;
+  stats.kHeadingsArchive = archiveHeadings.size;
   stats.kRefs = cited.size;
-  const missing = [...cited].filter((n) => !headings.has(n)).sort((a, b) => a - b);
+  const missing = [...cited]
+    .filter((n) => !headings.has(n) && !archiveHeadings.has(n))
+    .sort((a, b) => a - b);
   for (const n of missing) {
-    add('F', 'dangling-k', `MEMORY.md 引用了 K${n}，但 KNOWLEDGE.md 没有 \`## K${n}\` 条目（索引指向不存在的条目）`);
+    add('F', 'dangling-k', `MEMORY.md 引用了 K${n}，但 KNOWLEDGE.md 与 KNOWLEDGE-archive.md 都没有 \`## K${n}\` 条目（索引指向不存在的条目）`);
   }
 
   // ── [F] 重复声明一致性 ────────────────────────────────────────────
-  const actualDup = [...headings.entries()].filter(([, l]) => l.length > 1).map(([n]) => n).sort((a, b) => a - b);
+  // 重复判据跨正文 + archive：12-13 压缩后条目搬了家，MEMORY.md 那句「K 号有 N 组重复」
+  // 仍要能对上（实测 10 组在 archive 里各 2 次）。只看正文会把有效声明误报成 overdeclared。
+  const dupCount = (n) => (headings.get(n)?.length ?? 0) + (archiveHeadings.get(n)?.length ?? 0);
+  const allKnums = new Set([...headings.keys(), ...archiveHeadings.keys()]);
+  const actualDup = [...allKnums].filter((n) => dupCount(n) > 1).sort((a, b) => a - b);
   const declaredLine = kLines && mem.split(/\r?\n/).findIndex((l) => /K\s*号有\s*\d+\s*组重复/.test(l));
   if (declaredLine >= 0) {
     const memLines = mem.split(/\r?\n/);
@@ -175,7 +195,11 @@ function main() {
 
   // ── [W] 重复 K 号明细 ────────────────────────────────────────────
   for (const n of actualDup) {
-    add('W', 'dup-k', `K${n} 在 KNOWLEDGE.md 出现 ${headings.get(n).length} 次（行 ${headings.get(n).join(', ')}）—— 引用时先看主题`);
+    const where = [
+      headings.get(n)?.length ? `正文 ${headings.get(n).length} 次（行 ${headings.get(n).join(', ')}）` : null,
+      archiveHeadings.get(n)?.length ? `archive ${archiveHeadings.get(n).length} 次` : null,
+    ].filter(Boolean).join(' + ');
+    add('W', 'dup-k', `K${n} 共出现 ${dupCount(n)} 次：${where} —— 引用时先看主题`);
   }
 
   // ── [W] MEMORY.md 体积与行数（历史五次超限被注入截断） ──────────────
@@ -287,7 +311,7 @@ if (AS_JSON) {
   }
   // ⭐ 统计必须打印：0 报错可能是「检查项一条都没匹配上」—— 那是最隐蔽的假绿（K112 教训）。
   console.log(`
-check-memory: 扫 ${stats.kHeadings} 条 K 标题 / ${stats.kRefs} 个 K 引用 / ${stats.pathRefs} 个路径引用 / ${stats.skillRefs} 个技能引用`);
+check-memory: 扫 ${stats.kHeadings} 条 K 标题（archive ${stats.kHeadingsArchive ?? 0} 条）/ ${stats.kRefs} 个 K 引用 / ${stats.pathRefs} 个路径引用 / ${stats.skillRefs} 个技能引用`);
   console.log(`check-memory: MEMORY.md ${stats.memLines ?? '-'} 行 / ${stats.memChars ?? '-'} 字符（上限 ${MAX_LINES} 行 / ${MAX_CHARS} 字符${ENFORCE ? '，enforce' : ''}）`);
   console.log(`check-memory: 注入层 ${stats.injectFiles?.length ?? 0} 份合计 ${stats.injectBytes ?? 0} B`);
   console.log(`check-memory: ${fails.length} fail, ${warns.length} warn, ${infos.length} info  (dir=${MEM_DIR})`);
