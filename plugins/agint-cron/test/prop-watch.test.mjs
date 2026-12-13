@@ -15,10 +15,25 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defaultJobs } from '../lib/jobs.js'
 
 const job = defaultJobs.find((j) => j.id === 'prop-watch')
 assert.ok(job, 'prop-watch job 必须注册在 defaultJobs 里')
+
+/**
+ * 造一个自包含的框架仓 + 内容区（不依赖本机真实决策系统路径，部署位也能跑）。
+ * @param {{withSpecDir: boolean}} opts
+ */
+function makeFixture({ withSpecDir }) {
+  const root = mkdtempSync(join(tmpdir(), 'prop-watch-root-'))
+  const content = mkdtempSync(join(tmpdir(), 'prop-watch-content-'))
+  writeFileSync(join(root, 'prop_watch.py'), '# fake\n', 'utf8')
+  if (withSpecDir) mkdirSync(join(content, 'prop_watch_specs'), { recursive: true })
+  return { root, content }
+}
 
 /** 造一个假的 prop_watch.py 结果（runPropWatch 是同步的，替身也得同步）。 */
 function fakeRun(result) {
@@ -63,6 +78,16 @@ test('prop-watch：config 不全（缺 script）→ 同样抛错，不静默 ski
   )
 })
 
+test('prop-watch：config 缺 contentRoot → 抛错（漏传会让脚本扫 0 条还退出 0）', async () => {
+  await assert.rejects(
+    () =>
+      job.action({
+        'agint.propWatch': { root: 'D:/DSH/决策系统', script: 'D:/DSH/决策系统/prop_watch.py' },
+      }),
+    /contentRoot/,
+  )
+})
+
 test('prop-watch：脚本跑通 → 返回摘要并标出观察出口', async () => {
   // 替换执行体：直接让 lib/prop-watch.js 返回成功结果。
   const mod = await import('../lib/prop-watch.js')
@@ -72,7 +97,11 @@ test('prop-watch：脚本跑通 → 返回摘要并标出观察出口', async ()
   try {
     const published = []
     const services = {
-      'agint.propWatch': { root: 'D:/DSH/决策系统', script: 'D:/DSH/决策系统/prop_watch.py' },
+      'agint.propWatch': {
+        root: 'D:/DSH/决策系统',
+        script: 'D:/DSH/决策系统/prop_watch.py',
+        contentRoot: 'D:/DSH/决策内容',
+      },
       'agint.eventBus.publish': async (e) => { published.push(e) },
     }
     const out = await job.action(services)
@@ -95,7 +124,11 @@ test('prop-watch：eventBus 不在场 → eventEmitted=false 且不报错', asyn
   mod.propWatchRunner.run = fake
   try {
     const out = await job.action({
-      'agint.propWatch': { root: 'D:/DSH/决策系统', script: 'D:/DSH/决策系统/prop_watch.py' },
+      'agint.propWatch': {
+        root: 'D:/DSH/决策系统',
+        script: 'D:/DSH/决策系统/prop_watch.py',
+        contentRoot: 'D:/DSH/决策内容',
+      },
     })
     assert.equal(out.eventEmitted, false)
     assert.equal(out.propsScanned, 1)
@@ -111,7 +144,11 @@ test('prop-watch：脚本失败 → 抛错（不被 job 吞掉）', async () => 
   try {
     await assert.rejects(
       () => job.action({
-        'agint.propWatch': { root: 'D:/DSH/决策系统', script: 'D:/DSH/决策系统/prop_watch.py' },
+        'agint.propWatch': {
+          root: 'D:/DSH/决策系统',
+          script: 'D:/DSH/决策系统/prop_watch.py',
+          contentRoot: 'D:/DSH/决策内容',
+        },
       }),
       /退出码 1/,
     )
@@ -126,19 +163,50 @@ test('prop-watch：执行体对未配置 / 缺脚本 / 非零退出码分别抛�
   assert.throws(() => runPropWatch({ root: 'D:/DSH/决策系统' }), /未配置/)
   assert.throws(
     () => runPropWatch({ root: 'D:/DSH/决策系统', script: 'D:/不存在/nope.py' }),
+    /未配置/,
+  )
+  assert.throws(
+    () =>
+      runPropWatch({
+        root: 'D:/DSH/决策系统',
+        script: 'D:/不存在/nope.py',
+        contentRoot: 'D:/不存在/内容区',
+      }),
     /脚本不存在/,
   )
 })
 
+test('prop-watch：执行体对内容区缺 spec 目录抛错（路径错 ≠ 真没命题）', async () => {
+  const { runPropWatch } = await import('../lib/prop-watch.js')
+  // 框架仓 + 脚本真实存在，但内容区没有 prop_watch_specs/ ⇒ 必须在 spawn 前抛错，
+  // 不能让脚本「扫 0 条、退出码 0」冒充跑通。
+  const { root, content } = makeFixture({ withSpecDir: false })
+  try {
+    assert.throws(
+      () => runPropWatch({ root, script: join(root, 'prop_watch.py'), contentRoot: content }),
+      /prop_watch_specs/,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('prop-watch：执行体对超时与非 JSON 输出分别抛错', async () => {
   const { runPropWatch } = await import('../lib/prop-watch.js')
-  // 造一个必然失败的场景：把 python 指到一个不存在的命令 → 启动失败。
-  assert.throws(
-    () => runPropWatch({
-      root: 'D:/DSH/决策系统',
-      script: 'D:/DSH/决策系统/prop_watch.py',
-      python: ['__不存在的命令__'],
-    }),
-    /启动 Python 失败|脚本不存在/,
-  )
+  const { root, content } = makeFixture({ withSpecDir: true })
+  try {
+    // 造一个必然失败的场景：把 python 指到一个不存在的命令 → 启动失败。
+    assert.throws(
+      () =>
+        runPropWatch({
+          root,
+          script: join(root, 'prop_watch.py'),
+          contentRoot: content,
+          python: ['__不存在的命令__'],
+        }),
+      /启动 Python 失败|脚本不存在/,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

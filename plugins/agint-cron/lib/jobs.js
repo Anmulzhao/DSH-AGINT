@@ -1218,10 +1218,10 @@ export const defaultJobs = [
     description: '扫决策系统命题库 → 拉取新证据 → 重判在运命题 → 追加判定行（daily）',
     action: async (services) => {
       const cfg = services['agint.propWatch'];
-      if (!cfg || !cfg.root || !cfg.script) {
+      if (!cfg || !cfg.root || !cfg.script || !cfg.contentRoot) {
         throw new Error(
           'prop-watch: 未配置 agint-cron.config.propWatch —— ' +
-            '在 profile 的 cordis.patch.yml 里给 agint-cron 加 config.propWatch{root,script,python}',
+            '在 profile 的 cordis.patch.yml 里给 agint-cron 加 config.propWatch{root,script,contentRoot,python}',
         );
       }
       const { propWatchRunner, summarizePropWatch } = await import('./prop-watch.js');
