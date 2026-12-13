@@ -435,3 +435,49 @@ describe('--static-only 静态模式', () => {
     assert.notEqual(j.drift.skipped, true);
   });
 });
+
+// ─ 判据口径：工具名 ≠ 存储域 / 平铺 key ≠ 伞键方法（2026-12-13）──────────────
+// 两个假阳性一起修：查 D 原先把 defineTool({ name: 'agint_update_apply' }) 的
+// 工具名当成独占存储域；查 A2 原先把平铺 key 服务当成伞键对象的方法。
+// 负向对照：把任一判据退回旧写法，下面的断言必须红。
+describe('查 D / 查 A2：判据口径', () => {
+  const allDomains = [...report.domains.energized, ...report.domains.neverEnergized].map((d) => d.domain);
+
+  test('工具名不许被当成存储域（查 D 防误报）', () => {
+    for (const n of ['agint_update_check', 'agint_update_apply', 'agint_update_status']) {
+      assert.ok(!allDomains.includes(n), `${n} 是工具名，不是 defineDomain 声明的存储域`);
+    }
+    assert.ok(report.domains.energized.length >= 18, `只认出 ${report.domains.energized.length} 个域 —— 判据可能空转`);
+    assert.equal(report.domains.neverEnergized.length, 0, '仍报从未通电域');
+  });
+
+  test('平铺 key 服务按非生产消费面分层（查 A2 防误报）', () => {
+    assert.ok(Array.isArray(report.serviceFacets), '缺少 serviceFacets —— 消费面不可见');
+    assert.ok(report.serviceFacets.length >= 9, `只认出 ${report.serviceFacets.length} 条消费面`);
+    const commit = report.serviceFacets.find((f) => f.name === 'agint.mutator.commit');
+    assert.ok(commit, 'agint.mutator.commit 有 eval/test/manifest 消费面，不该被判死');
+    for (const f of ['eval', 'manifest', 'test']) {
+      assert.ok(commit.facets.includes(f), `commit 缺 ${f} 消费面 —— facetSources 扫描口径坏了`);
+    }
+    const facetNames = new Set(report.serviceFacets.map((f) => f.name));
+    for (const d of report.deadMethods.baselined) {
+      assert.ok(!facetNames.has(d.name), `${d.name} 既有消费面又进死方法基线，判据自相矛盾`);
+    }
+  });
+
+  test('撤除的 4 条零消费方服务不再注册（结构性减法生效）', () => {
+    const provided = new Set(report.weakServices.map((s) => s.name));
+    for (const n of [
+      'agint.diagnosis.checkLimit', 'agint.diagnosis.limits',
+      'agint.diagnosis.io', 'agint.qualityEvaluator.weights',
+    ]) {
+      assert.ok(!provided.has(n), `${n} 仍在 provide —— 减法没生效`);
+    }
+  });
+
+  test('基线不是尸体登记簿（当前状态断言）', () => {
+    assert.equal(report.deadMethods.stale.length, 0, `基线有 ${report.deadMethods.stale.length} 条失效条目`);
+    assert.equal(report.deadMethods.baselined.length, 0);
+    assert.equal(report.deadMethods.added.length, 0);
+  });
+});

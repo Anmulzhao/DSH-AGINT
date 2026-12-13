@@ -264,6 +264,59 @@ try {
   deadBaseline = {};
 }
 
+// ── 非生产消费面（2026-12-13 补）────────────────────────────────────────
+// 查 A2 原判据只认 `.method(` 形态，且只在 plugins/*/lib（生产路径）里找。
+// 但 AGINT 的服务是**平铺 key**（ctx.provide('agint.mutator.commit')），
+// 真实消费方常在别处：eval 驱动用 env.services['全名'](…)、场景清单写
+// "service": "全名"、manifest 的 spec.cordis.services 声明、面板资产注释与
+// 插件自带 test 的 services['全名'] 断言。把这些一律判成「死方法」是口径错，
+// 不是接线缺口 —— 删掉平铺 provide 会直接打断 eval 场景（K143 同族）。
+// 分层口径：在这些面上以**全名**出现 ⇒ 记 serviceFacet（报告里可见），
+// 不计入 DEAD_METHOD；一处都没有 ⇒ 仍是真死服务，按原逻辑进基线 / FAIL。
+// ⛔ 不复用 walk()：它只收 js/ts/mjs，会漏掉 eval 场景清单与 manifest.json。
+function walkFacet(dir, out = []) {
+  let es;
+  try { es = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of es) {
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walkFacet(p, out);
+    else if (/\.(m?js|json|html|ts)$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+const facetSources = [];
+function addFacetSource(abs) {
+  const rel = relative(REPO_ROOT, abs);
+  const p = rel.split(sep).join('/');
+  if (p.includes('/node_modules/')) return;
+  let code;
+  try { code = stripComments(readFileSync(abs, 'utf8')); } catch { return; }
+  facetSources.push({ rel, code });
+}
+// eval 全目录算 facet（驱动 + 场景清单），plugins 只收测试 / manifest / 面板资产。
+for (const abs of walkFacet(join(REPO_ROOT, 'eval'))) addFacetSource(abs);
+for (const abs of walkFacet(join(REPO_ROOT, 'plugins'))) {
+  const p = relative(REPO_ROOT, abs).split(sep).join('/');
+  if (!p.includes('/test/') && !/\.test\.(m?js)$/.test(p)
+    && !p.endsWith('manifest.json') && !p.includes('/assets/')) continue;
+  addFacetSource(abs);
+}
+
+function facetOf(fullName) {
+  const q = new RegExp(`['"\`]${fullName.replace(/\./g, '\\.')}['"\`]`);
+  const hits = facetSources.filter((f) => q.test(f.code));
+  if (!hits.length) return null;
+  const kinds = new Set(hits.map((f) => {
+    const p = f.rel.split(sep).join('/');
+    if (p.startsWith('eval/')) return 'eval';
+    if (p.endsWith('manifest.json')) return 'manifest';
+    if (p.includes('/assets/')) return 'panel';
+    return 'test';
+  }));
+  return { facets: [...kinds].sort(), files: hits.slice(0, 3).map((f) => f.rel) };
+}
+const serviceFacets = [];
 const deadMethods = [];
 for (const s of weakServices) {
   if (s.level !== 'NAMESPACE_ONLY') continue;
@@ -281,7 +334,10 @@ for (const s of weakServices) {
     `(?:\\.${method}\\s*\\??\\.?\\s*\\(|\\[\\s*['"\`]${method}['"\`]\\s*\\]\\s*\\()`,
   );
   const hit = prodSources.find((f) => re.test(f.code));
-  if (!hit) deadMethods.push({ name: s.name, method, registeredAt: s.registeredAt });
+  if (hit) continue; // 生产 lib 里有调用形态 ⇒ 活
+  const facet = facetOf(s.name);
+  if (facet) { serviceFacets.push({ name: s.name, ...facet }); continue; }
+  deadMethods.push({ name: s.name, method, registeredAt: s.registeredAt });
 }
 let deadAdded = deadMethods.filter((d) => !deadBaseline[d.name]);
 let deadKnown = deadMethods.filter((d) => deadBaseline[d.name]);
@@ -290,8 +346,9 @@ const deadStale = Object.keys(deadBaseline).filter((n) => !deadMethods.some((d) 
 if (UPDATE_BASELINE) {
   const next = {
     $comment:
-      'check-wiring 查 A2 的 DEAD_METHOD 基线：registered 了、命名空间有人取、但方法名在生产代码里'
-      + '从未以属性访问形态出现。这里只放「已知且已认账」的存量；新增条目会让门禁 FAIL。'
+      'check-wiring 查 A2 的 DEAD_METHOD 基线：ctx.provide 了、命名空间有人取、但服务全名'
+      + '在生产 lib 里既无调用形态，也不在 eval/test/manifest/panel 消费面出现。'
+      + '这里只放「已知且已认账」的存量；新增条目会让门禁 FAIL。'
       + '删条目（或方法复活）会自动进 stale 提示 —— 请顺手更新，别让基线变成尸体登记簿。',
     updatedAt: new Date().toISOString(),
     deadMethods: Object.fromEntries(
@@ -425,9 +482,19 @@ for (const { abs, rel } of allFiles) {
   } catch {
     continue;
   }
+  // ⛔ 2026-12-13 修误报：只认 defineDomain({ ... }) 声明块里的 name:。
+  // 原判据「任意行出现 name: 'agint_xxx'」把 tools.register(defineTool({
+  // name: 'agint_update_apply' })) 里的**工具名**当成独占存储域名，报出两个
+  // 根本不存在的「从未通电域」。生产 agint_tool_stats.jsonl 里这两个工具已有
+  // 真实调用行（status 多次、apply 3 次 dryRun），所以这是纯误报，不是没跑过。
+  // 窗口取 20 行：声明块的 name: 都在头几行，且行级窗口不会像括号配对那样越界（K132）。
+  let declWindow = 0;
   stripComments(src)
     .split('\n')
     .forEach((line, i) => {
+      if (/(?:const|export\s+const)\s+\w+\s*=\s*defineDomain\s*\(/.test(line)) declWindow = 20;
+      if (declWindow === 0) return;
+      declWindow -= 1;
       const m = line.match(/name:\s*['"`](agint_[a-z0-9_]+)['"`]/);
       if (!m) return;
       const plugin = rel.split(sep)[1] || rel;
@@ -934,6 +1001,8 @@ if (AS_JSON) {
           stale: deadStale,
           baselineFile: BASELINE_FILE,
         },
+        // 2026-12-13：平铺 key 服务的非生产消费面。可见但不算死方法，防止「为绿而删」打断 eval。
+        serviceFacets: serviceFacets.map((f) => ({ name: f.name, facets: f.facets, files: f.files })),
         weakServices: weakServices.map((s) => ({
           name: s.name,
           level: s.level,
@@ -1053,11 +1122,12 @@ if (mentioned.length) {
   }
 }
 
-console.log(`\n${C.b}── 查 A2：DEAD_METHOD（命名空间有人取，但方法名生产代码零出现）──${C.r}`);
+console.log(`\n${C.b}── 查 A2：DEAD_METHOD（命名空间有人取，但服务全名在生产 lib 零调用形态）──${C.r}`);
 console.log(
   `  ${C.dim}基线 ${Object.keys(deadBaseline).length} 条 / 命中 ${deadMethods.length} 条` +
     `（新增 ${deadAdded.length}，已认账 ${deadKnown.length}，基线失效 ${deadStale.length}）${C.r}`,
 );
+console.log(`  ${C.dim}非生产消费面 ${serviceFacets.length} 条（eval/test/manifest/panel）—— 不计死方法，明细见 --json 的 serviceFacets${C.r}`);
 for (const d of deadAdded) {
   console.log(`  ${C.red}DEAD${C.r} ${d.name}  ${C.dim}注册于 ${d.registeredAt.map((r) => `${r.file}:${r.line}`).join(', ')}${C.r}`);
 }
