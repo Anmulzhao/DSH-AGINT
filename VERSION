@@ -4,6 +4,31 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 ## 当前
 
+> **v0.34.0 发版（2026-12-15）**：v0.33.0（`eb00365`）之后 40 提交。两批内容：
+>
+> **① dsh 0.3.0-rc.1 适配（12-12~12-13）**：42 个插件零代码改动通过逐关实测（隔离内核
+> `.agint-deps/kernel-0.3.0`，cordis 4.2.0 / zod 4.6.6）。三处必须知道的门：`engines.node`
+> 抬到 `^24.22.3 || >=26.13.1`、cordis 4.2 emit 改聚合抛错（5 处监听器补本地兜底）、
+> 工具执行器改注册表（`check-dsh-compat` 补两条改名映射）。工具面 135 → 110
+> （982 会话 / 32,171 次调用取证；`memory_provider_*` 与 `cua_run_code` 刻意保留）。
+> 新增 `check-roots` / `check-preset-resolve`；`migrate-profile-dsh030.mjs`（dry-run 默认）。
+> `agint-evolve` 加目标资产锚定门（43 条执行失败里 25 条同因）；`agint-cua-guard` 观测层落地
+> （只留痕不留内容，策略层不做）。部署位已装。
+>
+> **② 测试债与真缺陷（12-14~12-15）**：8 条无主红清零（4 条真修：`bin/oracle-runtime-sinks.mjs`
+> 补 `execMode: 'manual'` 2 条、补登记 `input.signal.mod.turn-complete` 2 条；4 条证明为并发抖动）。
+> **`agint-event-bus` 0.9.1 修真缺陷**：`3f8ecd7`（v0.28.0 收口）把 `lib/index.js` 与
+> `src/index.ts` 回退到 11-11 版，连带删掉 `527003d` 的 **per-record 布局**与**启动期写入代理表**
+> ⇒ 启动最初数百毫秒的事件写进 stub 后被丢弃（`published` 有数、events 表永远 0），
+> 且 events 表回到 single 每次 put 整份重写（生产文件 106 MB / 113,881 行）。恢复两文件后
+> boot-buffer 4/4、全包 60/60。topic 清单 83（补 `events.pruned` / `input.signal.mod.turn-complete`）。
+> 全仓 `run-tests` EXIT=0：23 条已知红全定归属、0 无主红。`check-wiring` PASS（1020 文件全同步）。
+>
+> **⚠️ 未闭环**：① 宿主 App 未重启 ⇒ 运行实例仍跑旧码（入口复核三步未做）；
+> ② 重启后 event-bus 切 per-record，`<storages>/agint_event_bus/` 开始写入，
+> `<storages>/agint_event_bus.json` 原地保留（回滚 = `layout` 改回 `'single'`），首启按 30 天窗口迁移；
+> ③ 真机端到端（cron 补跑、面板数据面）未做 ⇒ 不宣称宿主已适配。
+>
 > **0.3.0-rc.1 适配落地（2026-12-13，Win11 / Node 22.23.2 工具链 / Electron 宿主 0.3.0-rc.1）**：
 > 本轮按《AGINT 适配 dsh 0.3.0 行动项》改完并部署到 `desktop` 位。**已实测**：
 > `check-dsh-compat` critical 0（判据来源 `asar:dsh/node_modules/@deepseek-ai/dsh`）；
