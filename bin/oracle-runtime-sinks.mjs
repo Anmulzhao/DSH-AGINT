@@ -186,6 +186,11 @@ export function makeEvolveSink({
         category: 'other',
         source: 'oracle-gated-runtime',
         autoExecutable: false,   // ⛔ 复核类提案：不进自动执行队列
+        // 2026-12-14：显式 manual。anchor-gate 只拦 `execMode !== 'manual'`
+        // （见 lib/anchor-gate.js 文件头：「oracle 的美谕提案全部显式 execMode: 'manual'」）。
+        // 此前漏传该字段 ⇒ propose 落到 DEFAULT_EXEC_MODE=immediate ⇒ 被目标资产门拒绝，
+        // 两条 oracle 演练（runtime / production-delivery）因此恒红。补字段不改门的宽度。
+        execMode: 'manual',
         note: 'oracle 受控投递通道产出；投递 ≠ 修改（纲领附二 R3）',
       });
       await host.dispose();
