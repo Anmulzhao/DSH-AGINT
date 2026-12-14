@@ -1,8 +1,16 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T16:11:45.339Z",
+  "updatedAt": "2026-12-14T16:42:32.096Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
+    {
+      "file": "bin/attribute-eval-fails.test.mjs",
+      "test": "只读纪律：归因过程不改任何文件",
+      "disposition": "fix",
+      "reason": "判据用 repo 根目录 mtime 快照比较脚本前后；全仓并行跑时别的测试在根目录建 .tmp-test* 会让 mtime 抖动 ⇒ 同一份代码时而绿时而红。根治：改成只快照脚本真会碰的文件集，单独立项；本条不删测试。",
+      "owner": "",
+      "since": "2026-12-14"
+    },
     {
       "file": "bin/build-scenario-inventory.test.mjs",
       "test": "★ Frozen 基线已落盘：名单 + 聚合 hash + H1/H3 重算值",
@@ -128,30 +136,6 @@
       "test": "公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）",
       "disposition": "fix",
       "reason": "同 capability-vector：期望 r4、实际 r5。改断言到 r5 并同步该文件的期望值。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "多条启动期事件按发布顺序全部补刷，不丢不重",
-      "disposition": "fix",
-      "reason": "同上一例：期望 13 条全部补刷，实际 0。与 per-record 布局改造相关，需与上一例一并定位。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "启动期发布（open 未 resolve）→ open 完成后事件补刷落盘，零订阅者也一样",
-      "disposition": "fix",
-      "reason": "单跑即红：期望启动期事件落 events 表 1 条，实际 0。v0.27.0 起总线改 per-record 布局，需确认是补刷路径与单文件夹具不一致（测试过期）还是补刷真失效（生产缺陷）。生产 per-record 目录同样 0 条，优先查。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-event-bus/test/boot-buffer.test.mjs",
-      "test": "attach 之后的新写入直接走真实表（不再进暂存）",
-      "disposition": "fix",
-      "reason": "同文件第三条：attach 后新写入仍读到 0，说明暂存与真实表的切换同 per-record 改造不同步。与上两条并案查。",
       "owner": "",
       "since": "2026-12-14"
     },
