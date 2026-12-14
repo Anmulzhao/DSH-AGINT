@@ -1,0 +1,64 @@
+{
+  "$schema": "../../docs/plugins/PLUGIN-SPEC.md#manifest-schema",
+  "name": "agint-cua-guard",
+  "version": "0.1.0",
+  "description": "Computer Use 观测层：监听 cua/operation-prepare 与 cua/operation-submit，落 agint_cua_audit.jsonl，只记元数据。提供 cuaAudit Service。",
+  "main": "lib/index.js",
+  "agint": {
+    "kind": "host",
+    "owner": "anmul",
+    "tier": 1,
+    "stability": "experimental"
+  },
+  "spec": {
+    "cordis": {
+      "inject": [],
+      "provides": [
+        "agint.cuaAudit"
+      ],
+      "events": [
+        "cua/operation-prepare",
+        "cua/operation-submit"
+      ],
+      "tools": []
+    },
+    "storage": {
+      "domains": [
+        "agint_cua_audit"
+      ],
+      "schemaVersion": 1,
+      "atomic": "jsonl"
+    },
+    "dependencies": {},
+    "mountOrder": 6,
+    "permissions": {
+      "env": [
+        "DSH_HOME"
+      ],
+      "fs": [
+        "write:storages"
+      ],
+      "network": [],
+      "shell": false
+    },
+    "lifecycle": {
+      "intervals": "none",
+      "listeners": "must-dispose",
+      "tools": "always",
+      "shutdown": "graceful"
+    },
+    "tests": {
+      "entry": "test/smoke.mjs",
+      "command": "node --test test/smoke.mjs",
+      "expectedExit": 0
+    },
+    "docs": {
+      "readme": "README.md",
+      "serviceDocs": {
+        "agint.cuaAudit": "CUA 操作审计：stats() 自观察 + resetCounters() 清零增量口径"
+      }
+    },
+    "changelog": "CHANGELOG.md",
+    "compatSince": "0.3.0-rc.2"
+  }
+}

@@ -1,0 +1,234 @@
+/**
+ * agint-cua-guard 静态与单元验收。
+ *
+ * 运行：node --test test/smoke.mjs
+ *
+ * 最重要的一条是「不泄明文」：CuaOperationInput 的 text 分支带明文（官方明示
+ * 可能含 secrets）。这里用一条真实形态的密钥串做 negative control —— 只要
+ * 它出现在序列化结果里，测试就红。
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  name as pluginName,
+  inject,
+  Config,
+  apply,
+  buildPrepareRow,
+  buildSubmitRow,
+  ROW_KEYS,
+  nextSeq,
+} from '../lib/index.js';
+
+// 假的明文凭据。任何形式出现在落盘行里都算失败。
+const SECRET = 'sk-live-CUA-TEST-9f3a-secret-do-not-persist';
+
+/** 每个用例独立的序号，避免跨用例依赖全局计数。 */
+function fixedSeq(n = nextSeq()) { return n; }
+
+test('导出契约：name / inject / Config / apply', () => {
+  assert.equal(pluginName, 'agint-cua-guard');
+  assert.ok(Array.isArray(inject), 'inject 必须是数组');
+  assert.equal(inject.length, 0, '本插件不 inject 服务');
+  assert.equal(typeof apply, 'function');
+  assert.equal(typeof Config?.parse, 'function', 'Config 必须是 zod schema');
+});
+
+test('脱敏：text 分支只记长度，明文零泄漏', () => {
+  const row = buildPrepareRow(
+    { sessionId: 's1', method: 'typeText', windowId: 'w1', input: { type: 'text', text: SECRET } },
+    1700000000000,
+    fixedSeq(),
+  );
+  const serialized = JSON.stringify(row);
+  assert.ok(!serialized.includes(SECRET), '明文出现在落盘行里 —— 这是硬失败');
+  assert.ok(!serialized.includes('sk-live'), '明文片段出现在落盘行里');
+  assert.equal(row.inputType, 'text');
+  assert.equal(row.textLength, SECRET.length, '只保留长度');
+  assert.equal(row.text, undefined, '不允许存在 text 字段');
+});
+
+test('脱敏：key 分支可以记键名，但不记任何文本', () => {
+  const row = buildPrepareRow(
+    { sessionId: 's1', method: 'pressKey', input: { type: 'key', key: 'Enter', modifiers: ['Shift'], direction: 'down' } },
+    1700000000000,
+    fixedSeq(),
+  );
+  assert.equal(row.inputType, 'key');
+  assert.equal(row.key, 'Enter');
+  assert.deepEqual(row.modifiers, ['Shift']);
+  assert.equal(row.direction, 'down');
+  assert.equal(row.textLength, undefined);
+});
+
+test('脱敏：pointer 分支不落坐标正文', () => {
+  const row = buildPrepareRow(
+    { sessionId: 's1', method: 'click', input: { type: 'pointer', x: 100, y: 200, button: 'left' } },
+    1700000000000,
+    fixedSeq(),
+  );
+  assert.equal(row.inputType, 'pointer');
+  assert.equal(row.x, undefined, '坐标不进落盘行');
+  assert.equal(row.y, undefined);
+});
+
+test('键白名单：任何行的键都在 ROW_KEYS 内', () => {
+  const rows = [
+    buildPrepareRow({ sessionId: 's', method: 'm', input: { type: 'text', text: 'x' } }, 1, 1),
+    buildPrepareRow({ sessionId: 's', method: 'm', input: { type: 'key', key: 'a', modifiers: [] } }, 1, 2),
+    buildSubmitRow({ sessionId: 's', method: 'm', target: { appId: 'a1', appName: 'Notepad', windowId: 'w' }, useSystemInput: true }, 1, 3),
+  ];
+  const allowed = new Set(ROW_KEYS);
+  for (const row of rows) {
+    for (const k of Object.keys(row)) {
+      assert.ok(allowed.has(k), `未登记字段 ${k} —— 新增键须同时改 ROW_KEYS 与本断言`);
+    }
+  }
+});
+
+test('submit 行带归因主键 appName 与 useSystemInput', () => {
+  const row = buildSubmitRow(
+    { sessionId: 's1', method: 'click', target: { appId: 'app-1', appName: 'Notepad', windowId: 'w9' }, useSystemInput: true },
+    1700000000000,
+    fixedSeq(),
+  );
+  assert.equal(row.phase, 'submit');
+  assert.equal(row.appName, 'Notepad');
+  assert.equal(row.appId, 'app-1');
+  assert.equal(row.windowId, 'w9');
+  assert.equal(row.useSystemInput, true);
+});
+
+test('prepare 行缺字段时给 null，不抛', () => {
+  const row = buildPrepareRow({}, 1, 1);
+  assert.equal(row.sessionId, null);
+  assert.equal(row.method, null);
+  assert.equal(row.inputType, undefined);
+});
+
+test('apply：enabled=false 时不订阅（kill-switch 生效）', () => {
+  let onCalls = 0;
+  const ctx = {
+    on() { onCalls += 1; },
+    provide() {},
+  };
+  const ret = apply(ctx, { enabled: false });
+  assert.equal(onCalls, 0, 'kill-switch 关掉后不许订阅任何事件');
+  assert.equal(ret, undefined);
+});
+
+test('apply：默认配置订阅两条事件并暴露服务', () => {
+  const seen = [];
+  let provided = null;
+  const dir = mkdtempSyncSafe();
+  const ctx = {
+    on(evt) { seen.push(evt); },
+    provide(key, val) { provided = { key, val }; },
+  };
+  const svc = apply(ctx, { jsonlPath: join(dir, 'audit.jsonl') });
+  assert.deepEqual([...seen].sort(), ['cua/operation-prepare', 'cua/operation-submit']);
+  assert.equal(provided.key, 'agint.cuaAudit');
+  assert.equal(typeof svc.stats, 'function');
+  const st = svc.stats();
+  assert.equal(st.enabled, true);
+  assert.equal(st.writeErrors, 0);
+});
+
+test('落盘：写一行后能读回，且内容是合法 JSON', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cua-guard-'));
+  const file = join(dir, 'audit.jsonl');
+  const handlers = {};
+  const ctx = {
+    on(evt, fn) { handlers[evt] = fn; },
+    provide() {},
+  };
+  try {
+    const svc = apply(ctx, { jsonlPath: file });
+    handlers['cua/operation-prepare']({
+      sessionId: 'sess-x',
+      method: 'typeText',
+      windowId: 'win-1',
+      input: { type: 'text', text: SECRET },
+    });
+    // appendFile 是异步的，等它落地
+    for (let i = 0; i < 50 && svc.stats().lastWriteAt === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    const text = await readFile(file, 'utf8');
+    assert.ok(text.trim().length > 0, '没有任何行落盘');
+    assert.ok(!text.includes(SECRET), '磁盘上出现了明文');
+    const row = JSON.parse(text.trim().split('\n')[0]);
+    assert.equal(row.phase, 'prepare');
+    assert.equal(row.sessionId, 'sess-x');
+    assert.equal(row.textLength, SECRET.length);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('总线：eventBus 可达时发布 cua-guard.operation，且载荷是落盘行', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cua-guard-bus-'));
+  const file = join(dir, 'audit.jsonl');
+  const sent = [];
+  const handlers = {};
+  const ctx = {
+    on(evt, fn) { handlers[evt] = fn; },
+    provide() {},
+    get(key) {
+      if (key === 'agint.eventBus.publish') return (topic, payload) => { sent.push([topic, payload]); };
+      return null;
+    },
+  };
+  try {
+    const svc = apply(ctx, { jsonlPath: file });
+    handlers['cua/operation-submit']({
+      sessionId: 'sess-b',
+      method: 'click',
+      target: { appId: 'app-2', appName: 'Notepad' },
+      useSystemInput: false,
+    });
+    for (let i = 0; i < 50 && sent.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.equal(sent.length, 1, '一条操作应发布一次');
+    assert.equal(sent[0][0], 'cua-guard.operation');
+    assert.equal(sent[0][1].appName, 'Notepad');
+    assert.equal(sent[0][1].phase, 'submit');
+    assert.equal(svc.stats().published, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('总线缺席：只计 busMiss，不影响落盘', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cua-guard-nobus-'));
+  const file = join(dir, 'audit.jsonl');
+  const handlers = {};
+  const ctx = {
+    on(evt, fn) { handlers[evt] = fn; },
+    provide() {},
+    get() { return null; },
+  };
+  try {
+    const svc = apply(ctx, { jsonlPath: file });
+    handlers['cua/operation-prepare']({ sessionId: 's', method: 'click', input: { type: 'pointer' } });
+    for (let i = 0; i < 50 && svc.stats().lastWriteAt === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.ok(svc.stats().lastWriteAt > 0, '总线缺席时仍要落盘');
+    assert.equal(svc.stats().busMiss, 1);
+    assert.equal(svc.stats().writeErrors, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+/** 同步建临时目录（供不需要 await 的用例使用）。 */
+function mkdtempSyncSafe() {
+  return join(tmpdir(), 'cua-guard-' + Math.random().toString(36).slice(2));
+}

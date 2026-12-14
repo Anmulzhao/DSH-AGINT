@@ -1,0 +1,13 @@
+{
+  "name": "agint-cua-guard",
+  "version": "0.1.0",
+  "description": "智进 (agint) Computer Use 观测层 L2：监听 cua/operation-prepare 与 cua/operation-submit，落 agint_cua_audit.jsonl。只记元数据，永不记 typeText/paste 的文本内容。设计见 docs/CUA接入立项-20261214.md。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./lib/index.js": "./lib/index.js"
+  },
+  "license": "MIT",
+  "peerDependencies": {}
+}

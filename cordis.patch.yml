@@ -236,6 +236,15 @@
         #     ② memory_provider_* 7 个（3607 B）：记忆服务故障时的修复面；
         #     ③ mcp__tencent-docs__load_tools（379 B）：MCP 功能入口。
         #   回滚：删掉 extraDeny 整段。
+        # Computer Use 观测层 L2。2026-12-14 立项，见 docs/CUA接入立项-20261214.md。
+        # 只监听 cua/operation-prepare|submit 落审计行，不改变任何操作（宿主契约：
+        # prepare 的 listener rejection 不阻止操作，故不做拦截）。
+        # ⛔ 脱敏：typeText/paste 只记长度，永不记文本（宿主明示可能含 secrets）。
+        # 回滚：enabled 改 false（不订阅、不落盘），或删本条并重启。
+        - id: agint-cua-guard
+          name: ./plugins/agint-cua-guard/lib/index.js
+          config:
+            enabled: true
         - id: agint-tool-stats
           name: ./plugins/agint-tool-stats/lib/index.js
           config:
