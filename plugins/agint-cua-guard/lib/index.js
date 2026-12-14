@@ -93,26 +93,81 @@ export function collectNames(container) {
 }
 
 /**
+ * 造一个服务取值器，优先走 ctx.root。
+ *
+ * 为什么不能只用 ctx.get：2026-12-14 实测，热重载后的 apply 拿到的是一个**子
+ * scope**，`ctx.get('tools')` 恒 null —— 热重载路径与真实 boot 路径的 scope 不同。
+ * 用 root 取值能穿透这一层，让探针在热重载下也给出可信结果，不必为「看一眼数据」
+ * 付一次重启。
+ *
+ * @param {object} ctx cordis context
+ * @returns {((key:string)=>any) & {viaRoot:boolean}}
+ */
+function makeGetter(ctx) {
+  try {
+    const root = ctx && ctx.root;
+    if (root && root !== ctx && typeof root.get === 'function') {
+      const fn = (key) => root.get(key);
+      fn.viaRoot = true;
+      return fn;
+    }
+  } catch { /* 落回 ctx.get */ }
+  const fn = (key) => (ctx && typeof ctx.get === 'function' ? ctx.get(key) : null);
+  fn.viaRoot = false;
+  return fn;
+}
+
+/**
  * 探测 CUA 相关服务与工具是否真的挂上了。
+ *
+ * ⛔ 2026-12-14 实测纠正：`ctx.tools` 是**服务对象**，它的键是方法名
+ *    （register / include / restrict / get / getAll ...），不是工具名。
+ *    第一版探针直接摊平 ctx.get('tools') 得到 13 个「工具」，那是 13 个方法。
+ *    取工具清单必须走 `getAll()`，判单个工具必须走 `get(name)`。
  *
  * @param {object} ctx cordis context
  * @returns {object} 可落盘的探测结果
  */
 export function probeHost(ctx) {
-  const out = { ts: Date.now(), phase: 'probe', services: {}, tools: {} };
+  const get = makeGetter(ctx);
+  const out = { ts: Date.now(), phase: 'probe', viaRoot: get.viaRoot, services: {}, tools: {} };
   for (const key of ['cuaAccess', 'cuaPrograms', 'cuaCompanionLauncher']) {
     try { out.services[key] = !!(ctx.get && ctx.get(key)); } catch { out.services[key] = null; }
+    try { out.services[key + 'ViaRoot'] = !!get(key); } catch { out.services[key + 'ViaRoot'] = null; }
   }
+
+  let t = null;
+  try { t = get('tools'); } catch { t = null; }
+  if (!t) {
+    // 明确写 false，不留 undefined：下游读 undefined 会把它当成「没探过」。
+    out.tools.shape = 'no-service';
+    out.tools.hasRunCode = false;
+    out.tools.getCuaRunCode = null;
+    return out;
+  }
+
+  // 方法名留作诊断：服务在、但 getAll 不可用时能看出拿到的是什么。
+  try { out.tools.methods = collectNames(t); } catch { out.tools.methods = null; }
+
   try {
-    const names = collectNames(ctx.get && ctx.get('tools'));
+    const all = typeof t.getAll === 'function' ? t.getAll() : null;
+    const names = collectNames(all);
     if (names === null) {
-      out.tools.shape = 'unknown';
+      out.tools.shape = 'getAll-unknown';
     } else {
       out.tools.total = names.length;
+      out.tools.sample = names.slice(0, 12);
       out.tools.cuaHits = names.filter((n) => /cua/i.test(n));
-      out.tools.hasRunCode = names.includes('cua_run_code');
     }
-  } catch { out.tools.shape = 'throw'; }
+  } catch { out.tools.shape = 'getAll-threw'; }
+
+  // 单点判据：不依赖 getAll 的返回形状。
+  try {
+    out.tools.getCuaRunCode = typeof t.get === 'function' ? Boolean(t.get('cua_run_code')) : null;
+  } catch { out.tools.getCuaRunCode = 'threw'; }
+
+  out.tools.hasRunCode = out.tools.getCuaRunCode === true
+    || (Array.isArray(out.tools.cuaHits) && out.tools.cuaHits.includes('cua_run_code'));
   return out;
 }
 
@@ -247,6 +302,7 @@ export function apply(ctx, config) {
   let probe = null;
   let probeAttempts = 0;
   let probeError = null;
+  let firstProbe = null;
 
   const persistProbe = async (result) => {
     probe = result;
@@ -265,9 +321,14 @@ export function apply(ctx, config) {
     } catch (err) {
       result = { ts: Date.now(), phase: 'probe', error: String(err && err.message ? err.message : err) };
     }
-    const toolsKnown = Boolean(result.tools && result.tools.shape !== 'unknown');
-    if (toolsKnown || probeAttempts >= config.probeRetries) {
-      void persistProbe(result);
+    // 首次快照单独留一份：final 与 first 不一致 = 时序问题（服务晚注册），
+    // 两者相同且为 false = 真的没有。这条区分能省掉一次「以为是没挂载」的误判。
+    if (firstProbe === null) firstProbe = result;
+
+    const ready = Boolean(result.tools
+      && (typeof result.tools.total === 'number' || result.tools.getCuaRunCode !== null));
+    if (ready || probeAttempts >= config.probeRetries) {
+      void persistProbe({ ...result, firstAttempt: firstProbe });
       return;
     }
     probeAttempts += 1;

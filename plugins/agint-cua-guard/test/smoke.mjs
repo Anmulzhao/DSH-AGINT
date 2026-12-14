@@ -234,18 +234,29 @@ test('总线缺席：只计 busMiss，不影响落盘', async () => {
 test('probeHost：服务全缺时如实报 false，不假装能探测', () => {
   const ctx = { get() { return null; } };
   const p = probeHost(ctx);
-  assert.deepEqual(p.services, { cuaAccess: false, cuaPrograms: false, cuaCompanionLauncher: false });
-  assert.equal(p.tools.shape, 'unknown', '拿不到工具表要报 unknown，不能报 0 个');
+  assert.deepEqual(
+    {
+      cuaAccess: p.services.cuaAccess,
+      cuaPrograms: p.services.cuaPrograms,
+      cuaCompanionLauncher: p.services.cuaCompanionLauncher,
+    },
+    { cuaAccess: false, cuaPrograms: false, cuaCompanionLauncher: false },
+  );
+  assert.equal(p.viaRoot, false, '没有 root 时回退 ctx.get 并如实标注');
+  assert.equal(p.tools.shape, 'no-service', '拿不到 tools 服务要单列，不能报 0 个工具');
+  assert.equal(p.tools.hasRunCode, false);
 });
 
-test('probeHost：服务齐备时能认出 cua_run_code（三种容器形状都要支持）', () => {
-  const toolsAsMap = new Map([['cua_run_code', {}], ['read_file', {}]]);
-  const toolsAsArray = [{ name: 'cua_run_code' }, { name: 'read_file' }];
-  const toolsAsObject = { cua_run_code: {}, read_file: {} };
-  for (const shape of [toolsAsMap, toolsAsArray, toolsAsObject]) {
+test('probeHost：工具清单走 getAll，三种容器形状都要支持', () => {
+  const shapes = [
+    new Map([['cua_run_code', {}], ['read_file', {}]]),
+    [{ name: 'cua_run_code' }, { name: 'read_file' }],
+    { cua_run_code: {}, read_file: {} },
+  ];
+  for (const shape of shapes) {
     const ctx = {
       get(key) {
-        if (key === 'tools') return shape;
+        if (key === 'tools') return { getAll: () => shape, get: (n) => (n === 'cua_run_code' ? {} : undefined) };
         return { instance: key };
       },
     };
@@ -253,12 +264,27 @@ test('probeHost：服务齐备时能认出 cua_run_code（三种容器形状都�
     assert.equal(p.services.cuaAccess, true);
     assert.equal(p.tools.total, 2, '工具总数');
     assert.equal(p.tools.hasRunCode, true, '必须认出 cua_run_code');
+    assert.equal(p.tools.getCuaRunCode, true);
     assert.deepEqual(p.tools.cuaHits, ['cua_run_code']);
   }
 });
 
+test('probeHost：ctx.tools 的方法名不能被当成工具名', () => {
+  // 真实宿主里 ctx.tools 是服务对象，键是 register/include/restrict/get/getAll。
+  const ctx = {
+    get: (k) => (k === 'tools'
+      ? { register() {}, include() {}, restrict() {}, get() { return undefined; }, getAll: () => [] }
+      : null),
+  };
+  const p = probeHost(ctx);
+  assert.equal(p.tools.total, 0, 'getAll 为空 = 真的 0 个工具');
+  assert.equal(p.tools.hasRunCode, false);
+  assert.ok(Array.isArray(p.tools.methods), '方法名留作诊断');
+  assert.ok(p.tools.methods.includes('register'), 'methods 应是服务方法名');
+});
+
 test('probeHost：工具表缺 cua_run_code 时 hasRunCode 为 false', () => {
-  const ctx = { get: (k) => (k === 'tools' ? ['read_file', 'grep'] : null) };
+  const ctx = { get: (k) => (k === 'tools' ? { getAll: () => ['read_file', 'grep'], get: () => undefined } : null) };
   const p = probeHost(ctx);
   assert.equal(p.tools.hasRunCode, false);
   assert.deepEqual(p.tools.cuaHits, []);
@@ -270,7 +296,11 @@ test('apply：启动即落探针文件，内容可读回', async () => {
   const ctx = {
     on() {},
     provide() {},
-    get(key) { return key === 'tools' ? ['cua_run_code'] : null; },
+    get(key) {
+      return key === 'tools'
+        ? { getAll: () => ['cua_run_code'], get: (n) => (n === 'cua_run_code' ? {} : undefined) }
+        : null;
+    },
   };
   try {
     apply(ctx, { jsonlPath: join(dir, 'a.jsonl'), probePath: probeFile, probeRetries: 0, probeIntervalMs: 0 });
@@ -284,6 +314,7 @@ test('apply：启动即落探针文件，内容可读回', async () => {
     assert.equal(p.phase, 'probe');
     assert.equal(p.tools.hasRunCode, true);
     assert.equal(p.services.cuaAccess, false);
+    assert.ok(p.firstAttempt, '必须留首次快照，用来区分时序与真不存在');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
