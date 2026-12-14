@@ -87,8 +87,19 @@ import { findHostAppAsar, readAsarFile } from './asar-read.mjs';
 /** 退出码。语义见文件头，改动前先读那段 WHY。 */
 export const EXIT = Object.freeze({ OK: 0, DIFF: 1, NO_ENV: 2, UPGRADED: 3 });
 
-/** asar 内 api-catalog 的相对路径（相对于 dsh/，与 desktop-runtime.json 的 files 一致）。 */
-export const CATALOG_PATH = 'node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/api-catalog.js';
+/**
+ * asar 内 api-catalog 的相对路径（相对于 dsh/，与 desktop-runtime.json 的 files 一致）。
+ *
+ * 2026-12-14 适配 dsh 0.3.0-rc.2：宿主把该文件从 dsh-tool-cordis 改名到
+ * dsh-cordis-host-runner。按序探测两个位置，两版都能读；两处都没有才返回 null。
+ * 导出名（SERVICE_API / EVENT_API / TYPE_API / INHERITED_CTX_API）两版一致，
+ * 所以 extractSurfaces 不需改。
+ */
+export const CATALOG_PATH = 'node_modules/@deepseek-ai/dsh-cordis-host-runner/lib/types/api-catalog.js';
+
+/** 0.3.0 之前的旧位置。保留只做跨版本回退，不是默认路径。 */
+export const CATALOG_PATH_LEGACY = 'node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/api-catalog.js';
+
 
 /** asar 内宿主自校验清单的相对路径。 */
 export const RUNTIME_PATH = 'desktop-runtime.json';
@@ -166,9 +177,14 @@ export function locateHost({ host = null, env = process.env } = {}) {
  * 读 api-catalog 源码。
  * 读不到返回 null（readAsarFile 的契约，不抛）。
  * 刻意不在这里兜底：调用方必须把 null 当成 EXIT 1 报出去。
+ * 回退只跨 dsh 版本找文件位置，不改变「找不到就失败」的语义。
  */
 function readCatalogSource(asarPath) {
-  return readAsarFile(asarPath, 'dsh/' + CATALOG_PATH);
+  for (const p of [CATALOG_PATH, CATALOG_PATH_LEGACY]) {
+    const src = readAsarFile(asarPath, 'dsh/' + p);
+    if (src !== null) return src;
+  }
+  return null;
 }
 
 /** 读 desktop-runtime.json 并 JSON.parse；读不到或坏掉返回 null。 */
