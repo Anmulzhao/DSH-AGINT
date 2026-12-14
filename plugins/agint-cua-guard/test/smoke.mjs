@@ -21,6 +21,7 @@ import {
   apply,
   buildPrepareRow,
   buildSubmitRow,
+  probeHost,
   ROW_KEYS,
   nextSeq,
 } from '../lib/index.js';
@@ -223,6 +224,64 @@ test('总线缺席：只计 busMiss，不影响落盘', async () => {
     assert.ok(svc.stats().lastWriteAt > 0, '总线缺席时仍要落盘');
     assert.equal(svc.stats().busMiss, 1);
     assert.equal(svc.stats().writeErrors, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('probeHost：服务全缺时如实报 false，不假装能探测', () => {
+  const ctx = { get() { return null; } };
+  const p = probeHost(ctx);
+  assert.deepEqual(p.services, { cuaAccess: false, cuaPrograms: false, cuaCompanionLauncher: false });
+  assert.equal(p.tools.shape, 'unknown', '拿不到工具表要报 unknown，不能报 0 个');
+});
+
+test('probeHost：服务齐备时能认出 cua_run_code（三种容器形状都要支持）', () => {
+  const toolsAsMap = new Map([['cua_run_code', {}], ['read_file', {}]]);
+  const toolsAsArray = [{ name: 'cua_run_code' }, { name: 'read_file' }];
+  const toolsAsObject = { cua_run_code: {}, read_file: {} };
+  for (const shape of [toolsAsMap, toolsAsArray, toolsAsObject]) {
+    const ctx = {
+      get(key) {
+        if (key === 'tools') return shape;
+        return { instance: key };
+      },
+    };
+    const p = probeHost(ctx);
+    assert.equal(p.services.cuaAccess, true);
+    assert.equal(p.tools.total, 2, '工具总数');
+    assert.equal(p.tools.hasRunCode, true, '必须认出 cua_run_code');
+    assert.deepEqual(p.tools.cuaHits, ['cua_run_code']);
+  }
+});
+
+test('probeHost：工具表缺 cua_run_code 时 hasRunCode 为 false', () => {
+  const ctx = { get: (k) => (k === 'tools' ? ['read_file', 'grep'] : null) };
+  const p = probeHost(ctx);
+  assert.equal(p.tools.hasRunCode, false);
+  assert.deepEqual(p.tools.cuaHits, []);
+});
+
+test('apply：启动即落探针文件，内容可读回', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cua-guard-probe-'));
+  const probeFile = join(dir, 'probe.json');
+  const ctx = {
+    on() {},
+    provide() {},
+    get(key) { return key === 'tools' ? ['cua_run_code'] : null; },
+  };
+  try {
+    apply(ctx, { jsonlPath: join(dir, 'a.jsonl'), probePath: probeFile });
+    let text = '';
+    for (let i = 0; i < 50; i += 1) {
+      try { text = await readFile(probeFile, 'utf8'); if (text) break; } catch { /* 还没写完 */ }
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.ok(text.length > 0, '探针文件没落盘');
+    const p = JSON.parse(text);
+    assert.equal(p.phase, 'probe');
+    assert.equal(p.tools.hasRunCode, true);
+    assert.equal(p.services.cuaAccess, false);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

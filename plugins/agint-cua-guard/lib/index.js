@@ -30,7 +30,7 @@
  *     config: { enabled: true }
  */
 
-import { appendFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 import { resolve as resolvePath } from 'node:path';
 import { z } from 'zod';
 
@@ -45,7 +45,64 @@ export const Config = z.object({
   jsonlPath: z.string().default(
     () => (process.env.DSH_HOME || (process.env.HOME || '') + '/.dsh') + '/storages/agint_cua_audit.jsonl',
   ),
+  /**
+   * 启动探针落盘位置。
+   *
+   * 为什么要探针：`cuaAccess` / `cua_run_code` 是否真的在宿主内，从进程外部
+   * 拿不到判据（cordis ctx 在闭包里，不走模块导出，也不挂 globalThis）。
+   * 唯一可靠出口是「在宿主内取一次，把结果写出来」。
+   */
+  probePath: z.string().default(
+    () => (process.env.DSH_HOME || (process.env.HOME || '') + '/.dsh') + '/storages/agint_cua_probe.json',
+  ),
 });
+
+/**
+ * 把任意形状的容器摊平成名字数组。
+ *
+ * 工具注册表的具体形状由宿主决定，这里不猜：Map / Array / 普通对象 /
+ * 带 list() 的对象都试一遍。摊不出东西返回 null，由调用方记账成
+ * 「形状未知」，而不是假装「没有 cua 工具」。
+ *
+ * @param {unknown} container
+ * @returns {string[]|null}
+ */
+export function collectNames(container) {
+  try {
+    if (!container) return null;
+    if (container instanceof Map) return [...container.keys()].map(String);
+    if (Array.isArray(container)) {
+      return container.map((x) => (typeof x === 'string' ? x : x && (x.name ?? x.id))).filter((x) => typeof x === 'string');
+    }
+    if (typeof container.list === 'function') return collectNames(container.list());
+    if (typeof container === 'object') return Object.keys(container);
+  } catch { /* 形状未知 */ }
+  return null;
+}
+
+/**
+ * 探测 CUA 相关服务与工具是否真的挂上了。
+ *
+ * @param {object} ctx cordis context
+ * @returns {object} 可落盘的探测结果
+ */
+export function probeHost(ctx) {
+  const out = { ts: Date.now(), phase: 'probe', services: {}, tools: {} };
+  for (const key of ['cuaAccess', 'cuaPrograms', 'cuaCompanionLauncher']) {
+    try { out.services[key] = !!(ctx.get && ctx.get(key)); } catch { out.services[key] = null; }
+  }
+  try {
+    const names = collectNames(ctx.get && ctx.get('tools'));
+    if (names === null) {
+      out.tools.shape = 'unknown';
+    } else {
+      out.tools.total = names.length;
+      out.tools.cuaHits = names.filter((n) => /cua/i.test(n));
+      out.tools.hasRunCode = names.includes('cua_run_code');
+    }
+  } catch { out.tools.shape = 'throw'; }
+  return out;
+}
 
 /** 允许落盘的键白名单。新增键必须同时改这里与 test/smoke.mjs 的断言。 */
 export const ROW_KEYS = Object.freeze([
@@ -129,6 +186,18 @@ export function apply(ctx, config) {
 
   const jsonlPath = resolvePath(config.jsonlPath);
 
+  // ── 启动探针（2026-12-14）──
+  // 在宿主内取一次 cuaAccess / cuaPrograms / cuaCompanionLauncher 与工具注册表，
+  // 结果写 agint_cua_probe.json。这是判断「CUA 到底挂没挂」的唯一可靠出口：
+  // 进程外拿不到 ctx，配置里有 enabled: true 不等于实例存在。
+  let probe = null;
+  try {
+    probe = probeHost(ctx);
+    void writeFile(resolvePath(config.probePath), JSON.stringify(probe, null, 2) + '\n', 'utf8').catch(() => {});
+  } catch (err) {
+    probe = { ts: Date.now(), phase: 'probe', error: String(err && err.message ? err.message : err) };
+  }
+
   // 落盘失败必须可见。静默 catch 会让「插件没工作」和「插件工作了但写失败」
   // 长得一模一样 —— 这正是本项目最贵的教训（K51 精神）。
   let writeErrors = 0;
@@ -177,6 +246,7 @@ export function apply(ctx, config) {
   // 自我观测出口：没有这个，本插件挂掉以后只能靠翻 jsonl 猜。
   const service = {
     jsonlPath,
+    probe,
     stats: () => ({ enabled: true, jsonlPath, seq, writeErrors, lastWriteAt, lastError, published, busMiss }),
     /** 把计数清零，便于「改完看增量」而不必重启。 */
     resetCounters: () => { writeErrors = 0; lastWriteAt = 0; lastError = null; published = 0; busMiss = 0; },
