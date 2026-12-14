@@ -28,7 +28,7 @@ import { classifyInactivity } from './staleness.js';
 import { compileJobs } from './jobs.js';
 import { defineDomain } from '@deepseek-ai/dsh-storage-domain';
 import { createHostBridge } from './host-schedule.js';
-import { createEventTriggerBridge } from './event-trigger.js';
+import { createEventTriggerBridge, outcomeOf } from './event-trigger.js';
 
 const name = 'agint-cron';
 const inject = ['timer', 'storageDomain'];
@@ -312,7 +312,9 @@ function apply(ctx, config) {
         const job = jobById.get(id);
         if (!job) return Promise.resolve({ skipped: true, reason: `no job '${id}'` });
         if (job.running) return Promise.resolve({ skipped: true, reason: 'running' });
-        return runOne(job);
+        // ⛔ 必须回 `{ok,...}`：runOne 没有返回值，原写法恒 undefined ⇒ 桥把每次
+        //    事件触发都当失败（2026-12-15 生产取证，见 outcomeOf 的 WHY）。
+        return runOne(job).then(() => outcomeOf(job));
       },
       subscribe,
       publish: typeof publish === 'function' ? publish : null,

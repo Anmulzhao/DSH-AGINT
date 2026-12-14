@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## 未发版（2026-12-15）— 事件桥「每次触发都报失败」收口
+
+**缺陷**：`lib/index.js` 的桥包装写 `return runOne(job)`，而 `runOne` 在 `finally`
+之后没有 return ⇒ 恒 `undefined` ⇒ 桥的 `result?.ok === true` 恒 false ⇒ **每一次
+事件触发都发一条 `curator.run-failed`（error = "runNow 未返回 ok"）**，而 `cron_state`
+里同一轮 `lastResult` 是 `ok`。生产证据：12-15 00:51 重启后 2 条（curator-weekly /
+evolve-review，两者 `lastResult` 均 ok），旧存储里同类共 45 条。
+
+**副作用（比日志更重）**：失败分支把 `lastTriggeredAt` 清空 ⇒ 6h / 24h 冷却被绕过，
+技能目录每批变更都能再跑一次全量策展。
+
+**修法**：
+1. 新增 `outcomeOf(job)` 纯函数，把 job 状态翻成桥期待的 `{ok,lastResult,lastError}`；
+   包装层改为 `runOne(job).then(() => outcomeOf(job))`。
+2. 桥对 `{skipped:true}`（已在跑 / 无此 job）按**跳过**处理：不发终态事件、不动冷却、
+   失败计数不加、pending 保持。
+3. 单测原先直接传 `runNowResult: {ok:true}`，把这条接线遮住了；新增两条回归用例
+   （`outcomeOf` 换算 / `skipped` 不算失败）。
+
+**未修（同批发现，属另一主题）**：`runNow` 第二参 `triggerSource` 在包装层被吞掉，
+`runOne(job)` 也不接收 —— 注释里「终态事件自证是事件触发」这一条实际未落地。
+
+**验证**：`event-trigger.test.mjs` + `event-trigger-wiring.test.mjs` 25/25；
+本插件全包 272/272。
+
 ## 未发版（2026-12-13）— 上下文瘦身：摘除 1 条零调用工具
 
 **改动**：模型面摘除 cron_event_trigger_status。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
