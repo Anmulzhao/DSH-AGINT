@@ -8,7 +8,7 @@
 
 > 基于 DeepSeek Harness (dsh) 的**自进化智能体框架**。
 
-**v0.32.0** · 39 个插件已挂载（39 条挂载声明）· 1 套 preset · 25 个工具行 · 13 个 skills · 30 个 cron job。
+**v0.34.0** · 37 个插件已挂载（37 条挂载声明）· 1 套 preset · 25 个工具行 · 13 个 skills · 30 个 cron job。
 数字取自仓库级判据：版本看 `VERSION` 表首行，插件看 `node bin/verify-manifests.mjs`，preset 与 skills 数量看 `presets/agint/`。实时运行数字不在本文件（本机实况见 `AGENTS.local.md`，不入库）。
 
 - **哲学**：美 = 简洁 + 真实 + 靠谱 + 主动 + 安全；冲突时取前者。
@@ -21,7 +21,7 @@
 |---|---|---|
 | **bundle** | `@agint/host`：全部插件 + 挂载 patch | `package.json` + `cordis.patch.yml` |
 | **preset** | 智进人格 + 工具集 + skills，1 套 `agint` | `presets/agint/` |
-| **plugin** | 39 个已挂载插件，9 组（预设 / 记忆 / 调度与治理 / 反思与进化 / 质量 / 闭环 / 执行 / 观测 / 宿主生命周期） | `plugins/agint-*/` |
+| **plugin** | 37 个已挂载插件，9 组（预设 / 记忆 / 调度与治理 / 反思与进化 / 质量 / 闭环 / 执行 / 观测 / 宿主生命周期） | `plugins/agint-*/` |
 | **data** | 记忆 / 规则 / 指标 / 梦境 / 复盘 | runtime 数据，不进仓库 |
 
 > 三个子 preset（`agint-blockchain` / `agint-investor` / `agint-ops`）2026-10-26 起拆到私有仓 `agint-presets`，以 `@agint/presets` 交付。先装本仓，再装它。
