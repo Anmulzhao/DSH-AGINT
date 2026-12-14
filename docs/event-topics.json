@@ -8,7 +8,7 @@
     "productionAvailable": true
   },
   "note": "事实清单 = 代码字面量 ∪ 生产实测 topic。生产侧能捞到静态扫不到的动态构造 topic （模板串/变量），两者缺一都会漏。新增 topic 需刻意登记：先改代码再跑 --update，让 diff 里能看见这个新主题。",
-  "topicCount": 80,
+  "topicCount": 82,
   "topics": {
     "abtest.concluded": {
       "evidence": {
@@ -343,6 +343,15 @@
         ],
         "productionCount": 0
       }
+    },
+    "input.signal.mod.turn-complete": {
+      "evidence": {
+        "code": [
+          "plugins/agint-tool-stats/lib/index.js"
+        ],
+        "productionCount": 0
+      },
+      "note": "2026-12-14 手工登记：claudeCodeMods 的 turn.complete 桥接（v0.33.0）新增发布点。\n生产 0 条 = 宿主未重启，代码已在部署位；首次真跑后由 --update 重算。\n"
     },
     "input.signal.self-observation.session-integrity": {
       "evidence": {
