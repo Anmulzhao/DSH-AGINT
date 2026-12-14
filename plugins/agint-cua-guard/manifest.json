@@ -12,7 +12,9 @@
   },
   "spec": {
     "cordis": {
-      "inject": [],
+      "inject": [
+        "tools"
+      ],
       "provides": [
         "agint.cuaAudit"
       ],

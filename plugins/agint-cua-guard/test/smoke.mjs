@@ -35,7 +35,7 @@ function fixedSeq(n = nextSeq()) { return n; }
 test('导出契约：name / inject / Config / apply', () => {
   assert.equal(pluginName, 'agint-cua-guard');
   assert.ok(Array.isArray(inject), 'inject 必须是数组');
-  assert.equal(inject.length, 0, '本插件不 inject 服务');
+  assert.deepEqual(inject, ['tools'], '只 inject tools：CUA 服务缺席时插件仍须 apply');
   assert.equal(typeof apply, 'function');
   assert.equal(typeof Config?.parse, 'function', 'Config 必须是 zod schema');
 });
@@ -131,7 +131,7 @@ test('apply：默认配置订阅两条事件并暴露服务', () => {
     on(evt) { seen.push(evt); },
     provide(key, val) { provided = { key, val }; },
   };
-  const svc = apply(ctx, { jsonlPath: join(dir, 'audit.jsonl') });
+  const svc = apply(ctx, { jsonlPath: join(dir, 'audit.jsonl'), probeRetries: 0, probeIntervalMs: 0 });
   assert.deepEqual([...seen].sort(), ['cua/operation-prepare', 'cua/operation-submit']);
   assert.equal(provided.key, 'agint.cuaAudit');
   assert.equal(typeof svc.stats, 'function');
@@ -149,7 +149,7 @@ test('落盘：写一行后能读回，且内容是合法 JSON', async () => {
     provide() {},
   };
   try {
-    const svc = apply(ctx, { jsonlPath: file });
+    const svc = apply(ctx, { jsonlPath: file, probeRetries: 0, probeIntervalMs: 0 });
     handlers['cua/operation-prepare']({
       sessionId: 'sess-x',
       method: 'typeText',
@@ -186,21 +186,22 @@ test('总线：eventBus 可达时发布 cua-guard.operation，且载荷是落盘
     },
   };
   try {
-    const svc = apply(ctx, { jsonlPath: file });
+    const svc = apply(ctx, { jsonlPath: file, probeRetries: 0, probeIntervalMs: 0 });
     handlers['cua/operation-submit']({
       sessionId: 'sess-b',
       method: 'click',
       target: { appId: 'app-2', appName: 'Notepad' },
       useSystemInput: false,
     });
-    for (let i = 0; i < 50 && sent.length === 0; i += 1) {
+    const isOp = ([topic]) => topic === 'cua-guard.operation';
+    for (let i = 0; i < 50 && !sent.some(isOp); i += 1) {
       await new Promise((r) => setTimeout(r, 10));
     }
-    assert.equal(sent.length, 1, '一条操作应发布一次');
-    assert.equal(sent[0][0], 'cua-guard.operation');
-    assert.equal(sent[0][1].appName, 'Notepad');
-    assert.equal(sent[0][1].phase, 'submit');
-    assert.equal(svc.stats().published, 1);
+    const ops = sent.filter(isOp);
+    assert.equal(ops.length, 1, '一条操作应发布一次');
+    assert.equal(ops[0][1].appName, 'Notepad');
+    assert.equal(ops[0][1].phase, 'submit');
+    assert.ok(svc.stats().published >= 1, 'probe 与 operation 都会发布，至少一条');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -216,13 +217,14 @@ test('总线缺席：只计 busMiss，不影响落盘', async () => {
     get() { return null; },
   };
   try {
-    const svc = apply(ctx, { jsonlPath: file });
+    const svc = apply(ctx, { jsonlPath: file, probeRetries: 0, probeIntervalMs: 0 });
     handlers['cua/operation-prepare']({ sessionId: 's', method: 'click', input: { type: 'pointer' } });
     for (let i = 0; i < 50 && svc.stats().lastWriteAt === 0; i += 1) {
       await new Promise((r) => setTimeout(r, 10));
     }
     assert.ok(svc.stats().lastWriteAt > 0, '总线缺席时仍要落盘');
-    assert.equal(svc.stats().busMiss, 1);
+    // probe 与 operation 各记一次 busMiss；probe 是异步的，只要求至少一次。
+    assert.ok(svc.stats().busMiss >= 1, '总线缺席必须记账');
     assert.equal(svc.stats().writeErrors, 0);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -271,7 +273,7 @@ test('apply：启动即落探针文件，内容可读回', async () => {
     get(key) { return key === 'tools' ? ['cua_run_code'] : null; },
   };
   try {
-    apply(ctx, { jsonlPath: join(dir, 'a.jsonl'), probePath: probeFile });
+    apply(ctx, { jsonlPath: join(dir, 'a.jsonl'), probePath: probeFile, probeRetries: 0, probeIntervalMs: 0 });
     let text = '';
     for (let i = 0; i < 50; i += 1) {
       try { text = await readFile(probeFile, 'utf8'); if (text) break; } catch { /* 还没写完 */ }

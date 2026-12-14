@@ -36,8 +36,17 @@ import { z } from 'zod';
 
 export const name = 'agint-cua-guard';
 
-/** 无硬依赖：不 inject 任何服务。事件由宿主总线分发，服务缺席也不影响订阅。 */
-export const inject = [];
+/**
+ * 只 inject tools。
+ *
+ * 2026-12-14 实测：不 inject 时 `ctx.get('tools')` 恒为 null —— 插件 apply 早于
+ * 工具注册表就绪。工具表探测必须靠这条 inject 保证时序（与 agint-tool-stats 同款）。
+ *
+ * ⛔ 不要 inject cuaAccess / cuaPrograms / cuaCompanionLauncher：这些服务若缺席，
+ * fiber 会停在 `waiting for <svc>`，整个插件都不 apply —— 连审计都停掉。
+ * CUA 是否挂载本身就是待测项，不能拿它当启动前提。
+ */
+export const inject = ['tools'];
 
 export const Config = z.object({
   /** kill-switch。false = 不订阅、不落盘。 */
@@ -55,6 +64,9 @@ export const Config = z.object({
   probePath: z.string().default(
     () => (process.env.DSH_HOME || (process.env.HOME || '') + '/.dsh') + '/storages/agint_cua_probe.json',
   ),
+  /** 探针重试：工具表可能晚于插件就绪，取不到就重试，最多这么多次。 */
+  probeRetries: z.number().int().min(0).default(20),
+  probeIntervalMs: z.number().int().min(0).default(300),
 });
 
 /**
@@ -186,18 +198,6 @@ export function apply(ctx, config) {
 
   const jsonlPath = resolvePath(config.jsonlPath);
 
-  // ── 启动探针（2026-12-14）──
-  // 在宿主内取一次 cuaAccess / cuaPrograms / cuaCompanionLauncher 与工具注册表，
-  // 结果写 agint_cua_probe.json。这是判断「CUA 到底挂没挂」的唯一可靠出口：
-  // 进程外拿不到 ctx，配置里有 enabled: true 不等于实例存在。
-  let probe = null;
-  try {
-    probe = probeHost(ctx);
-    void writeFile(resolvePath(config.probePath), JSON.stringify(probe, null, 2) + '\n', 'utf8').catch(() => {});
-  } catch (err) {
-    probe = { ts: Date.now(), phase: 'probe', error: String(err && err.message ? err.message : err) };
-  }
-
   // 落盘失败必须可见。静默 catch 会让「插件没工作」和「插件工作了但写失败」
   // 长得一模一样 —— 这正是本项目最贵的教训（K51 精神）。
   let writeErrors = 0;
@@ -212,11 +212,11 @@ export function apply(ctx, config) {
     try { return (typeof ctx.get === 'function' && ctx.get('agint.eventBus.publish')) || null; } catch { return null; }
   };
 
-  const broadcast = (row) => {
+  const broadcast = (topic, row) => {
     const p = getPublish();
     if (!p) { busMiss += 1; return; }
     try {
-      Promise.resolve(p('cua-guard.operation', row)).then(() => { published += 1; }).catch(() => { busMiss += 1; });
+      Promise.resolve(p(topic, row)).then(() => { published += 1; }).catch(() => { busMiss += 1; });
     } catch { busMiss += 1; }
   };
 
@@ -227,13 +227,53 @@ export function apply(ctx, config) {
       .then(() => {
         lastWriteAt = Date.now();
         // 落盘成功后才广播：先持久化再通知，避免订阅方看到没落盘的记录。
-        broadcast(row);
+        broadcast('cua-guard.operation', row);
       })
       .catch((err) => {
         writeErrors += 1;
         lastError = String(err && err.message ? err.message : err);
       });
   };
+
+  // ── 启动探针 ──
+  // 在宿主内取 cuaAccess / cuaPrograms / cuaCompanionLauncher 与工具注册表，
+  // 结果写 agint_cua_probe.json 并发到总线。两个出口：文件写失败时总线仍留痕，
+  // 否则「插件没加载」与「加载了但写文件失败」在外部看起来完全一样。
+  //
+  // ⚠️ 重试是必需的：工具表可能晚于插件就绪（inject tools 覆盖大部分情况，
+  //    但服务注册仍是异步的）。工具表取不到就再来一次，最多 probeRetries 次。
+  //    用尽仍取不到 → 如实记 shape: unknown，不报「0 个工具」。
+  const probePath = resolvePath(config.probePath);
+  let probe = null;
+  let probeAttempts = 0;
+  let probeError = null;
+
+  const persistProbe = async (result) => {
+    probe = result;
+    try {
+      await writeFile(probePath, JSON.stringify(result, null, 2) + '\n', 'utf8');
+    } catch (err) {
+      probeError = 'write:' + String(err && err.message ? err.message : err);
+    }
+    broadcast('cua-guard.probe', { ...result, probeAttempts, probeError });
+  };
+
+  const runProbe = () => {
+    let result;
+    try {
+      result = probeHost(ctx);
+    } catch (err) {
+      result = { ts: Date.now(), phase: 'probe', error: String(err && err.message ? err.message : err) };
+    }
+    const toolsKnown = Boolean(result.tools && result.tools.shape !== 'unknown');
+    if (toolsKnown || probeAttempts >= config.probeRetries) {
+      void persistProbe(result);
+      return;
+    }
+    probeAttempts += 1;
+    setTimeout(runProbe, config.probeIntervalMs);
+  };
+  runProbe();
 
   ctx.on('cua/operation-prepare', (event) => {
     try { write(buildPrepareRow(event)); } catch { /* 观测层不得影响操作 */ }
@@ -247,7 +287,7 @@ export function apply(ctx, config) {
   const service = {
     jsonlPath,
     probe,
-    stats: () => ({ enabled: true, jsonlPath, seq, writeErrors, lastWriteAt, lastError, published, busMiss }),
+    stats: () => ({ enabled: true, jsonlPath, seq, writeErrors, lastWriteAt, lastError, published, busMiss, probeAttempts, probeError }),
     /** 把计数清零，便于「改完看增量」而不必重启。 */
     resetCounters: () => { writeErrors = 0; lastWriteAt = 0; lastError = null; published = 0; busMiss = 0; },
   };
