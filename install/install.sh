@@ -1112,8 +1112,8 @@ ensure_mirror_module_entry
 
 # ── 1.5 zod bootstrap（必须在 plugin 同步之前）───────────────────────────────
 # 见 install/agint-zod-bootstrap.sh。
-# 顺序约束：步骤 2 用 safe_rsync --delete 把 plugins/agint-quality/node_modules/zod
-# 清掉（仓源没有），所以 zod 必须先放进 host，再让 plugin 同步覆盖。
+# 顺序约束：zod 放进 bundle 依赖根（<bundle>/node_modules/zod），位于 plugin
+# 同步的 plugins/ 子树之外；2.7 段再跑一次兜底，防整树换入把它清掉。
 # 失败仅 warn，不阻断（用户可手动跑）。
 # 同时在 2.7 段保留一份兜底（post-plugin 位置，见 2.7 段注释：非 rsync 机器的
 # 整树换入会清掉本段产物，届时由 2.7 段补回）。
@@ -1268,13 +1268,11 @@ rewrite_deployed_profile_refs
 # ── 2.7 同步后模块 bootstrap（zod + mirror 解析卫兵）────────────────────────
 # ⛔ 2026-10-27 排序修复：原 4.5/4.6 段把这两个 bootstrap 放在「4d 冒烟 + die」
 #   之后，但在**无 rsync** 的机器上步骤 2 走 python 回退分支，safe_rsync 用
-#   「整树换入」（rmtree(dst) + rename）把 bundle plugins 整目录重铺，
-#   会清掉 1.5 段刚铺进 plugins/agint-quality/node_modules 的 zod（mirror 位在
-#   $PLUGINS_DST/node_modules/@deepseek-ai，比被清子树高一级，不受影响）。于是 4d 冒烟时
-#   这 4 个 quality 插件相对路径 zod import
-#   全挂 → die 回滚，而本该补救的 4.5/4.6 排在 die 之后永远跑不到。
+#   「整树换入」（rmtree(dst) + rename）把 bundle plugins 整目录重铺；
+#   虽 bundle 依赖根不在 plugins 子树内，仍保留 post-plugin 兜底，与 1.5 段
+#   形成「pre-plugin 主 + post-plugin 兜底」双保险。
 #   修法：把 zod + mirror 这两个 post-plugin bootstrap 移到「步骤 2 同步之后、
-#   4d 冒烟之前」，与 1.5/1.45 形成「pre-plugin 主 + post-plugin 兜底」双保险。
+#   4d 冒烟之前」。
 #   rsync 分支（--exclude node_modules 保活 zod）下 2.7 幂等跳过，无副作用。
 #   zod 源搜索缺口同步在 agint-zod-bootstrap.sh 补了 .agint-deps / .agint-bundle。
 log "2.7/4 同步后模块 bootstrap（zod + mirror）"

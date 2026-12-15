@@ -14,7 +14,7 @@
  *   - 缺失维度键 = 用内置默认（partial 覆盖）；非法值（<0 或 >1 或非数字）→ 校验失败。
  */
 
-import { z } from '../../node_modules/zod/index.js';
+import { z } from 'zod';
 import { DIMENSION_WEIGHTS } from './evaluators.js';
 
 /** 内置默认权重（evaluators.js 的 DIMENSION_WEIGHTS 快照，单一事实源不变）。 */

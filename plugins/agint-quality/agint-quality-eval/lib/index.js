@@ -27,7 +27,7 @@
  *         config: {}
  */
 
-import { z } from '../../node_modules/zod/index.js';
+import { z } from 'zod';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {

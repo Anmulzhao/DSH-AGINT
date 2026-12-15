@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# install/agint-zod-bootstrap.sh — 放置 zod 到 agint-quality/plugin 树
+# install/agint-zod-bootstrap.sh — 放置 zod 到 bundle 依赖根
 #
 # ## 背景
-#   agint-quality-sdk 通过相对路径借 zod：
-#     ../../agint-quality/node_modules/zod/index.js
-#   而 agint-quality-contract / sandbox / eval / report / policy 子插件
-#   使用裸 specifier `from 'zod'`，Node ESM 向上查找会命中同一个目录。
-#   dsh plugin loader 不自动跑 `npm install`，peerDependencies 形同虚设。
+#   所有 agint-quality-* 子插件都用裸 specifier `from 'zod'`，由 Node ESM
+#   向上查找命中 `<bundle>/node_modules/zod`。dsh plugin loader 不自动跑
+#   `npm install`，peerDependencies 形同虚设，所以 bootstrap 把一份本机已有
+#   的 zod 放进 bundle 自己的依赖根。
 #
 # ## 行为
-#   幂等：检查 <dst>/node_modules/zod/index.js 是否可用，存在即跳过。
-#   不动 package.json：保留 agint-quality 的 peerDependencies ^3 声明。
+#   幂等：检查 <bundle>/node_modules/zod/index.js 是否可用，存在即跳过。
+#   不动 package.json：保留各插件的 peerDependencies 声明。
 #   优先复用本机已有的 zod 4+ 安装（cp -r，比 npm install 快且避免 sparse
 #   package.json 下 arborist reify 崩——见 2026-08-21 笔记）。
 #   找不到本地源 → 仅 warn，不强制联网（尊重 install 的安全左移哲学）。
@@ -32,7 +31,7 @@ AGINT_HOME_DEFAULT="$(cd "$SCRIPT_DIR/.." && pwd)"
 AGINT_HOME="${AGINT_HOME:-$AGINT_HOME_DEFAULT}"
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 # 目标 profile 名（由 install.sh 传 AGINT_PROFILE；单独跑默认 web）。
-# 2026-10-08 参数化：老板要把 AGINT 装进 desktop profile，兼容位随 profile 走。
+# 仅用于查找 profile 层级的提升 zod 次选源。
 AGINT_PROFILE="${AGINT_PROFILE:-web}"
 
 # ⛔ 2026-09-28 修坑：某些 Git Bash 环境（如本机）预先导出 **反斜杠格式** 的
@@ -73,23 +72,19 @@ winpath() {
 
 # 2026-09-24 起 AGINT 以 bundle 形态交付 ⇒ zod 主位在 **bundle 包内**
 # （bundle patch 的 insert 行相对 bundle 包根解析，插件已搬去那里）。
-# 兼容位与主位同源再放一份：AGINT 自身代码与 preset 的 tools 行仍按
-# $DSH_HOME/profiles/<profile>/plugins/... 定位插件。
 #
-# ⚠️ 2026-10-08：主位恒在 bundle 实体（$DSH_HOME/.agint-bundle/），不随 profile 变；
-#   兼容位（MIRROR）随 AGINT_PROFILE 走。旧部署位
-#   profiles/<profile>/node_modules/@agint/host/ 已退役。
-REL="agint-quality/node_modules/zod"
-MIRROR="$DSH_HOME/profiles/$AGINT_PROFILE/plugins/$REL"
-# 主位：bundle 实体内的插件树（现部署位）
-DST="$DSH_HOME/.agint-bundle/plugins/$REL"
-DST_PARENT="$(dirname "$DST")"
-# 2026-10-01 新增第三位：bundle 自身的依赖根（<bundle>/node_modules/zod）。
+# ⚠️ 2026-10-08：主位恒在 bundle 实体（$DSH_HOME/.agint-bundle/），不随 profile 变。
+#   旧部署位 profiles/<profile>/node_modules/@agint/host/ 已退役。
 #
-# ⛔ 为什么必须有这一位：上面那两个位置**都只解决相对路径导入**
-# （agint-quality-eval 用 `../../node_modules/zod/index.js` 借 zod）。
-# 裸 `import { z } from 'zod'` 走的是 Node 的向上查找，而查找的祖先链取决于
-# **bundle 实体装在哪**：
+# 2026-12-16：quality 子插件 zod 全部改为裸 `from 'zod'`，不再有相对路径借位。
+#   历史上 sibling 位（plugins/agint-quality/node_modules/zod）与镜像位都是
+#   为相对借位铺的副本，裸引后由 Node 向上查找命中 bundle 依赖根，这两位不再
+#   需要，已从本脚本移除。
+#
+# bundle 自身的依赖根（<bundle>/node_modules/zod）。
+#
+# ⛔ 为什么必须有这一位：裸 `import { z } from 'zod'` 走 Node 的向上查找，
+#   查找的祖先链取决于 **bundle 实体装在哪**：
 #   · 旧部署位 profiles/web/node_modules/@agint/host/ → 祖先链含
 #     profiles/node_modules → 恰好命中那里的 zod（能用，但纯属位置巧合）；
 #   · 新部署位 $DSH_HOME/.agint-bundle/ → 祖先链只有 .agint-bundle 与 .dsh，
@@ -128,7 +123,7 @@ run() {
 
 # ── uninstall 路径 ───────────────────────────────────────────────────────────
 if [ "$UNINSTALL" = "1" ]; then
-  for d in "$DST" "$MIRROR" "$BUNDLE_ZOD"; do
+  for d in "$BUNDLE_ZOD"; do
     if [ ! -e "$d" ]; then
       log "no-op: $d 不存在"
       continue
@@ -143,10 +138,10 @@ if [ "$UNINSTALL" = "1" ]; then
   exit 0
 fi
 
-# ── 已就绪检查（三个位都齐才算就绪）─────────────────────────────────────────
-if [ -f "$DST/index.js" ] && [ -f "$DST/package.json" ] && [ -f "$MIRROR/index.js" ] && [ -f "$BUNDLE_ZOD/index.js" ]; then
-  ver=$(python3 -c "import json,sys; print(json.load(open('$(winpath "$DST/package.json")'))['version'])" 2>/dev/null || echo "?")
-  log "已就绪: $DST + 兼容位 + bundle 依赖根 (zod $ver)"
+# ── 已就绪检查（bundle 依赖根在位即就绪）───────────────────────────────────────
+if [ -f "$BUNDLE_ZOD/index.js" ] && [ -f "$BUNDLE_ZOD/package.json" ]; then
+  ver=$(python3 -c "import json,sys; print(json.load(open('$(winpath "$BUNDLE_ZOD/package.json")'))['version'])" 2>/dev/null || echo "?")
+  log "已就绪: bundle 依赖根 $BUNDLE_ZOD (zod $ver)"
   exit 0
 fi
 
@@ -161,10 +156,9 @@ fi
 #   5) ~/文档 / ~/下载 下的 zod 4+
 #   6) warn 并退出 1
 #
-# 为什么 1) 是首选：裸 `from 'zod'`（contract/eval/sandbox/report/policy 用）
-# 本来就由 Node 向上查找到 profile 的 node_modules/zod。这里再放一份同源拷贝，
-# 相对路径导入和裸导入命中的就是同一份 zod —— 不会出现两个 zod 实例，
-# 从而避免跨实例的 instanceof / schema 校验诡异失败。
+# 为什么 1) 是首选：裸 `from 'zod'` 由 Node 向上查找命中提升到 profile
+# node_modules 的 zod。这里放一份同源拷贝到 bundle 依赖根，避免出现两个 zod
+# 实例，从而避免跨实例的 instanceof / schema 校验诡异失败。
 # 附带好处：这条路径跨平台恒成立，不像 2)~4) 依赖 macOS 的 ~/{文档,projects} 布局
 # （Windows 上这些目录全不存在，导致 bootstrap 必然失败，见 2026-09-03）。
 find_local_zod() {
@@ -256,15 +250,11 @@ if [ -z "$SRC" ]; then
 
 修复方式（任选一）：
   1. AGINT_HOME 之外的任意项目跑一次 npm install zod@^4，bootstrap 下次会自动复用
-  2. 手动放置（三处都要，缺一处启动仍报错）：
+  2. 手动放置（bundle 依赖根一处即可）：
        cd /tmp && npm pack zod@^4 && tar -xzf zod-*.tgz && mv package zod
-       DSH_HOME=${DSH_HOME:-$HOME/.dsh}; P=${AGINT_PROFILE:-web}
-       mkdir -p "$DSH_HOME/.agint-bundle/plugins/agint-quality/node_modules" \
-                "$DSH_HOME/.agint-bundle/node_modules" \
-                "$DSH_HOME/profiles/$P/plugins/agint-quality/node_modules"
-       cp -r zod "$DSH_HOME/.agint-bundle/plugins/agint-quality/node_modules/"
+       DSH_HOME=${DSH_HOME:-$HOME/.dsh}
+       mkdir -p "$DSH_HOME/.agint-bundle/node_modules"
        cp -r zod "$DSH_HOME/.agint-bundle/node_modules/"
-       cp -r zod "$DSH_HOME/profiles/$P/plugins/agint-quality/node_modules/"
 
 为何不自动 npm install：dsh plugin 目录的 package.json 是 sparse
 （只有 peerDependencies，无 dependencies），npm 10 在这种场景下
@@ -303,14 +293,12 @@ place_zod() {
   log "✓ $label 就绪：$dst（zod $want）"
 }
 
-place_zod "$DST"        "主位（bundle 内 agint-quality，相对路径导入用）"
-place_zod "$MIRROR"     "兼容位（mirror，AGINT 自身代码 / preset tools 行用）"
-place_zod "$BUNDLE_ZOD" "bundle 依赖根（裸 import 'zod' 唯一解析入口）"
+place_zod "$BUNDLE_ZOD" "bundle 依赖根（裸 import 'zod' 解析入口）"
 
 if [ "$DRY_RUN" != "1" ]; then
-  for d in "$DST" "$MIRROR" "$BUNDLE_ZOD"; do
+  for d in "$BUNDLE_ZOD"; do
     [ -f "$d/index.js" ] || die "放置失败：$d/index.js 不存在"
   done
-  log "✓ 三位齐备（zod $src_ver）"
+  log "✓ bundle 依赖根就绪（zod $src_ver）"
 fi
 exit 0
