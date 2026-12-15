@@ -63,6 +63,17 @@ jobs:
             exit 1
           fi
 
+      - name: Auth check
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NPM_TOKEN}" ]]; then
+            echo "::error::缺 NPM_TOKEN。在仓库 Settings → Secrets and variables → Actions 里加。"
+            exit 1
+          fi
+          echo "npm user: $(npm whoami)"
+
       - name: Check if version already on npm
         id: exists
         env:
@@ -80,14 +91,6 @@ jobs:
       - name: Publish safety gate
         if: steps.exists.outputs.skip != 'true'
         run: node bin/check-publish-safety.mjs
-
-      - name: Auth check
-        if: steps.exists.outputs.skip != 'true'
-        run: |
-          if [[ -z "${NPM_TOKEN}" ]]; then
-            echo "::error::缺 NPM_TOKEN。在仓库 Settings → Secrets and variables → Actions 里加。"
-            exit 1
-          fi
 
       - name: Publish to npm
         if: steps.exists.outputs.skip != 'true'
