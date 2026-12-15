@@ -28,13 +28,23 @@
 
 ## 安装
 
-前置：Node.js ≥ 20 · python3 · dsh ≥ 0.1.7-rc.1（矩阵见 [`VERSION`](./VERSION)）· 目标 profile 已初始化。
+前置：Node.js ≥ 22（建议 24 LTS）· python3 · dsh 0.2.2 – 0.3.x（矩阵见 [`VERSION`](./VERSION)）· 目标 profile 已初始化。
 
 ```sh
 git clone https://github.com/Anmulzhao/DSH-AGINT.git ~/projects/AGINT
 cd ~/projects/AGINT
 ./install/install.sh --profile=web      # 装桌面 profile 写 --profile=desktop
 ```
+
+也可以从 npm 安装（包不自带 dsh，需先装好 dsh 并初始化目标 profile）：
+
+```sh
+npm i -g @agint/host
+agint init --profile=desktop            # 内部调用 install/install.sh，装完做注册断言
+agint verify                            # 只校验，不改文件
+```
+
+npm 安装需要 bash（Linux/macOS 自带；Windows 装 Git for Windows）与 python3。`agint init` 找不到 bash 时会打印手工步骤并以 2 退出。
 
 装完**必须重启目标 profile**。bundle 与 profile 层不热更新。卸载 `./install/uninstall.sh`。
 

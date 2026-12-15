@@ -23,8 +23,26 @@
     "skills"
   ],
   "engines": {
-    "node": "^24.22.3 || >=26.13.1",
+    "node": ">=22.0.0",
     "dsh": ">=0.2.2-0 <0.4.0"
+  },
+  "bin": {
+    "agint": "bin/lib/agint-init.mjs"
+  },
+  "dependencies": {
+    "zod": "^3.0.0 || ^4.0.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0",
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-storage-domain": {
+      "optional": true
+    }
   },
   "dsh": {
     "manifestVersion": 1,
@@ -43,6 +61,11 @@
     "patches/",
     "install/",
     "docs/specs/",
-    "bin/lib/"
+    "bin/lib/",
+    "bin/validate-env-config.mjs",
+    "profile-patches/",
+    "!**/*.bak-*",
+    "!**/*.bak",
+    "plugins/agint-family-panel/test/fixtures/"
   ]
 }

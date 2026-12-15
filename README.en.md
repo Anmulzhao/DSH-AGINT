@@ -28,13 +28,23 @@ These are repository-level facts. Version: first row of `VERSION`. Plugins: `nod
 
 ## Install
 
-Prerequisites: Node.js ≥ 20 · python3 · `dsh` ≥ 0.1.7-rc.1 (matrix in [`VERSION`](./VERSION)) · the target profile is initialized.
+Prerequisites: Node.js ≥ 22 (24 LTS recommended) · python3 · `dsh` 0.2.2 – 0.3.x (matrix in [`VERSION`](./VERSION)) · the target profile is initialized.
 
 ```sh
 git clone https://github.com/Anmulzhao/DSH-AGINT.git ~/projects/AGINT
 cd ~/projects/AGINT
 ./install/install.sh --profile=web      # web is the default; use --profile=desktop for the desktop profile
 ```
+
+You can also install from npm. The package does not bundle `dsh`: install and initialize `dsh` first.
+
+```sh
+npm i -g @agint/host
+agint init --profile=desktop            # runs install/install.sh, then asserts registration
+agint verify                            # checks only, writes nothing
+```
+
+The npm route needs bash (built in on Linux/macOS; install Git for Windows) and python3. `agint init` prints manual steps and exits 2 when bash is missing.
 
 After the install, **restart the target profile**. The bundle layer and the profile layer do not hot-reload. To remove AGINT, run `./install/uninstall.sh`.
 

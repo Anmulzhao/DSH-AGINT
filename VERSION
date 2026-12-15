@@ -37,8 +37,14 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 > `check-wiring` PASS（1014 个 lib 文件全同步，0 硬缺口）；`agint-dream` smoke PASS。
 > **未宣称**：宿主 App **未重启**，运行中的进程仍加载旧代码；重启后需按 install 输出三步复核
 > （profile 清单含 `@agint/host`、软链在位、stderr 无 `skipping profile bundle`）。
-> **版本门槛**：`engines.node` = `^24.22.3 || >=26.13.1`，本机系统 Node 22.23.2 仅够跑门禁，
-> 不满足 engines，npm 会 warn；宿主 Electron 自带运行时需同版本。
+> **版本门槛**：`engines.node` = `>=22.0.0`（2026-12-15 修订，见下条）。
+> **engines 修订（2026-12-15，0.34.0 未发布前）**：原值 `^24.22.3 || >=26.13.1` 有三个实际问题：
+> ① `^24` 只到 `<25`、`>=26` 从 26 起 ⇒ **Node 25 整条线是空洞**，23 也被排除；
+> ② 每出一个 Node 版本都要改一次，否则正常环境被 EBADENGINE 拦；
+> ③ npm 分发时 EBADENGINE 只 warn，噪声与真阻断混在一起。
+> 改为 `>=22.0.0`：22 是仍在维护的 LTS 下界（Node 20 已 EOL），上限开放，长期不用改。
+> 依据：宿主**真实运行时由 dsh / Electron 提供**，`engines.node` 只约束 CLI 与安装脚本；
+> 本机 Node 22.23.2 实测跑通门禁与安装。推荐 Node 24 LTS。宿主 Electron 运行时版本仍以 dsh 为准。
 > **旧镜像位已删**：`profiles/desktop/plugins/cordis.patch.yml`（52,202B/47 行，与 bundle 漂移）
 > 备份到 `_legacy/` 后删除；加载副本只剩 repo → `.agint-bundle` 两份。
 >

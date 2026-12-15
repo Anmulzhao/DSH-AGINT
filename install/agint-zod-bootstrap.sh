@@ -168,7 +168,29 @@ fi
 # 附带好处：这条路径跨平台恒成立，不像 2)~4) 依赖 macOS 的 ~/{文档,projects} 布局
 # （Windows 上这些目录全不存在，导致 bootstrap 必然失败，见 2026-09-03）。
 find_local_zod() {
-  local roots=(
+  # 2026-12-15 补源（npm 分发）：npm 会把依赖**提升**到安装根 node_modules，
+  #   实测 `npm i @agint/host` 后 zod 落在 <安装根>/node_modules/zod，
+  #   而 <包根>/node_modules/zod 为空。只认包内固定位会漏 ⇒ 先做两件事：
+  #     ① 显式 AGINT_ZOD_SRC（人工兜底）
+  #     ② 从包根**向上**找第一个 node_modules/zod（覆盖提升位；普通 git 部署
+  #        时向上找不到，随即回落到下面的固定候选，行为不变）
+  local boosted=""
+  if [ -n "${AGINT_ZOD_SRC:-}" ] && [ -f "$AGINT_ZOD_SRC/index.js" ]; then
+    boosted="$AGINT_ZOD_SRC"
+  else
+    local d="$AGINT_HOME"
+    while [ -n "$d" ] && [ "$d" != "/" ] && [ "$d" != "." ]; do
+      if [ -f "$d/node_modules/zod/index.js" ]; then boosted="$d/node_modules/zod"; break; fi
+      [ "$(dirname "$d")" = "$d" ] && break
+      d="$(dirname "$d")"
+    done
+  fi
+
+  local roots=()
+  [ -n "$boosted" ] && roots+=("$boosted")
+  roots+=(
+    # npm 未提升时（pnpm / 扁平化关闭）也在包内。
+    "$AGINT_HOME/node_modules/zod"
     "${DSH_HOME:-$HOME/.dsh}/profiles/node_modules/zod"
     "${DSH_HOME:-$HOME/.dsh}/profiles/$AGINT_PROFILE/node_modules/zod"
     "$HOME/文档/claude-projects/openclaw/node_modules/zod"

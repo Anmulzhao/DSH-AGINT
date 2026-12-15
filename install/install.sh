@@ -827,6 +827,32 @@ rewrite_preset_profile_refs
 # ⛔ Windows junction 必须先走 cmd rmdir（只摘链、不下钻）；rm -rf 对 MSYS 里的
 #   junction 行为不可靠，误下钻会删掉真包（10-06 事故教训）。
 # 返回 0 = 该路径已不存在。
+# ── 目录链接：junction 优先，symlink 由调用方兜底 ───────────────────────────
+# 2026-12-15 实测（Win11 + Git for Windows）：`cmd //c "mklink /J ..."` 在本机
+#   Git Bash 下报「文件名、目录名或卷标语法不正确」exit 1；`//J` 变体报
+#   Invalid switch。⇒ cmd 路线不可靠。PowerShell 的 New-Item -ItemType Junction
+#   稳定成功（LinkType=Junction，普通权限可建）。
+#
+# ⛔ 为什么必须修这一类：原来每处调用点都写成 cmd 失败 → `ln -s` 兜底，
+#   而 `ln -s <目录>` 在无符号链接特权时**退化为整份复制且 exit 0** ⇒ 日志写
+#   「已重建（symlink）」而实际是几百 MB 副本（2026-12-15 npm 安装实测：
+#   profiles/<p>/node_modules/@agint/host 变成实体目录）。副本会随升级漂移，
+#   卸载也难判定。
+#   统一收到这里：cmd（兼容别的机器）→ powershell → 返回 1 让调用方走 ln。
+make_dir_link() {
+  local link="$1" target="$2" wl wt
+  wl="$(cygpath -w "$link" 2>/dev/null || printf '%s' "$link")"
+  wt="$(cygpath -w "$target" 2>/dev/null || printf '%s' "$target")"
+  if command -v cmd >/dev/null 2>&1; then
+    cmd //c "mklink /J \"$wl\" \"$wt\"" >/dev/null 2>&1 && [ -e "$link" ] && return 0
+  fi
+  if command -v powershell >/dev/null 2>&1; then
+    powershell -NoProfile -Command "New-Item -ItemType Junction -Path '$wl' -Target '$wt' -ErrorAction Stop | Out-Null" >/dev/null 2>&1 \
+      && [ -e "$link" ] && return 0
+  fi
+  return 1
+}
+
 remove_module_entry() {
   local p="$1"
   [ -L "$p" ] || [ -e "$p" ] || return 0
@@ -870,17 +896,11 @@ ensure_preset_module_entry() {
     log "   [DRY] 建 preset 解析入口 $link → $target"
     return 0
   fi
-  if command -v cmd >/dev/null 2>&1; then
-    # Windows：junction（普通权限可建，symlink 需要管理员/开发者模式）
-    local wl wt
-    wl="$(cygpath -w "$link" 2>/dev/null || printf '%s' "$link")"
-    wt="$(cygpath -w "$target" 2>/dev/null || printf '%s' "$target")"
-    if cmd //c "mklink /J \"$wl\" \"$wt\"" >/dev/null 2>&1; then
-      log "   ✓ preset 解析入口已建立（junction）"
-      return 0
-    fi
+  if make_dir_link "$link" "$target"; then
+    log "   ✓ preset 解析入口已建立（junction）"
+    return 0
   fi
-  if ln -s "$target" "$link" 2>/dev/null; then
+  if ln -s "$target" "$link" 2>/dev/null && [ -e "$link" ]; then
     log "   ✓ preset 解析入口已建立（symlink）"
     return 0
   fi
@@ -927,16 +947,11 @@ ensure_bundle_module_entry() {
     return 0
   fi
   mkdir -p "$BUNDLE_DST/node_modules"
-  if command -v cmd >/dev/null 2>&1; then
-    local wl wt
-    wl="$(cygpath -w "$link" 2>/dev/null || printf '%s' "$link")"
-    wt="$(cygpath -w "$target" 2>/dev/null || printf '%s' "$target")"
-    if cmd //c "mklink /J \"$wl\" \"$wt\"" >/dev/null 2>&1; then
-      log "   ✓ bundle 解析入口已建立（junction）"
-      return 0
-    fi
+  if make_dir_link "$link" "$target"; then
+    log "   ✓ bundle 解析入口已建立（junction）"
+    return 0
   fi
-  if ln -s "$target" "$link" 2>/dev/null; then
+  if ln -s "$target" "$link" 2>/dev/null && [ -e "$link" ]; then
     log "   ✓ bundle 解析入口已建立（symlink）"
     return 0
   fi
@@ -1028,17 +1043,12 @@ ensure_mirror_module_entry() {
       fi
       [ -e "$link" ] && rm -rf "$link"
     fi
-    if command -v cmd >/dev/null 2>&1; then
-      local wl wt
-      wl="$(cygpath -w "$link" 2>/dev/null || printf '%s' "$link")"
-      wt="$(cygpath -w "$target/$name" 2>/dev/null || printf '%s' "$target/$name")"
-      if cmd //c "mklink /J \"$wl\" \"$wt\"" >/dev/null 2>&1; then
-        log "   ✓ mirror 位 $name 已重建（junction → 真包）"
-        rebuilt=$((rebuilt+1))
-        continue
-      fi
+    if make_dir_link "$link" "$target/$name"; then
+      log "   ✓ mirror 位 $name 已重建（junction → 真包）"
+      rebuilt=$((rebuilt+1))
+      continue
     fi
-    if ln -s "$target/$name" "$link" 2>/dev/null; then
+    if ln -s "$target/$name" "$link" 2>/dev/null && [ -e "$link" ]; then
       log "   ✓ mirror 位 $name 已重建（symlink → 真包）"
       rebuilt=$((rebuilt+1))
     else
@@ -1088,12 +1098,9 @@ ensure_mirror_module_entry() {
         rm -rf "$base"
       fi
       mkdir -p "$(dirname "$base")"
-      local wl wt
-      wl="$(cygpath -w "$base" 2>/dev/null || printf '%s' "$base")"
-      wt="$(cygpath -w "$target" 2>/dev/null || printf '%s' "$target")"
-      if cmd //c "mklink /J \"$wl\" \"$wt\"" >/dev/null 2>&1; then
+      if make_dir_link "$base" "$target"; then
         log "   ✓ mirror 位 @deepseek-ai 整链 → $target（306 个官方包，依赖树完整）"
-      elif ln -s "$target" "$base" 2>/dev/null; then
+      elif ln -s "$target" "$base" 2>/dev/null && [ -e "$base" ]; then
         log "   ✓ mirror 位 @deepseek-ai 整链（symlink）→ $target"
       else
         warn "mirror 位整链重建失败（$base → $target）—— preset 工具行可能 import 失败。"
@@ -1545,10 +1552,20 @@ ensure_bundle_link() {
   fi
   [ "$DRY_RUN" = "1" ] && { log "   [DRY] 建软链 $link → $target"; return 0; }
   mkdir -p "$(dirname "$link")"
+  # ⛔ 2026-12-15 修（npm 安装实测）：Git Bash 里 `ln -sfn <目录> <路径>` 在
+  #   没有符号链接特权时**退化为复制整棵目录**，且退出码 0 —— 日志照打
+  #   「软链已建立」，实际是两份实体。后果：升级后两处漂移、卸载难判定、
+  #   磁盘翻倍。⇒ 统一走 make_dir_link（cmd → powershell junction）。
+  if make_dir_link "$link" "$target"; then
+    log "   ✓ 软链已建立（junction：$link → $target）"
+    return 0
+  fi
   # -n：已存在同名链接时覆盖，不动实体目录
-  ln -sfn "$target" "$link" 2>/dev/null \
-    && log "   ✓ 软链已建立（$link → $target）" \
-    || warn "软链建立失败：$link → $target。dsh 会因解析不到 $BUNDLE_NAME 跳过整个 bundle。"
+  if ln -sfn "$target" "$link" 2>/dev/null && [ -e "$link" ]; then
+    log "   ✓ 软链已建立（$link → $target）"
+  else
+    warn "软链建立失败：$link → $target。dsh 会因解析不到 $BUNDLE_NAME 跳过整个 bundle。"
+  fi
 }
 
 # ── 3.7 写「安装到哪个 profile」事实文件 ─────────────────────────────────────
