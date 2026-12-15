@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 未发版（2026-12-15）— prop-watch 静默停跑：schema 漏声明 contentRoot
+
+**症状**：`cron_state` 里 `prop-watch` 自 `2026-12-15T03:20` 起每次 `lastResult=error`，
+`lastError` 为「未配置 agint-cron.config.propWatch」，而 `cordis.patch.yml` 明明写了
+`root / script / contentRoot / python / timeoutMs`，`.env` 三个 `AGINT_PROPWATCH_*` 也都有值。
+
+**根因**：`Config.propWatch` 的 zod 定义漏了 `contentRoot`。zod object 默认 strip 未声明键
+⇒ patch 里的 contentRoot 解析后消失 ⇒ job 的 `!cfg.contentRoot` 恒真 ⇒ 每次抛错。
+与 2026-10-19 `agentsSizeGuard` 漏声明是同一类洞（K134：配置写了、能力静默不可用）。
+
+**修法**：`lib/index.js` 的 `propWatch` schema 加 `contentRoot: z.string().min(1)`；
+新增回归 `test/prop-watch.test.mjs`「Config schema 保留 contentRoot」（`Config.parse`
+后该键必须仍在，钉住「schema 少一句、生产停跑」这一类）。已同步部署位
+`.agint-bundle/plugins` 与 `profiles/desktop/plugins`。
+
+**验证**：`node --test plugins/agint-cron/test/prop-watch.test.mjs` 11/11。
+
+**影响面**：只让 job 拿到本来就配好的值；不改 job 行为，不改 cordis.patch.yml。
+
 ## 未发版（2026-12-15）— 事件桥「每次触发都报失败」收口
 
 **缺陷**：`lib/index.js` 的桥包装写 `return runOne(job)`，而 `runOne` 在 `finally`

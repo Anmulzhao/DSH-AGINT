@@ -88,6 +88,23 @@ test('prop-watch：config 缺 contentRoot → 抛错（漏传会让脚本扫 0 �
   )
 })
 
+test('prop-watch：Config schema 保留 contentRoot（zod 会 strip 未声明键）', async () => {
+  // 根因回归（2026-12-15）：schema 漏声明 contentRoot 时，patch.yml 写得再全，
+  // 传到 job 的 config 里也没有这个键 ⇒ job 抛「未配置 propWatch」，而磁盘配置
+  // 明明完整。这条测试盯的就是「schema 少一句、生产静默停跑」这一类。
+  const { Config } = await import('../lib/index.js')
+  const parsed = Config.parse({
+    propWatch: {
+      root: 'D:/DSH/投资决策/决策系统',
+      script: 'D:/DSH/投资决策/决策系统/prop_watch.py',
+      contentRoot: 'D:/DSH/投资决策/决策内容',
+      python: ['py', '-3.14'],
+      timeoutMs: 300000,
+    },
+  })
+  assert.equal(parsed.propWatch.contentRoot, 'D:/DSH/投资决策/决策内容')
+})
+
 test('prop-watch：脚本跑通 → 返回摘要并标出观察出口', async () => {
   // 替换执行体：直接让 lib/prop-watch.js 返回成功结果。
   const mod = await import('../lib/prop-watch.js')
