@@ -83,6 +83,10 @@ Release 一发布，`.github/workflows/publish.yml` 自动跑三步：校验 tag
 
 前置：仓库 Settings → Secrets 配 `NPM_TOKEN`。用 granular token，范围只给 `@agint`，权限只给 publish。想免长期密钥，改用 OIDC trusted publishing，见 workflow 末尾注释。
 
+这个包**不走 staged publishing**（暂存审批）。发布前确认 npm 组织的 staged publishing 是关的。开着的时候 `npm publish` 只把版本送进暂存区，CLI 照样打印成功，但公众看不到，还得有人上网页点 Approve。CI 第 9 步会轮询 registry，5 分钟没上线就判红并提示这一点。
+
+另注：`granular token` 权限窄，`npm stage list` 和 `npm org ls` 会返回空或 403，看不到暂存条目。这是权限现象，不是没有暂存版本。
+
 ## 文档地图
 
 | 想看什么 | 去哪 |

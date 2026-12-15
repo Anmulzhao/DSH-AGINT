@@ -3,6 +3,8 @@ name: publish
 # 在 GitHub 发布 Release 时，把同一个版本发到 npm。
 # 触发：Release published（推荐）或手动 workflow_dispatch。
 # 前置：仓库 Secrets 里配 NPM_TOKEN（granular token，只给 @agint 范围 + publish 权限）。
+# 注意：npm 组织的 staged publishing 必须关闭。开着时 publish 只进暂存区，CLI 报成功但公众看不到，
+#       需维护者上网页批准；第 9 步会轮询 registry 并在 5 分钟后判红。
 # 免长期密钥的 OIDC 改法见文件末尾注释。
 
 on:

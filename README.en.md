@@ -83,6 +83,8 @@ When the Release is published, `.github/workflows/publish.yml` runs three steps:
 
 Prerequisite: add `NPM_TOKEN` in repository Settings → Secrets. Use a granular token scoped to `@agint` with publish permission only. To avoid a long-lived secret, switch to OIDC trusted publishing. The comments at the end of the workflow show the three edits.
 
+This package does **not** use staged publishing. Before a release, confirm the npm organization has staged publishing turned off. When it is on, `npm publish` only moves the version into the staging area. The CLI still reports success, but the public cannot see it, and a maintainer must click Approve on the web. Step 9 of the workflow polls the registry and fails after 5 minutes if the version never appears.
+
 ## Documentation map
 
 | What you want | Where to go |
