@@ -66,6 +66,8 @@
     "profile-patches/",
     "!**/*.bak-*",
     "!**/*.bak",
+    "!**/.tmp-test/**",
+    "!**/*.corrupt-*",
     "plugins/agint-family-panel/test/fixtures/"
   ]
 }
