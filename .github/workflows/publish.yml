@@ -98,6 +98,23 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public --tag latest
 
+      - name: Verify version is live on npm
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -uo pipefail
+          v="${{ steps.ver.outputs.version }}"
+          for i in $(seq 1 20); do
+            if npm view "@agint/host@${v}" version >/dev/null 2>&1; then
+              echo "::notice::@agint/host@${v} 已可见"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::@agint/host@${v} 5 分钟内未出现在 registry。若该组织开了 staged publishing，需维护者在 npmjs.com 手动批准。"
+          exit 1
+
 # 换成 OIDC trusted publishing（免长期密钥）：
 #   1. npmjs.com 包页 → Settings → Trusted Publisher → GitHub Actions，
 #      填 owner=Anmulzhao、repo=DSH-AGINT、workflow=publish.yml
