@@ -70,6 +70,19 @@ After you change a plugin, run four steps in order:
 
 The other self-checks (manifest / tool schema / memory layer / local-state write-back) carry their own usage notes in the scripts under `bin/`.
 
+## Release
+
+Do it in order:
+
+1. Bump `version` in `package.json`.
+2. Write what changed in the `## 当前` section of `VERSION`.
+3. Commit and push `main`.
+4. Create a GitHub Release. Use tag `v<version>`, for example `v0.34.1`.
+
+When the Release is published, `.github/workflows/publish.yml` runs three steps: check the tag against `package.json` → run `bin/check-publish-safety.mjs` → `npm publish --access public --tag latest`.
+
+Prerequisite: add `NPM_TOKEN` in repository Settings → Secrets. Use a granular token scoped to `@agint` with publish permission only. To avoid a long-lived secret, switch to OIDC trusted publishing. The comments at the end of the workflow show the three edits.
+
 ## Documentation map
 
 | What you want | Where to go |

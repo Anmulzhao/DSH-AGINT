@@ -70,6 +70,19 @@ npm 安装需要 bash（Linux/macOS 自带；Windows 装 Git for Windows）与 p
 
 其余自检（manifest / tool schema / 记忆层 / 本机实况回写）用法见 `bin/` 下脚本。
 
+## 发版
+
+一步步做：
+
+1. 改 `package.json` 的 `version`。
+2. 在 `VERSION` 的 `## 当前` 段写这版改了什么。
+3. 提交，推 `main`。
+4. 在 GitHub 建 Release，tag 用 `v<版本>`，例如 `v0.34.1`。
+
+Release 一发布，`.github/workflows/publish.yml` 自动跑三步：校验 tag 与 `package.json` 一致 → 跑 `bin/check-publish-safety.mjs` → `npm publish --access public --tag latest`。
+
+前置：仓库 Settings → Secrets 配 `NPM_TOKEN`。用 granular token，范围只给 `@agint`，权限只给 publish。想免长期密钥，改用 OIDC trusted publishing，见 workflow 末尾注释。
+
 ## 文档地图
 
 | 想看什么 | 去哪 |
