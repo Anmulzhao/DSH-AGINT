@@ -59,6 +59,9 @@ test('订阅覆盖全部主题，且每条都有独立 metric key', () => {
       // 2026-11-19：observe 编排事件（check-wiring 唯一硬缺口 NO_SUBSCRIBER，生产已 2 条）
       'abtest.observe',
       'abtest.started',
+      // 2026-12-13 起就漏登记（key 已有、期望列表没有）⇒ 本文件长期红。
+      // 顺手补齐：期望列表必须与 COUNTER_METRIC_KEYS 同源，否则回归防线失真。
+      'curator.run-failed',
       'input.signal.host.domain-changed',
       // 2026-11-11：宿主 subagent 边界事件（生产已有 40/35 条却零订阅方）
       'input.signal.host.subagent-end',
@@ -67,6 +70,8 @@ test('订阅覆盖全部主题，且每条都有独立 metric key', () => {
       'input.signal.host.workflow-phase',
       'quality.contract.violated',
       'rules.changed',
+      // 2026-12-16：存储回收运行（storage-prune-weekly 发布）
+      'storage.prune.ran',
       'wiki.updated',
     ],
   );
