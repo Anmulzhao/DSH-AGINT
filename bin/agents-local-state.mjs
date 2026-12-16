@@ -38,7 +38,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, existsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findHostAppAsar } from './asar-read.mjs';
 
@@ -231,14 +231,20 @@ function renderLocal(p) {
       : `${p.cronJobs.length} 个 job，${cronBad.length} 个异常：`
         + cronBad.map((j) => `${j.name} ⚠️${j.lastResult}（${cronFmt(j.lastRunAt)}）`).join('、');
 
-  // 2026-12-13：宿主 Electron 不在默认安装基（本机是 D:\Programs\...），
+  // 2026-12-13：宿主 Electron 不在默认安装基（本机是某盘符下的 Programs），
   // AGENTS.local.md 又整份重写 ⇒ 手工写的 hostAppAsar 会被安装冲掉，
   // check-dsh-compat 的判据随即回落到仓内副本（假绿风险）。生成时自查并写入。
+  // 2026-12-16：改成按盘符推导（不再写死盘符字面量，机器私有路径不入库）；
+  // 需要额外目录用 AGINT_HOST_APP_BASES（路径分隔符分隔）。
+  const extraBases = [
+    ...(process.env.AGINT_HOST_APP_BASES || '').split(delimiter).map((s) => s.trim()).filter(Boolean),
+    ...(process.platform === 'win32'
+      ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\Programs`)
+      : []),
+  ];
   const hostAsar = findHostAppAsar({
     repoRoot: REPO_ROOT,
-    // 本机实测：DeepSeek Harness 装在 D:\Programs（不在 Program Files）。
-    // 只在这里显式补扫，避免污染 asar-read 的既有判据与它的阴性对照测试。
-    extraBases: ['D:\\Programs', 'C:\\Programs', 'E:\\Programs'],
+    extraBases,
   });
 
   return [

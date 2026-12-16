@@ -374,7 +374,11 @@
             # 没有入口在执行它（决策系统侧登记为 CF-39）。
             # ⛔ 同样必须走 !!js 单行标量（多行块集合会让整份 patch 解析失败 ⇒ dsh 静默
             #   跳过整个 @agint/host ⇒ 智进消失）。⛔ 未配 ⇒ job 抛错不静默 skip（K134）。
-            propWatch: !!js "({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, contentRoot: process.env.AGINT_PROPWATCH_CONTENT, python: ['py', '-3.14'], timeoutMs: 300000})"
+            # ⛔ 2026-12-16：三项 env 任一缺失时必须求值为 undefined，不能交 {root:undefined,...}。
+            #   cordis 配置校验在 apply 前跑 zod：缺失键按 z.string().min(1) 报 ValidationError
+            #   ⇒ 整个 agint-cron 条目 did not activate（无 cron、无事件桥，日志只留一行 warning）。
+            #   未配的机器（无决策系统的 Linux）应让插件起、仅 prop-watch job 运行期报未配置。
+            propWatch: !!js "(process.env.AGINT_PROPWATCH_ROOT && process.env.AGINT_PROPWATCH_SCRIPT && process.env.AGINT_PROPWATCH_CONTENT) ? ({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, contentRoot: process.env.AGINT_PROPWATCH_CONTENT, python: ['py', '-3.14'], timeoutMs: 300000}) : undefined"
 
 
         # agint-self-model: read-only observer v0.7.1. Capability map

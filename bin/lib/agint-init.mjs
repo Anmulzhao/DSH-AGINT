@@ -271,11 +271,16 @@ function findBash() {
   if (process.env.AGINT_BASH && existsSync(process.env.AGINT_BASH)) return process.env.AGINT_BASH;
   const candidates = [];
   if (process.platform === 'win32') {
-    candidates.push(
-      'C:\\Program Files\\Git\\bin\\bash.exe',
-      'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
-      'C:\\Program Files\\Git\\usr\\bin\\bash.exe',
-    );
+    // 从 Program Files 环境变量推导，不写死盘符/目录字面量（机器私有路径不入库）
+    const roots = [...new Set([
+      process.env.ProgramFiles,
+      process.env['ProgramFiles(x86)'],
+      process.env.ProgramW6432,
+    ].filter(Boolean))];
+    for (const r of roots) {
+      candidates.push(join(r, 'Git', 'bin', 'bash.exe'));
+      candidates.push(join(r, 'Git', 'usr', 'bin', 'bash.exe'));
+    }
   }
   for (const p of candidates) if (existsSync(p)) return p;
   const probe = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['bash'], { encoding: 'utf8' });
@@ -291,7 +296,7 @@ const bash = findBash();
 if (!bash) {
   fail('[agint] ✗ 找不到 bash —— install/install.sh 需要它。');
   fail('  Windows：装 Git for Windows（https://git-scm.com/download/win），或用 AGINT_BASH=<bash 路径> 指定。');
-  fail('  已有 bash 仍报错：确认不是 WSL 的 C:\\Windows\\System32\\bash.exe。');
+  fail('  已有 bash 仍报错：确认不是 WSL 的 System32\\bash.exe。');
   fail('');
   fail('  手工安装退路（任一可用）：');
   fail(`    git clone https://github.com/Anmulzhao/DSH-AGINT.git`);

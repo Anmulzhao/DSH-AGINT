@@ -88,6 +88,13 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 > `engines.node` 与宿主对齐；Node 25 空洞是宿主自身不支持的版本，不是误伤。
 > 另修 `agents-local-state.mjs` 在仓库有宿主未部署插件（如新 `agint-cua-guard`）时
 > `h.hash` 空引用崩溃。
+> **agint-cron 停活修复（2026-12-16）**：`cordis.patch.yml` 的 `propWatch` 原先恒返回
+> `{root:undefined,...}`；`AGINT_PROPWATCH_*` 未配的机器（无决策系统的 Linux）上
+> zod 校验失败 ⇒ 整个 agint-cron 条目 `did not activate`（无 cron、无事件桥，stdout 无红，
+> 仅 stderr 一行 warning）。改为三项 env 齐备才构造对象、否则 undefined（schema 本就
+> `.nullish()`），插件正常激活，仅 `prop-watch` job 运行期按 K134 报未配置。
+> **机器硬编码路径 5→0**：`agents-local-state` 的 `D:\Programs` 改按盘符推导 + `AGINT_HOST_APP_BASES`，
+> `agint-init.mjs` 的 Git Bash 路径改从 `ProgramFiles` 环境变量推导 ⇒ `plugin-check` 全局门禁转 GREEN。
 > **旧镜像位已删**：`profiles/desktop/plugins/cordis.patch.yml`（52,202B/47 行，与 bundle 漂移）
 > 备份到 `_legacy/` 后删除；加载副本只剩 repo → `.agint-bundle` 两份。
 >
