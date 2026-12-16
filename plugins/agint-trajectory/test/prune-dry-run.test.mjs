@@ -111,3 +111,35 @@ t('条数超限也产生候选（不只按时间）', async () => {
   assert.ok(table.store.has('c') && table.store.has('b'), '保留最新');
   assert.ok(!table.store.has('a'));
 });
+
+t('字节超限同样从最旧删起（不给「最后一条顶破上限」留口子）', async () => {
+  const now = Date.now();
+  // 每行 100B，上限 250B ⇒ 只留最新两条（200B），最旧的 a 被删
+  const rows = [traj('a', now - 3 * DAY), traj('b', now - 2 * DAY), traj('c', now - DAY)];
+  const table = fakeTable(rows);
+
+  const r = await pruneRows({
+    table: tableOf(table),
+    cfg: { ...cfg, maxCount: 10, maxBytes: 250 },
+    opts: { dryRun: false },
+  });
+
+  assert.equal(r.removed, 1);
+  assert.ok(table.store.has('c') && table.store.has('b'), '保留最新两条');
+  assert.ok(!table.store.has('a'), '删最旧，不是删最新');
+});
+
+t('单条轨迹自身超字节上限时不许把自己删空（保留最新优先于上限）', async () => {
+  const now = Date.now();
+  const rows = [traj('huge', now - DAY, { bytes: 10 * 1024 * 1024 })];
+  const table = fakeTable(rows);
+
+  const r = await pruneRows({
+    table: tableOf(table),
+    cfg: { ...cfg, maxCount: 10, maxBytes: 1024 },
+    opts: { dryRun: false },
+  });
+
+  assert.equal(r.removed, 0);
+  assert.ok(table.store.has('huge'), '唯一且最新的轨迹必须留下，否则上限把库删空');
+});

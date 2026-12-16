@@ -45,6 +45,8 @@ test('dry-run：removed/freedBytes 恒 0，候选进 would*', async () => {
     assert.equal(r.freedBytes, 0, '演练不许报「已释放」');
     assert.equal(r.wouldRemove, 1, '候选行数要在 wouldRemove');
     assert.equal(r.wouldFreeBytes > 0, true);
+    assert.equal(r.rolled, 0, '演练没写 rollup，不许报「已聚合」');
+    assert.equal(r.wouldRoll, 1, '候选 rollup 条数进 wouldRoll');
     assert.equal(await readFile(f.jsonlPath, 'utf8'), f.text, '演练不许改明细');
   } finally {
     await rm(f.dir, { recursive: true, force: true });
@@ -62,6 +64,8 @@ test('apply：removed/freedBytes 才有值，would* 归 0', async () => {
     assert.equal(r.wouldRemove, 0);
     assert.equal(r.wouldFreeBytes, 0);
     assert.equal(r.freedBytes > 0, true);
+    assert.equal(r.rolled, 1, 'apply 才报已聚合');
+    assert.equal(r.wouldRoll, 0);
   } finally {
     await rm(f.dir, { recursive: true, force: true });
   }

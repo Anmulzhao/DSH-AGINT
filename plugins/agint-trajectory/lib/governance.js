@@ -69,6 +69,14 @@ export async function computeStats(args = {}) {
  * 会计口径（与 storage-prune 各域统一）：dry-run 下 removed 恒 0、候选数进
  * wouldRemove，freedBytes 恒 0、预计释放进 wouldFreeBytes —— 「将删」不许写成「已删」。
  *
+ * 删除方向（2026-12-16 修正）：
+ *   ① 先删**超期**行（startedAt 早于 cutoff）；
+ *   ② 幸存者按时间**从新到旧**占配额，直到条数 / 字节到达上限；
+ *   ③ 超出配额的**从最旧开始**删。
+ *   ⛔ 曾经的实现按升序累加、一撞上限就把**后续（更新）**的行全删掉 ——
+ *   3 条轨迹 maxCount=2 会留下 [a,b] 删掉最新的 c，与本文档、service 用例名
+ *   「保留最新」以及 storage-guard 的「删最旧」叙事全部相反。方向必须只有一份口径。
+ *
  * @returns {Promise<{removed:number, wouldRemove:number, freedBytes:number,
  *   wouldFreeBytes:number, kept:number, dryRun:boolean,
  *   maxAgeDays:number, maxCount:number, maxBytes:number}>}
@@ -94,25 +102,41 @@ export async function pruneRows(args = {}) {
 
   let keptCount = pinned.length;
   let keptBytes = pinned.reduce((a, r) => a + (r.row.bytes ?? 0), 0);
+
+  // ① 先按保留期分桶：超期行无条件进候选（升序 ⇒ 候选里天然从旧到新）。
+  const expired = [];
+  const survivors = [];
+  for (const item of removable) {
+    if (Date.parse(item.row.startedAt) < cutoff) expired.push(item);
+    else survivors.push(item);
+  }
+
+  // ② 幸存者从**最新**往旧占配额：先占满的是最新的，超预算的必然更旧。
+  //    字节判定用「加上这条会不会超」（>），而不是原来「已经超了才停」——
+  //    后者会让最后一条把总量顶到上限之上，上限形同虚设。
+  //    唯一豁免：最新的那条即便自身超字节上限也必须留，否则「保留最新」会
+  //    退化成「全删」（单条 100MB 轨迹撞 64MB 上限就是全库清空）。
+  const overflow = [];
+  let keptFromSurvivors = 0;
+  for (let i = survivors.length - 1; i >= 0; i--) {
+    const size = survivors[i].row.bytes ?? 0;
+    const overCount = keptCount >= maxCount;
+    const overBytes = keptFromSurvivors > 0 && keptBytes + size > maxBytes;
+    if (overCount || overBytes) {
+      overflow.push(survivors[i]);
+      continue;
+    }
+    keptCount++;
+    keptBytes += size;
+    keptFromSurvivors++;
+  }
+  // ③ 删除顺序：先超期（旧→新），再超配额（旧→新）。
+  const victims = [...expired, ...overflow.reverse()];
+
   const removed = [];
   let freedBytes = 0;
-
-  for (const { key, row } of removable) {
-    const expired = Date.parse(row.startedAt) < cutoff;
-    const overCount = keptCount >= maxCount;
-    const overBytes = keptBytes >= maxBytes;
-    if (!expired && !overCount && !overBytes) {
-      keptCount++;
-      keptBytes += row.bytes ?? 0;
-      continue;
-    }
-    if (dryRun) {
-      // 只记账不删：kept 语义在 dry-run 下表示「不删的话会留下多少」
-      removed.push(key);
-      freedBytes += row.bytes ?? 0;
-      continue;
-    }
-    await t.delete(key);
+  for (const { key, row } of victims) {
+    if (!dryRun) await t.delete(key);
     removed.push(key);
     freedBytes += row.bytes ?? 0;
   }
