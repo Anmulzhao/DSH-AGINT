@@ -40,8 +40,7 @@ const flag = (name) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 
-// ── 载入样本 ───────────────────────────────────────────────────────────────
-
+// 载入样本
 function defaultStore() {
   const home = process.env.AGINT_DATA_HOME || process.env.DSH_HOME || '';
   return home ? join(home, 'storages', 'agint_aesthetic_oracle.json') : '';
@@ -102,7 +101,7 @@ try {
   process.exit(2);
 }
 
-// ── 公式复算自检：本脚本的「参数化扣分」必须与 scoring.js 完全一致 ─────────
+// 公式复算自检：本脚本的「参数化扣分」必须与 scoring.js 完全一致
 //
 // 为什么要自检：拟合器必须能把阈值/权重当**变量**扫，而 scoring.js 的
 // dimDeduction 读的是模块常量。抄一份参数化版本就有漂移风险 —— 漂移了还谈
@@ -137,8 +136,7 @@ function selfCheck() {
 }
 selfCheck();
 
-// ── 基本统计 ───────────────────────────────────────────────────────────────
-
+// 基本统计
 const isoWeek = (ts) => {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return '';
@@ -166,7 +164,7 @@ const weekly = weeklyDedup(samples);
 const annotatedVerdict = weekly.filter((s) => s.humanVerdict !== null);
 const annotatedOverall = weekly.filter((s) => s.humanOverall === 'better' || s.humanOverall === 'worse');
 
-// ── --candidate：本周标注候选（提案「标注采集面」·2026-11-03）────────────────
+// --candidate：本周标注候选（提案「标注采集面」·2026-11-03）
 //
 // 为什么单列一个模式：--worksheet 是「全量待标注清单」（补历史用），
 // --candidate 是**每周一的例行采集面** —— cron 只出候选文件，不写标注。
@@ -241,8 +239,7 @@ if (silentDims.length) {
   console.log(`  ⚠ 机器从不判为最丑的维：${silentDims.join(' / ')} ⇒ 这些维的阈值当前 **unidentifiable**`);
 }
 
-// ── --worksheet：待标注清单 ────────────────────────────────────────────────
-
+// --worksheet：待标注清单
 if (argv.includes('--worksheet')) {
   console.log('');
   console.log('【待标注清单】每周一行；humanVerdict 填“这周你实际动手处理的最丑维”。');
@@ -276,8 +273,7 @@ if (argv.includes('--worksheet')) {
   process.exit(0);
 }
 
-// ── 一、阈值拟合（目标函数 = Q2 归因吻合度）────────────────────────────────
-
+// 一、阈值拟合（目标函数 = Q2 归因吻合度）
 const NOISE_GRID = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5];
 const CONF_GRID = [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9];
 const RED_GRID = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1];
@@ -365,8 +361,7 @@ if (annotatedVerdict.length === 0) {
   console.log(`    BLOAT_SATURATION / BLOAT_BUDGET_PER_SKILL_BYTES  ⛔ unidentifiable —— 机器从未判 bloat 为最丑，本条不拟合`);
 }
 
-// ── 二、权重拟合（目标函数 = 总分变化方向 ↔ 人工整体感知）──────────────────
-
+// 二、权重拟合（目标函数 = 总分变化方向 ↔ 人工整体感知）
 /** 参数化总分（与 scoring.js computeAestheticScore 同式：按可用维权重归一）。 */
 function scoreWith(composites, W) {
   let sumDed = 0;

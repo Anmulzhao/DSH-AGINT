@@ -48,16 +48,12 @@ export function evaluateSkill({ skill, config, nowMs }) {
     ...extra,
   });
 
-  // ── 保护 1：pinned ──────────────────────────────────────────────────
   if (from === 'pinned') return keep('pinned：人工固定，不参与任何自动转换');
 
-  // ── archived 不自动恢复（设计稿：避免 archive/unarchive 抖动）─────────
   if (from === 'archived') return keep('archived：不自动恢复，需人工 unarchive');
 
-  // ── 保护 2：protected ───────────────────────────────────────────────
   if (skill.protected === true) return keep('protected：受保护内置技能，不参与自动转换');
 
-  // ── 非本地管理的技能（bundled/hub/external）只读不碰（P0-2 §1.3）─────
   if (!MANAGED_SOURCES.includes(skill.source ?? 'manual')) {
     return keep(`source=${skill.source}：非 AGINT 管理的技能，不参与策展`);
   }
@@ -65,7 +61,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
   const { days, basis } = daysSinceUseOf(skill, nowMs);
   const useCount = skill.usage?.useCount ?? 0;
 
-  // ── 保护 4：新技能保护期（P0-2 §7.2 规则 4）──────────────────────────
   const ageDays = ageInDays(skill.createdAt, nowMs);
   const protectionDays = config.new_skill_protection_days ?? 14;
   if (useCount === 0 && ageDays !== null && ageDays < protectionDays) {
@@ -76,7 +71,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     };
   }
 
-  // ── Sprint 15：质量加速规则（P0-2 §7.2，纯判定，见 quality.js）────────
   const qr = qualityRules(skill, config);
   if (qr.reviewSuggested) {
     return {
@@ -112,7 +106,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     return keep(`质量加速 archive 未达阈值：${Math.floor(days)} 天 < quality_archive_after_days(${config.quality_archive_after_days ?? 60})（${qr.reason}）`);
   }
 
-  // ── Sprint 15：质量下降标记（P0-2 §3.2）──────────────────────────────
   // active/stale + 质量下降（成功率连续 2 周降>10% 或 HARM 连续 2 次<0）
   // → quality_declining（规则 1/2/3 已优先处理，这里只处理纯质量下降标记）
   const qualityDeclining = skill.quality?.qualityState === 'declining';
@@ -124,7 +117,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     };
   }
 
-  // ── quality_declining 状态处理 ───────────────────────────────────────
   if (from === 'quality_declining') {
     // 最近 7 天有使用 + 质量恢复 → 回到 active
     if (days < (config.reactivate_within_days ?? 7) && qualityDeclining === false) {
@@ -157,7 +149,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     return keep(`质量下降：${Math.floor(days)} 天未用 < ${threshold} 天，继续观察`);
   }
 
-  // ── 转换 1：stale + 最近 7 天有使用 → reactivate ──────────────────────
   if (from === 'stale' && days < (config.reactivate_within_days ?? 7)) {
     return {
       from, to: 'active', action: 'reactivate',
@@ -166,7 +157,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     };
   }
 
-  // ── 转换 2：stale + ≥90 天未用 → archive ─────────────────────────────
   if (from === 'stale' && days >= (config.archive_after_days ?? 90)) {
     // 保护 3：cron-referenced 不归档（但可 stale）
     if (skill.cronReferenced === true && config.cron_referenced_protection !== false) {
@@ -183,7 +173,6 @@ export function evaluateSkill({ skill, config, nowMs }) {
     };
   }
 
-  // ── 转换 3：active + ≥30 天未用 → stale ──────────────────────────────
   // 注意：即使 days 已超过 archive 阈值，active 也**一次只走一步**（active→stale）。
   // 安全 > 效率：让陈旧技能先被"看见"一周（进 stale 列表 + 事件），下周才归档。
   if (from === 'active' && days >= (config.stale_after_days ?? 30)) {
@@ -219,8 +208,6 @@ export function evaluateAll(skills, { config, nowMs }) {
     kept: pick('keep'),
   };
 }
-
-// ── helper ───────────────────────────────────────────────────────────────
 
 /**
  * 未使用天数。无使用数据时以技能创建时间（SKILL.md birthtime）为基准——

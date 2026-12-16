@@ -36,7 +36,6 @@ const AGINT_ROOT = resolve(__dirname, '..');
 // Windows ESM loader needs file:// URLs for dynamic import()
 const AGINT_URL = pathToFileURL(AGINT_ROOT).href;
 
-// ── 解析 CLI 参数 ──────────────────────────────────────────────
 const args = Object.fromEntries(
   process.argv.slice(2)
     .filter((a) => a.startsWith('--'))
@@ -51,7 +50,6 @@ const passed = args['passed'] !== undefined ? Number(args['passed']) : 12;
 const total = args['total'] !== undefined ? Number(args['total']) : 12;
 const channel = args['channel'] ?? 'mount';
 
-// ── 临时 reviews root + mock storage ───────────────────────────
 const root = await mkdtemp(join(tmpdir(), 'agint-evolve-run-'));
 const tables = new Map();
 
@@ -85,7 +83,6 @@ const ctx = {
   setInterval() { return { dispose() {} }; },
 };
 
-// ── 真 plugin apply ────────────────────────────────────────────
 const { apply } = await import(`${AGINT_URL}/plugins/agint-evolve/lib/index.js`);
 apply(ctx, { root });
 const evo = ctx.get('agint.evolve');
@@ -94,7 +91,6 @@ if (!evo) {
   process.exit(1);
 }
 
-// ── 1) 写一行 baseline_history ─────────────────────────────────
 const recorded = await evo.recordBaselineRun({
   channel,
   passRate,
@@ -111,14 +107,12 @@ console.log(`  frozen       ${recorded.frozen}`);
 console.log(`  source       ${recorded.source}`);
 console.log(`  ranAt        ${recorded.ranAt}`);
 
-// ── 2) baselineGate 读回 ───────────────────────────────────────
 const gate = await evo.baselineGate(channel);
 console.log('\n[baselineGate readback]\n');
 console.log(`  frozen       ${gate.frozen}`);
 console.log(`  lastRunAt    ${gate.lastRunAt}`);
 console.log(`  source       ${gate.source}`);
 
-// ── 3) 一致性检查 ──────────────────────────────────────────────
 const consistencyOk =
   gate.frozen === recorded.frozen &&
   gate.lastRunAt === recorded.ranAt;
@@ -129,7 +123,6 @@ if (!consistencyOk) {
   process.exit(1);
 }
 
-// ── 4) listBaselineHistory 倒序表 ──────────────────────────────
 const history = await evo.listBaselineHistory({ channel });
 console.log(`\n[baseline_history] channel=${channel} 行数=${history.length}\n`);
 console.log(`${'ranAt'.padEnd(28)} ${'passRate'.padStart(9)} ${'passed/total'.padStart(13)}  frozen  source`);
@@ -142,11 +135,9 @@ for (const r of history) {
 }
 console.log('─'.repeat(80));
 
-// ── 5) 持久化检查：mock storage tables 已写入 ──────────────────
 const tableSize = ctx._tables.get('baseline_history')?.size ?? 0;
 console.log(`\n[storage] baseline_history 行数 = ${tableSize}`);
 
-// ── 清理 ────────────────────────────────────────────────────────
 await rm(root, { recursive: true, force: true });
 
 console.log(`\n[summary] PASS — wrote 1 baseline_history row, baselineGate readback consistent`);

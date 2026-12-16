@@ -61,8 +61,6 @@ const spec = defineDomain({
   },
 });
 
-// ── 上限检查（guard_log 滚动清理；insights 只增不改仅 warn）───────────────
-
 const TABLE_TO_LIMIT_KEY = Object.freeze({
   insights: 'INSIGHTS',
   guard_log: 'GUARD_LOG',
@@ -100,8 +98,6 @@ async function pruneOldest(t, tableName) {
   }
   return removed;
 }
-
-// ── pack：业务字段 → storage record（补 metadata，产出新对象）────────────
 
 /** 洞察 id：ins_<date>_<8 位 hash>（设计稿 §3.1） */
 function insightId(content, extractedAt) {

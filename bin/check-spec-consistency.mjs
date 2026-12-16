@@ -57,14 +57,12 @@ try {
 
 const specs = index.specs ?? [];
 
-// ── 磁盘上的规范文件 ────────────────────────────────────────────────────────
 const onDisk = existsSync(SPECS_DIR)
   ? readdirSync(SPECS_DIR)
       .filter((f) => /\.(md|json)$/.test(f) && !NON_SPEC_FILES.has(f))
       .sort()
   : [];
 
-// ── ① 悬空引用 + ② 孤儿规范 ─────────────────────────────────────────────────
 const indexedFiles = new Set();
 for (const s of specs) {
   for (const f of s.files ?? []) {
@@ -80,7 +78,6 @@ for (const f of onDisk) {
   }
 }
 
-// ── ③ hash 失真 ────────────────────────────────────────────────────────────
 // 判据从生成器 import，保证两处口径同源（K110：不要有两份同义实现）
 const { computeSpecHashes } = await import('./lib/spec-hash.mjs');
 const freshHashes = computeSpecHashes(SPECS_DIR);
@@ -96,7 +93,6 @@ for (const s of specs) {
   }
 }
 
-// ── ④ 状态虚报 ─────────────────────────────────────────────────────────────
 for (const s of specs) {
   if (!STATUS_VALUES.has(s.status)) {
     err(`④ 状态非法：${s.id}.status = ${JSON.stringify(s.status)}，枚举 ${[...STATUS_VALUES].join('/')}`);
@@ -123,7 +119,6 @@ for (const s of specs) {
   }
 }
 
-// ── 交叉检查：已识别未落地的 spec 不该同时出现在 specs[] ────────────────────
 const pendingIds = new Set((index.pendingSpecs ?? []).map((p) => p.id));
 for (const s of specs) {
   if (pendingIds.has(s.id)) {
@@ -134,7 +129,6 @@ for (const s of specs) {
   }
 }
 
-// ── 兼容矩阵：每份已落地 spec 都必须有升级策略 ──────────────────────────────
 if (existsSync(MATRIX_PATH)) {
   let matrix;
   try {
@@ -164,7 +158,6 @@ if (existsSync(MATRIX_PATH)) {
   warn(`docs/specs/compatibility-matrix.json 不存在 —— 升级策略无声明载体（Phase 3 组 1-A 交付物）`);
 }
 
-// ── L0 frozen 不变量：不得被 spec 重定义 ────────────────────────────────────
 const L0_PATH = join(REPO_ROOT, 'docs', 'l0-frozen-baseline.json');
 if (existsSync(L0_PATH)) {
   const l0 = JSON.parse(readFileSync(L0_PATH, 'utf8'));
@@ -177,7 +170,6 @@ if (existsSync(L0_PATH)) {
   warn('docs/l0-frozen-baseline.json 不存在 —— 无法校验「spec 不得重定义 L0-frozen 字段」这条不变量');
 }
 
-// ── 输出 ────────────────────────────────────────────────────────────────────
 console.log('[check-spec-consistency] 协议一致性检查');
 console.log(`  规范 ${specs.length} 份 · 磁盘文件 ${onDisk.length} 个 · 已识别未落地 ${pendingIds.size} 份`);
 

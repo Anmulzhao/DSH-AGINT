@@ -63,8 +63,6 @@ function draftWith(modelScope, body = '## 步骤\n\n1. x') {
   };
 }
 
-// ── 基本形态 ────────────────────────────────────────────────────────────
-
 test('renderSkillMd：草稿带 modelScope → 输出 model-scope / verified-on / note', () => {
   const md = renderSkillMd(draftWith(scopeOf('MiniMax-M3.1-Flash-Preview')));
   assert.match(md, /^model-scope: observed$/m);
@@ -90,8 +88,6 @@ test('renderSkillMd：unknown 归属 → 显式 unknown + 空清单 + 说明', (
   assert.match(md, /^verified-on: \[\]$/m);
   assert.match(md, /未经任何模型验证/);
 });
-
-// ── 往返：YAML 必须解析得回来 ──────────────────────────────────────────
 
 maybe('renderSkillMd：产出能被宿主同款 YAML 解析器接受（正常值）', () => {
   const md = renderSkillMd(draftWith(scopeOf('MiniMax-M3.1-Flash-Preview')));
@@ -154,8 +150,6 @@ maybe('renderSkillMd：verified-on-note 始终是字符串（不因文案含数�
   }
 });
 
-// ── manifest ────────────────────────────────────────────────────────────
-
 test('renderManifest：modelScope 完整清单进 manifest（SKILL.md 只列展示用的）', () => {
   const scope = {
     status: 'known',
@@ -177,8 +171,6 @@ test('renderManifest：草稿无 modelScope → 不加该键（不凭空声明 u
   const man = renderManifest(draftWith(undefined), 'sc_1', '2026-10-03T00:00:00Z');
   assert.ok(!('modelScope' in man));
 });
-
-// ── 正文段位置 ──────────────────────────────────────────────────────────
 
 test('renderSkillMd：正文里的「## 适用模型」段在「## 步骤」之前', () => {
   // 读者顺序是「能不能用 → 为什么 → 怎么做」；适用前提放步骤后会被跳过

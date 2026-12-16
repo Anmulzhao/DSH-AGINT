@@ -27,8 +27,7 @@ const SCHEMA_YAML = join(PLUGIN_DIR, 'schemas', 'event-bus.schema.yaml');
 const { makeEnvelope, assertEnvelope } = await import('../lib/envelope.js');
 const { publish, subscribe, inspect, disposeBus, _subscriptionsSnapshot } = await import('../lib/bus.js');
 
-// ── Mock EventBusContext（mock 内存表 + logBuffered + metrics） ──
-
+// Mock EventBusContext（mock 内存表 + logBuffered + metrics）
 function makeMockCtx() {
   const events = new Map();
   const deadletter = new Map();
@@ -69,8 +68,7 @@ function makeMockCtx() {
   };
 }
 
-// ── Case 1: envelope 构造 + 缺 topic 抛错 ───────────────────────────
-
+// Case 1: envelope 构造 + 缺 topic 抛错
 test('CASE 1: envelope 构造 + 缺 topic 抛错（makeEnvelope 要求 topic 必填）', () => {
   const e = makeEnvelope({
     topic: 'evolution.evaluated',
@@ -92,8 +90,7 @@ test('CASE 1: envelope 构造 + 缺 topic 抛错（makeEnvelope 要求 topic 必
   assert.throws(() => makeEnvelope({ topic: 'evolution.ok', source: '' }), /source is required/);
 });
 
-// ── Case 2: 多订阅者隔离 ───────────────────────────────────────────
-
+// Case 2: 多订阅者隔离
 test('CASE 2: 多订阅者隔离（抛错的订阅者不影响其他订阅者）', async () => {
   const { ctx, state, reset } = makeMockCtx();
   reset();
@@ -136,8 +133,7 @@ test('CASE 2: 多订阅者隔离（抛错的订阅者不影响其他订阅者）
   assert.ok(state.metricCounts.get('eventBus.handlerError') >= 1, 'sub-bad 失败计入 handlerError');
 });
 
-// ── Case 3: sync handler 超时 → 降级 PENDING_REVIEW ───────────────────────────────────────
-
+// Case 3: sync handler 超时 → 降级 PENDING_REVIEW
 test('CASE 3: sync handler 超时 → 降级 PENDING_REVIEW（非抛）', async () => {
   const { ctx, state, reset } = makeMockCtx();
   reset();
@@ -164,8 +160,7 @@ test('CASE 3: sync handler 超时 → 降级 PENDING_REVIEW（非抛）', async 
   // elapsed 应 < 500ms（100ms 触发，不等 handler 完成）
   assert.ok(elapsed < 500, `elapsed=${elapsed}ms 应在 ~100ms 区间`);
 });
-// ── Case 4: Unsubscribe 后不再收事件 ────────────────────────────────
-
+// Case 4: Unsubscribe 后不再收事件
 test('CASE 4: Unsubscribe 后不再收事件', async () => {
   const { ctx, state, reset } = makeMockCtx();
   reset();
@@ -190,8 +185,7 @@ test('CASE 4: Unsubscribe 后不再收事件', async () => {
   assert.equal(count, 1, 'unsubscribe 后不应再触发');
 });
 
-// ── Case 5: traceId 缺省生成 ───────────────────────────────────────
-
+// Case 5: traceId 缺省生成
 test('CASE 5: traceId 缺省生成（不传时自动填 UUIDv4）', () => {
   const e = makeEnvelope({
     topic: 'rules.added',
@@ -219,8 +213,7 @@ test('CASE 5: traceId 缺省生成（不传时自动填 UUIDv4）', () => {
   assert.equal(e3.traceId, fixed);
 });
 
-// ── Case 6: inspect 查询（filter by topic） ──────────────────────────
-
+// Case 6: inspect 查询（filter by topic）
 test('CASE 6: inspect 查询（filter by topic；其他 topic 应被过滤）', async () => {
   const { ctx, state, reset } = makeMockCtx();
   reset();
@@ -244,8 +237,7 @@ test('CASE 6: inspect 查询（filter by topic；其他 topic 应被过滤）', 
   assert.equal(byTrace[0].traceId, t);
 });
 
-// ── Case 7: FROZEN EventEnvelope schema YAML 字面校对 ──────────────
-
+// Case 7: FROZEN EventEnvelope schema YAML 字面校对
 test('CASE 7: FROZEN EventEnvelope schema YAML 字面 8 字段校对', () => {
   const yaml = readFileSync(SCHEMA_YAML, 'utf-8');
   // 8 字段字面
@@ -260,8 +252,7 @@ test('CASE 7: FROZEN EventEnvelope schema YAML 字面 8 字段校对', () => {
   assert.ok(yaml.includes("enum: [sync, async]") || yaml.match(/enum:\s*\[sync,\s*async\]/));
 });
 
-// ── Case 8: manifest 8 维度 + agint_event_bus 域 ─────────────────────
-
+// Case 8: manifest 8 维度 + agint_event_bus 域
 test('CASE 8: manifest spec.cordis.provides 三字段名 + storage domain', () => {
   const mf = JSON.parse(readFileSync(join(PLUGIN_DIR, 'manifest.json'), 'utf-8'));
   const provides = mf.spec.cordis.provides;
@@ -281,8 +272,7 @@ test('CASE 8: manifest spec.cordis.provides 三字段名 + storage domain', () =
   assert.ok(!mf.spec.storage.domains.includes('agint_event_log'), '不得引入 agint_event_log 域');
 });
 
-// ── Case 9: assertEnvelope + correlationId 可选 ─────────────────────
-
+// Case 9: assertEnvelope + correlationId 可选
 test('CASE 9: assertEnvelope 接受完整 envelope；correlationId 可缺省', () => {
   const e = makeEnvelope({
     topic: 'memory.written',
@@ -298,8 +288,7 @@ test('CASE 9: assertEnvelope 接受完整 envelope；correlationId 可缺省', (
   assert.throws(() => assertEnvelope({ topic: 'invalid' }), /validation failed/);
 });
 
-// ── Case 10: disposeBus 后订阅表清空 ───────────────────────────────
-
+// Case 10: disposeBus 后订阅表清空
 test('CASE 10: disposeBus 清空 ring + 订阅表', async () => {
   const { ctx, state, reset } = makeMockCtx();
   reset();

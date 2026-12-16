@@ -12,8 +12,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { welchTTest, decideWinner, decideWinnerPaired, tTwoTailedP } from '../lib/statistics.js';
 
-// ── 1. t 分布对拍（临界值取自标准 t 表，双尾 α=0.05）────────────────────
-
 test('tTwoTailedP: df=9, t=2.262157 → p≈0.05（误差<1e-4）', () => {
   const p = tTwoTailedP(2.262157, 9);
   assert.ok(Math.abs(p - 0.05) < 1e-4, `p=${p} 应≈0.05`);
@@ -57,8 +55,6 @@ function erfApprox(z) {
   return z >= 0 ? 1 - p : p;
 }
 
-// ── 2. 零方差 epsilon 护栏 ─────────────────────────────────────────────
-
 test('welchTTest: 两组常数（0.9×10 vs 0.5×10）→ pValue=1，不得假显著', () => {
   const r = welchTTest(Array(10).fill(0.9), Array(10).fill(0.5));
   assert.equal(r.pValue, 1, `浮点噪声方差不得造出 p=${r.pValue}`);
@@ -73,8 +69,6 @@ test('cohensD 路径: 常数组 decideWinner → inconclusive（effectSize 不�
   assert.ok(Math.abs(r.effectSize) < 100, `effectSize=${r.effectSize} 应是有限小值或 0`);
 });
 
-// ── 3. Bonferroni 按实验数 ─────────────────────────────────────────────
-
 test('decideWinner: numExperiments=1 时不除任务数（taskSuite=10 不再把 α 压到 0.005）', () => {
   // 差值均值 0.08、差值标准差 ~0.06、n=12 → t≈4.6, p≈0.0007 < 0.05 但 > 0.005? 不，
   // 用边界构造：p 落在 (0.005, 0.05) 区间。n=10, mean=0.1, sd=0.12 → t≈2.64, p≈0.027。
@@ -88,8 +82,6 @@ test('decideWinner: numExperiments=1 时不除任务数（taskSuite=10 不再把
   assert.equal(r1.winner, 'A', 'numExperiments=1 → α=0.05，应判 A');
   assert.equal(r10.winner, 'inconclusive', 'numExperiments=10 → α=0.005，应不显著');
 });
-
-// ── 4. 配对检验 ────────────────────────────────────────────────────────
 
 test('decideWinnerPaired: 一致正差值（12 对，均值 0.2 有抖动）→ winner=A + 小 p', () => {
   const pairs = Array.from({ length: 12 }, (_, i) => ({

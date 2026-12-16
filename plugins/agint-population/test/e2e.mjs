@@ -14,8 +14,6 @@ import assert from 'node:assert/strict';
 import { apply } from '../lib/index.js';
 import { makeCtx } from './mock-ctx.mjs';
 
-// ── 通用 fixture ──────────────────────────────────────────────────────
-
 function setup(softDeps = {}) {
   const ctx = makeCtx({ softDeps });
   apply(ctx);
@@ -46,8 +44,6 @@ async function ingestThreeVariants(ctx) {
 const GOOD_METRICS = { success_rate: 0.85, error_rate: 0.05, latency_p99: 5000, token_cost: 100, safety_violations: 0, user_satisfaction: 4.0, sample_count: 100 };
 const BASELINE = { success_rate: 0.85, error_rate: 0.05, latency_p99: 5000, token_cost: 100 };
 
-// ── 场景 1: 三变体端到端（Ingest → Evaluate → Promote 闭环） ─────────
-
 test('E2E 场景1: baseline + 定向变异 + 随机变异 Ingest → Evaluate → Promote 闭环', async () => {
   const ctx = setup({ 'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) } });
   const { baseline, directed, random } = await ingestThreeVariants(ctx);
@@ -70,8 +66,6 @@ test('E2E 场景1: baseline + 定向变异 + 随机变异 Ingest → Evaluate �
   assert.equal(stats.active, 3);
   assert.ok(stats.byStage.OBSERVING >= 1);
 });
-
-// ── 场景 2: 连续 3 周期达标 → Fixate ──────────────────────────────
 
 test('E2E 场景2: 阶梯晋升至 FULL + fixate(取固化凭据 + baseline 更新)', async () => {
   // 2026-10-31：原先 mock 的是 `commit: { get: fn }` —— 一个**生产里不存在**的形状
@@ -148,8 +142,6 @@ test('E2E 场景2b: memory 缺位 / 抛错 → 固化照常完成，memory.writt
   assert.match(r2.memory.reason, /memory\.write threw/, '抛错要把原因带回来，别静默吞');
 });
 
-// ── 场景 3: safety_violation > 0 → Emergency Rollback ───────────────
-
 test('E2E 场景3: safety_violation > 0 → Emergency Rollback（强制 rollback + failure_pattern）', async () => {
   let rollbackCalled = 0;
   const fpCalls = [];
@@ -179,8 +171,6 @@ test('E2E 场景3: safety_violation > 0 → Emergency Rollback（强制 rollback
   await assert.rejects(() => ctx._providers['agint.population.cull']({ variant_id: v.variant_id }), /终态/);
 });
 
-// ── 场景 4: fitness < cull_threshold → Cull ──────────────────────────
-
 test('E2E 场景4: fitness < cull_threshold → Cull（强制 rollback + failure_pattern tag=population-cull）', async () => {
   let rollbackCalled = 0;
   const fpCalls = [];
@@ -201,8 +191,6 @@ test('E2E 场景4: fitness < cull_threshold → Cull（强制 rollback + failure
   assert.equal(fpCalls.length, 1);
   assert.deepEqual(fpCalls[0].tags, ['population-cull']);
 });
-
-// ── 场景 5: Fixate 后同 scope 变体 → FROZEN_OBSERVE → 1 世代后 Cull ───
 
 test('E2E 场景5: Fixate 后同 scope → FROZEN_OBSERVE → 1 世代后 Cull（冻结观察池 + 多样性保护）', async () => {
   const ctx = setup({
@@ -245,8 +233,6 @@ test('E2E 场景5: Fixate 后同 scope → FROZEN_OBSERVE → 1 世代后 Cull�
   const decision2 = decideFrozenOutcome({ stage: 'FROZEN_OBSERVE', fitness_score: 0.95 }, 1.0);
   assert.equal(decision2.action, 'reingest');
 });
-
-// ── 总结：5 场景汇总 ──────────────────────────────────────────────
 
 test('E2E 汇总: 5 场景全部覆盖（端到端 / Fixate / Rollback / Cull / FROZEN_OBSERVE）', () => {
   // 注：本 test 仅做语义校验，不重复测。各场景由前 5 个 test 覆盖。

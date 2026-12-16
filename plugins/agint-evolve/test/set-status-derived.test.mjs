@@ -117,7 +117,6 @@ async function withTool(fn, seeds = [], wrapEvolve = null) {
   }
 }
 
-// ── S1 四件齐全，且真的在算 ───────────────────────────────────────────
 test('S1 evolve_set_status 返回体带齐 stage 四件，且值随状态变化', async () => {
   await withTool(async ({ tool }) => {
     const out = await tool.execute({ id: 'p-stage-1', status: 'approved', note: '批' });
@@ -147,7 +146,6 @@ test('S2 工具里的 stage 与 ticketStage() 对同一行给同一答案（不�
   }, [seedRow()]);
 });
 
-// ── S3 ⛔ 阴性对照：服务没有 ticketStage() 时字段仍必须存在 ─────────────
 test('S3 老版本服务无 ticketStage() ⇒ 四件仍存在（缺一个就整个返回被打回）', async () => {
   const stripStage = (evolve) => {
     const clone = Object.create(Object.getPrototypeOf(evolve) ?? Object.prototype);
@@ -165,7 +163,6 @@ test('S3 老版本服务无 ticketStage() ⇒ 四件仍存在（缺一个就整�
   }, [seedRow()], stripStage);
 });
 
-// ── S3b ⛔ 阴性对照：键名写错（side→stageSide）必须被抓到 ───────────────
 // 2026-11-03 实测：最初实现写的是 `stage.stageSide`，而 ticketStage() 返回 `side`
 // ⇒ 三个字段「存在、类型对、永远为空」，schema 照过、面板照显示空白。
 // S4（声明集 ⊇ 返回集）抓不到它，因为键是齐的。必须靠 S1「不许空串」+ S2「映射不错位」。
@@ -187,7 +184,6 @@ test('S3b 阴性对照：读错键会产生「有字段但永远为空」—— 
   assert.equal(truth.label, '待批准');
 });
 
-// ── S4 声明集 ⊇ 返回集（含本次新增的 execStartedAt / execFinishedAt）──
 test('S4 output schema 声明的字段集 ⊇ 实际返回字段集', async () => {
   await withTool(async ({ tool }) => {
     const out = await tool.execute({ id: 'p-stage-1', status: 'approved', note: '批' });

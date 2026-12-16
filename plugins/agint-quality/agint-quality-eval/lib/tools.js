@@ -48,7 +48,6 @@ function sanitizeForJson(v, depth = 0) {
 function apply(ctx) {
   const evaluator = ctx['agint.qualityEvaluator'];
 
-  // ── quality_eval_status ────────────────────────────────────────────────────
   // Zero-side-effect: read nextFire / lastRun / weights / dimensionKeys.
   // Safe to call any time — does NOT trigger an evaluation.
   ctx.tools.register(defineTool({
@@ -101,7 +100,6 @@ function apply(ctx) {
     },
   }));
 
-  // ── quality_eval_run_now ───────────────────────────────────────────────────
   // Side-effect: forces a weekly-scheduler tick. Writes to memory (decision
   // records per target). ASK-gated by agint-rules — see rule_check before call.
   ctx.tools.register(defineTool({

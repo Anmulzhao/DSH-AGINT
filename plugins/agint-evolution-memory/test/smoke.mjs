@@ -20,8 +20,6 @@ import { createLogBuffer } from '../lib/log-buffer.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// ── helpers（来自原 log-buffer.test.mjs）────────────────────────────
-
 function makeMockStorage() {
   const tables = {};
   return {
@@ -44,8 +42,6 @@ function makeMockMemory() {
     write: async (rec) => { writes.push(rec); return { id: `mem-${writes.length}`, ...rec }; },
   };
 }
-
-// ── 1. EvolutionLogBuffer 单测（9 个契约）─────────────────────────
 
 nodeTest('createLogBuffer: missing storage → throws', () => {
   assert.throws(() => createLogBuffer({ memFallback: makeMockMemory() }), /storage is required/);
@@ -168,8 +164,6 @@ nodeTest('plugin 真实路径 logPhase4Buffered + flushLogBufferNow 端到端', 
   assert.equal(typeof evo.addFailure, 'function', 'addFailure 保留向后兼容');
 });
 
-// ── 2. tools.js preset-scoped apply() 路径 ─────────────────────────
-
 nodeTest('tools.js: apply(ctx) 不抛 + 10 工具注册成功', async () => {
   const toolRegistry = [];
   const fakeTools = { register: (t) => { toolRegistry.push(t); return t; } };
@@ -233,8 +227,6 @@ nodeTest('tools.js: apply(ctx) 不抛 + 10 工具注册成功', async () => {
     assert.equal(typeof t.execute, 'function', `${t.name} 必须有 execute`);
   }
 });
-
-// ── 3. dim5.5 跨平台 fixture（v0.4 教训复刻）───────────────────────
 
 // 3a. 正向：forward-slash 路径字面量 + storage domain 名
 nodeTest('dim5.5 正向：storage domains forward-slash 兼容', () => {

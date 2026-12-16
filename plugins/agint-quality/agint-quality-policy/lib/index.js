@@ -126,7 +126,7 @@ function apply(ctx, config) {
       _evaluationBusUnsubscribe = null;
     }
 
-    // ── Sprint 12 / A3 — T1 影子期：async 订阅 sandbox.passed / sandbox.failed ──
+    // Sprint 12 / A3 — T1 影子期：async 订阅 sandbox.passed / sandbox.failed
     // 走 audit 通道（写 memory[type=decision]）；不进 decide 决策路径。
     // 软降级：subscribe 抛错 → log 不抛，原直连路径不受影响。
     try {
@@ -189,7 +189,7 @@ function apply(ctx, config) {
   async function decide({ results, config: overrideConfig, options } = {}) {
     if (disposed) throw new Error('agint-quality-policy: disposed');
     const mergedConfig = { ...cfg, ...overrideConfig };
-    // ── 效率护栏（2026-10-26，D2 收口 / evolution-framework.md §5.3）──
+    // 效率护栏（2026-10-26，D2 收口 / evolution-framework.md §5.3）
     // 宪法要求「有效进化增量 ≤ 0 ⇒ 即使 HARM 提升也拒绝部署」，但这条从未生效：
     // 分母的 token 项恒缺（capability-boundary.md §4 F3），公式算不出来。
     // 现在由 quality-eval 现算两窗读数（软依赖：eval 未挂载 ⇒ 不传，决策照常，
@@ -206,7 +206,7 @@ function apply(ctx, config) {
       }
     }
     const mergedOptions = effectiveDelta ? { ...(options ?? {}), effectiveDelta } : options;
-    // ── A/B 软取（方案 v2.1 §九.3 方案 B，2026-11-18，仿 effectiveDelta 先例）──
+    // A/B 软取（方案 v2.1 §九.3 方案 B，2026-11-18，仿 effectiveDelta 先例）
     // 消费链此前断着：decidePolicy 读 options.abtestResults 但无生产调用方传它，
     // contract.getConfig() 也零读取方。这里单点接上：软取最新终态实验结论 +
     // contract 的 abtest 配置。调用方显式传值优先；服务缺席/抛错不拖垮决策。
@@ -408,7 +408,7 @@ function apply(ctx, config) {
       getActive: () => policyRegistry.getActive(),
       resolveAndEvaluate: (args) => policyRegistry.resolveAndEvaluate(args),
     },
-    // ── Sprint 4.3: 元评估委员会（shadow / rollback / history） ──
+    // Sprint 4.3: 元评估委员会（shadow / rollback / history）
     committee: {
       runShadowPolicy: (args) => runShadowPolicy({ ...args, storage: committeeStorage }),
       checkShadowAutoPromotion: (args) => checkShadowAutoPromotion({ ...args, storage: committeeStorage }),

@@ -28,7 +28,6 @@ const PROFILES_DIR = resolve(__dirname, '../profiles');
 // 后续改动通过文件改动影响其读到的内容）
 const resolver = await import(RESOLVER_PATH);
 
-// ── Case 1: resolveBpfProfile('verify') 形状契约 ─────────────────────────────
 test('resolveBpfProfile(verify): linux + defaultAction + non-empty syscallAllow', () => {
   const r = resolver.resolveBpfProfile('verify');
   assert.equal(r.unsupported, undefined, 'verify profile should be supported');
@@ -40,7 +39,6 @@ test('resolveBpfProfile(verify): linux + defaultAction + non-empty syscallAllow'
   assert.ok(r.syscallAllow.length > 0, 'syscallAllow should be non-empty');
 });
 
-// ── Case 2: resolveBpfProfile('explore') 含 execveAllowlist ───────────────────
 test('resolveBpfProfile(explore): execveAllowlist non-empty + node/git included', () => {
   const r = resolver.resolveBpfProfile('explore');
   assert.equal(r.unsupported, undefined, 'explore profile should be supported');
@@ -52,7 +50,6 @@ test('resolveBpfProfile(explore): execveAllowlist non-empty + node/git included'
   assert.ok(r.execveAllowlist.some(p => p.includes('git')), 'should allow /usr/bin/git');
 });
 
-// ── Case 3: resolveBpfProfile('bogus') 返回 unsupported（无对应文件） ────────
 test('resolveBpfProfile(bogus): returns unsupported with missing-file reason', () => {
   // resolveBpfProfile 不抛错（仅文件检查）；unknown mode 的抛错发生在 resolveProfile 顶层路由
   const r = resolver.resolveBpfProfile('bogus');
@@ -64,7 +61,6 @@ test('resolveProfile(bogus): throws unknown mode (顶层路由守门)', () => {
   assert.throws(() => resolver.resolveProfile('bogus'), /unknown mode/);
 });
 
-// ── Case 4: resolveSbplProfile('verify') 形状契约 ─────────────────────────────
 test('resolveSbplProfile(verify): darwin + (deny default) + (deny network*)', () => {
   const r = resolver.resolveSbplProfile('verify');
   assert.equal(r.unsupported, undefined, 'verify SBPL should be supported');
@@ -75,7 +71,6 @@ test('resolveSbplProfile(verify): darwin + (deny default) + (deny network*)', ()
   assert.match(r.content, /\(deny network\*\)/, 'must contain (deny network*)');
 });
 
-// ── Case 5: resolveSbplProfile('explore') 含 execve + node 白名单 ─────────────
 test('resolveSbplProfile(explore): contains (allow syscall-execve) + node path-argument', () => {
   const r = resolver.resolveSbplProfile('explore');
   assert.equal(r.unsupported, undefined, 'explore SBPL should be supported');
@@ -85,7 +80,6 @@ test('resolveSbplProfile(explore): contains (allow syscall-execve) + node path-a
     'must allow process-exec for /usr/bin/node');
 });
 
-// ── Case 6: probeSyscallCapability() 形状契约 ─────────────────────────────────
 test('probeSyscallCapability: returns {seccompAvailable, sbplAvailable} booleans', () => {
   const c = resolver.probeSyscallCapability();
   assert.equal(typeof c, 'object');
@@ -101,7 +95,6 @@ test('probeSyscallCapability: returns {seccompAvailable, sbplAvailable} booleans
   }
 });
 
-// ── Case 7: 降级路径 — profile 文件 missing ───────────────────────────────────
 test('resolveBpfProfile: returns unsupported=true when profile file missing', () => {
   const target = resolve(PROFILES_DIR, 'sandbox-seccomp-verify.json');
   const backup = `${target}.tmp-backup-${process.pid}`;
@@ -122,7 +115,6 @@ test('resolveBpfProfile: returns unsupported=true when profile file missing', ()
   }
 });
 
-// ── Case 8: 校验路径 — defaultAction 不是 SCMP_ACT_KILL_PROCESS ────────────────
 test('resolveBpfProfile: returns unsupported=true when defaultAction invalid', () => {
   const target = resolve(PROFILES_DIR, 'sandbox-seccomp-verify.json');
   const backup = `${target}.tmp-backup-${process.pid}-v`;

@@ -20,14 +20,12 @@ const EVALUATORS_PATH = resolve(__dirname, '../lib/evaluators.js');
 
 const { compositeScore } = await import(pathToFileURL(EVALUATORS_PATH).href);
 
-// ─── plugin load 验证 ─────────────────────────────────────────────
 test('plugin module loads without throwing', async () => {
   const mod = await import(pathToFileURL(EVAL_PATH).href);
   assert.equal(typeof mod.apply, 'function', 'must export apply(ctx, config)');
   assert.equal(typeof mod.name, 'string', 'must export name');
 });
 
-// ─── compositeScore 纯函数 ─────────────────────────────────────────
 test('compositeScore: normal result returns number in [0, 100]', () => {
   const r = {
     targetId: 't1',

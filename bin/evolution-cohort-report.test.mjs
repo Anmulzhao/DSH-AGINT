@@ -133,7 +133,6 @@ test('summarize: L2 漏斗按 proposalId 配对，未配对的 committed 要数�
   assert.equal(r.funnel.committedWithoutProposed, 1);
 });
 
-// ── 闭环成功率护栏（--gate）───────────────────────────────────────────────
 // 这组用例守的是「条款能不能被机器执行」：路线图上写了两年「<80% 暂停 evolution-cycle」，
 // 但没有任何代码判它。判据本身必须可单测，否则又回到「文档说了算」。
 

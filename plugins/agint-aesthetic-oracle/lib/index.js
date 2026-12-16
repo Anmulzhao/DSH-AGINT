@@ -154,7 +154,7 @@ function apply(ctx, config) {
     return rec;
   }
 
-  // ── GUI dashboard 卡片订阅者（Day 2-3，方案 §5 硬规则 2 / §6.2 / P2-8）──────
+  // GUI dashboard 卡片订阅者（Day 2-3，方案 §5 硬规则 2 / §6.2 / P2-8）
   // dsh web 前端是封闭内部包，AGINT 侧不可注入 HTML 卡片 ⇒「dashboard 订阅」
   // 的 AGINT 落地 = 真实的事件订阅者（每 topic 留最新快照进 oracle_state.cards）
   // + cards() 查询面。它同时是 AC-7/7b 端到端的消费端证据：publish 出去的事件
@@ -708,7 +708,7 @@ function apply(ctx, config) {
     const silenceMs = state.silenceMode.since ? now.getTime() - new Date(state.silenceMode.since).getTime() : 0;
 
     if (state.silenceMode.active) {
-      // ── W3：重复告警（含旧状态迁移）─────────────────────────────────────────
+      // W3：重复告警（含旧状态迁移）
       if (silenceMs >= alertAfterMs) {
         let lastAlertMs = null;
         if (state.silenceMode.lastAlertAt) {
@@ -735,7 +735,7 @@ function apply(ctx, config) {
         }
       }
 
-      // ── W2：沉默自愈试探（每 24h 至多一轮真实广播）─────────────────────────
+      // W2：沉默自愈试探（每 24h 至多一轮真实广播）
       // 基准 = lastProbeAt ?? since。首轮在进沉默满 24h 后放行；此后按 lastProbeAt 计时。
       // 探针时刻在放行**前**落盘：这样失败轮也记到时刻，下一轮 24h 内不会重复试，
       // 且失败由 withLlmFailureTrace 落 error 痕（无降级），不调 activateSilence。
@@ -791,7 +791,7 @@ function apply(ctx, config) {
     }
     state = await saveState({ ...state, quota }); // 落滚动后的配额面
 
-    // ── 分支 a：alert 直发（不依赖 metrics；渲染即发） ────────────────────────
+    // 分支 a：alert 直发（不依赖 metrics；渲染即发）
     if (kind === 'alert') {
       const report = renderReport('alert', { now, reason: opts.reason, detail: opts.detail });
       report.wallMs = Date.now() - t0;
@@ -800,7 +800,7 @@ function apply(ctx, config) {
       return finalizeBroadcast({ kind, state, quota, now, view, evaluation, report, extraDetail: opts.detail ? `alert: ${opts.detail}` : 'alert' });
     }
 
-    // ── 分支 b/c：daily / weekly / monthly（主路径 + 缓存回退）───────────────
+    // 分支 b/c：daily / weekly / monthly（主路径 + 缓存回退）
     // r4 weekly 闭环行：读本插件提案积压（只读）。缓存回退路径也要用，
     // 故在主链路之前算一次；非 weekly 档不算（省一次服务调用）。
     const loopStat = kind === 'weekly' ? await weeklyLoopStat() : null;
@@ -894,7 +894,7 @@ function apply(ctx, config) {
       dayIndex, reason: opts.reason, detail: opts.detail, loop: loopStat, capability,
     });
 
-    // ── §8.1 LLM 输出层（无降级；只作用于输出层，不碰评分链路）──────────────
+    // §8.1 LLM 输出层（无降级；只作用于输出层，不碰评分链路）
     // L1/L2 失败抛 OracleLlmError → 落 error 痕 + 告警 + 调度重试；不发布模板。
     const out = await withLlmFailureTrace(kind, now, opts, async () => {
       const { l2DeepDiveResult } = await enhanceReport({ kind, report, evaluation, view });

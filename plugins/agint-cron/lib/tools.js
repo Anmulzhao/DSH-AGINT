@@ -194,92 +194,12 @@ function apply(ctx) {
    * ⛔ 只读；要立刻补挂请用 status 里的 attempts/nextRetryAt 判断，别让工具带副作用。
    */
   // [2026-12-13 上下文瘦身] 摘除 cron_event_trigger_status（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'cron_event_trigger_status',
-    // description: 'Report the cron event fast-path bridge: whether it is attached to the event bus, retry attempts, last error, and per-trigger counters. Use when curator/evolve do not react to events.',
-    // parameters: {},
-    // output: {
-      // schema: {
-        // type: 'object', additionalProperties: false,
-        // properties: {
-          // enabled: { required: true, type: 'boolean' },
-          // attached: { required: true, type: 'boolean' },
-          // phase: { required: true, type: 'string' },
-          // attempts: { required: true, type: 'number' },
-          // subscribed: { required: true, type: 'number' },
-          // cronRetained: { required: true, type: 'boolean' },
-          // reason: { required: true, type: 'string' },
-          // lastError: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
-          // lastAttemptAt: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
-          // attachedAt: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
-          // nextRetryAt: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
-          // triggers: {
-            // required: true,
-            // type: 'array',
-            // items: {
-              // type: 'object', additionalProperties: false,
-              // properties: {
-                // jobId: { required: true, type: 'string' },
-                // topic: { required: true, type: 'string' },
-                // pending: { required: true, type: 'boolean' },
-                // runs: { required: true, type: 'number' },
-                // failures: { required: true, type: 'number' },
-                // cooldownSkips: { required: true, type: 'number' },
-                // recovered: { required: true, type: 'number' },
-                // lastError: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
-                // lastTriggeredAt: { required: true, oneOf: [{ type: 'number' }, { type: 'null' }] },
-              // },
-            // },
-          // },
-        // },
-      // },
-      // render: (_a, v) => {
-        // const head = v.attached
           // ? 'cron_event_trigger_status: ATTACHED'
           // : (v.enabled ? 'cron_event_trigger_status: ERROR — 开关开着但桥未挂上' : 'cron_event_trigger_status: DISABLED（eventTrigger.enabled !== true）');
-        // const lines = [
           // `${head} phase=${v.phase} attempts=${v.attempts} subscribed=${v.subscribed} cronRetained=${v.cronRetained}`,
           // `  reason: ${v.reason}`,
-        // ];
-        // if (v.lastError) lines.push(`  lastError: ${v.lastError}`);
-        // if (v.nextRetryAt) lines.push(`  nextRetryAt: ${v.nextRetryAt}`);
-        // if (v.attachedAt) lines.push(`  attachedAt: ${v.attachedAt}`);
-        // for (const t of v.triggers) {
-          // lines.push(`  - ${t.jobId} topic=${t.topic} pending=${t.pending} runs=${t.runs} `
             // + `failures=${t.failures} cooldownSkips=${t.cooldownSkips} recovered=${t.recovered}`
             // + (t.lastError ? ` lastError=${t.lastError}` : ''));
-        // }
-        // return [{ type: 'text', text: lines.join('\n') }];
-      // },
-    // },
-    // execute() {
-      // const s = cron.eventTrigger.status();
-      // return Promise.resolve({
-        // enabled: Boolean(s.enabled),
-        // attached: Boolean(s.attached),
-        // phase: String(s.phase ?? (s.attached ? 'attached' : 'unknown')),
-        // attempts: Number(s.attempts) || 0,
-        // subscribed: Number(s.subscribed) || 0,
-        // cronRetained: s.cronRetained !== false,
-        // reason: String(s.reason ?? ''),
-        // lastError: s.lastError == null ? null : String(s.lastError),
-        // lastAttemptAt: s.lastAttemptAt == null ? null : String(s.lastAttemptAt),
-        // attachedAt: s.attachedAt == null ? null : String(s.attachedAt),
-        // nextRetryAt: s.nextRetryAt == null ? null : String(s.nextRetryAt),
-        // triggers: (Array.isArray(s.triggers) ? s.triggers : []).map((t) => ({
-          // jobId: String(t.jobId ?? ''),
-          // topic: String(t.topic ?? ''),
-          // pending: Boolean(t.pending),
-          // runs: Number(t.runs) || 0,
-          // failures: Number(t.failures) || 0,
-          // cooldownSkips: Number(t.cooldownSkips) || 0,
-          // recovered: Number(t.recovered) || 0,
-          // lastError: t.lastError == null ? null : String(t.lastError),
-          // lastTriggeredAt: typeof t.lastTriggeredAt === 'number' ? t.lastTriggeredAt : null,
-        // })),
-      // });
-    // },
-  // }));
 }
 
 export { apply, inject, name };

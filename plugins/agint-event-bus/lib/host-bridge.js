@@ -58,7 +58,7 @@ export const DOMAIN_WHITELIST = Object.freeze([
 export const HOST_TOPICS = Object.freeze({
   DOMAIN_CHANGED: 'input.signal.host.domain-changed',
   WORKFLOW_END: 'input.signal.host.workflow-end',
-  // ── 2026-11-03 扩容（W1 / W4）────────────────────────────────────────
+  // 2026-11-03 扩容（W1 / W4）
   // 这四条补的是 2026-11-01 盘点里「接的位置太窄」的另一半：
   // 原来 6 个订阅点里 4 个是工具流水线、2 个是会话，**多 Agent 行为 / 技能变更 /
   // 目标变更 / 工作流过程**这四类一条都没接。
@@ -109,7 +109,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
 
   if (typeof ctx?.on !== 'function') return () => {};
 
-  // ── 1. domain/changed：存储域写入（持久化确认之后）──
+  // 1. domain/changed：存储域写入（持久化确认之后）
   // 签名：'domain/changed'(change: DomainChanged) —— DomainChangedBase = { domain, table, key }
   //
   // ⚠️ `ignoredSeen` + 采样：2026-11-02 首次部署后实测，**1 分钟 332 次**非白名单写入
@@ -153,10 +153,8 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // ── 2. workflow/end：一次工作流运行结束（任何 stopReason）──
+  // 2. workflow/end：一次工作流运行结束（任何 stopReason）
   // 签名：'workflow/end'(info: WorkflowRunInfo, result: WorkflowResultInfo)
-  //   WorkflowRunInfo   = { id, meta: { name, description, ... } }
-  //   WorkflowResultInfo = { stopReason: 'completed'|'cancelled'|'error', error?, agentsStarted }
   disposers.push(ctx.on('workflow/end', (info, result) => {
     try {
       inc('eventBus.hostWorkflowEnd');
@@ -178,7 +176,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // ── 3. workflow/phase：一次工作流运行中的相位推进 ──────────────────────
+  // 3. workflow/phase：一次工作流运行中的相位推进
   // 签名：'workflow/phase'(info: WorkflowRunInfo, title: string)
   // 为什么补（W4）：只接 `workflow/end` 拿得到「跑完了」，拿不到「卡在哪一相」。
   // trajectory 要的是过程，不是结局 —— 没有相位序列，一次失败的工作流在
@@ -207,7 +205,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // ── 4. subagent/start + subagent/end：子代理生命周期（W1）────────────────
+  // 4. subagent/start + subagent/end：子代理生命周期（W1）
   // 签名（实测 dsh-subagent/lib/index.js:197 / :200）：
   //   'subagent/start'(identity: SubagentIdentity, parent: Agent)
   //   'subagent/end'(  { ...identity, stopReason, lastAssistantMessage? }, parent: Agent)
@@ -261,7 +259,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // ── 5. skills/change：技能目录变更（W2）──────────────────────────────
+  // 5. skills/change：技能目录变更（W2）
   // 签名：'skills/change'() —— **无参数**（dsh-skill/lib/index.js:404，dispatch("emit", ["skills/change"])）
   // ⚠️ 无参数意味着拿不到「哪个技能变了」。这不是缺陷，是宿主的契约：
   //    它只保证「目录变了」，具体 diff 要自己去读 skills 服务。
@@ -284,7 +282,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // ── 6. goal/changed + goal/activation-changed：目标变更（W3）─────────────
+  // 6. goal/changed + goal/activation-changed：目标变更（W3）
   // 签名（dsh-goal/lib/index.js:798 / :877）：
   //   'goal/changed'(payload: { agent, change: { operation, ref, goal? } })   ← scoped by agent
   //   'goal/activation-changed'(payload: { sessionId, goal?: { id, revision, activation } })

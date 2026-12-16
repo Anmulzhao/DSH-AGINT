@@ -40,7 +40,6 @@ test('⛔ 引擎缺席 ⇒ nextFire/lastFire 仍能用（回落自研，调度�
   assert.equal(next.getHours(), 6);
 });
 
-// ── 上游对照（需要宿主模块；不可用时 skip）──────────────────────────────
 let host = null;
 try {
   host = await import('@deepseek-ai/dsh-schedule');

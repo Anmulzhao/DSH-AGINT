@@ -136,8 +136,6 @@ test('复用 curator 的 frontmatter 解析器（不写第 5 份副本）：rela
   assert.deepEqual(fm.related_skills, ['b', 'c']);
 });
 
-// ── 维度 5.5：跨平台 fixture（forward-slash 路径 + ../escape 负向）────────
-
 // 镜像 exportGraph 的路径策略：resolvePath(dir) + join(dir, `skill-graph.${fmt}`)。
 // 正向断言写「末两段」而不是绝对前缀 —— Windows 上 D:/ 与 Unix 上 / 都要过。
 function assembleExportPath(dir, fmt = 'dot') {

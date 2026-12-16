@@ -72,8 +72,6 @@ const baseArgs = {
   label: 'test-label',
 };
 
-// ── 宿主契约 ────────────────────────────────────────────────────────────────
-
 test('spawnOracleLlm: 优先 startActivation，spec 顶层带 parent/preset/model/outputSchema', async () => {
   const { ctx, calls } = makeCtx();
   const r = await spawnOracleLlm(ctx, baseArgs);
@@ -170,8 +168,6 @@ test('spawnOracleLlm: stopReason 非 completed / structured 缺失都算失败',
   assert.match(r2.reason, /structured output missing/);
 });
 
-// ── L1 / L2 / L3：成功与无降级失败 ─────────────────────────────────────────
-
 test('l1EnhanceAdvice: 成功返回 mode=llm', async () => {
   const { ctx } = makeCtx({ result: { stopReason: 'completed', structured: { advice: '人话建议', evidence: '人话证据' } } });
   const r = await l1EnhanceAdvice(ctx, {
@@ -253,8 +249,6 @@ test('l3PolishProposal: 空模板正文直接抛错（不写空提案）', async
   );
   assert.equal(calls.activation.length, 0);
 });
-
-// ── topics schema：不再接受 heuristic-degraded ──────────────────────────────
 
 test('topics schema: mode 缺省 = template；llm 合法；heuristic-degraded 拒收', async () => {
   const { validateTopicPayload } = await import('../lib/topics.js');

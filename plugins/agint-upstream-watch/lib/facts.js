@@ -161,7 +161,7 @@ export async function collectFacts({
   const level = (installed && targetVersion) ? classifyLevel(installed, targetVersion) : 'unknown';
   const stage = (installed && targetVersion) ? preStageChange(installed, targetVersion) : 'unknown';
 
-  // ── 依赖面实测 ──
+  // 依赖面实测
   const doScan = scanFace ?? scanDependencyFace;
   const doProbe = probe ?? probePackageApi;
   const face = await doScan(repoRoot);
@@ -280,7 +280,7 @@ export async function collectFacts({
     semanticSummary.info += n.info ?? 0;
   }
 
-  // ── 是否值得调模型 ──
+  // 是否值得调模型
   // 省 token 是次要的；主要目的是**避免给模型喂「什么也没发生」的材料**，
   // 那种输入最容易让模型编出一个结论来。
   const triggered = (

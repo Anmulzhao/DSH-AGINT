@@ -73,8 +73,6 @@ export const HASH_ABS_UPPER_BOUND = 1e21;
  */
 export const GENESIS_PARENT_HASH = `sha256:${'0'.repeat(64)}`;
 
-// ── 确定性序列化 ──────────────────────────────────────────────────────────
-
 /**
  * 按 Unicode 码点比较两个字符串（`Array#sort` 默认是 UTF-16 码元序）。
  * @param {string} a
@@ -156,8 +154,6 @@ export function canonicalHash(value) {
 export function concatHash(left, right) {
   return canonicalHash([left, right]);
 }
-
-// ── §4.3.1 哈希入参归一（量化 + 列表排序 + 时间戳校验）──────────────────
 
 /**
  * 量化单个数字：四舍五入到 {@link HASH_DECIMALS} 位、归一 -0、限定点表示。

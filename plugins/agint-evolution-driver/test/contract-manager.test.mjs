@@ -15,8 +15,7 @@ import { makeTable, makeDomain, makeEventBus } from '../../agint-compress-guard/
 import { contractLockEntrySchema, LIMITS } from '../../agint-evolution-memory/lib/schema.js';
 import { createContractManager, CONTRACT_LOCK_TOPIC } from '../lib/contract-manager.js';
 
-// ── A. 存储层 ──────────────────────────────────────────────────────────
-
+// A. 存储层
 test('contractLockEntrySchema: 接受合法锁记录', () => {
   const e = contractLockEntrySchema.parse({
     hypothesisLock: `sha256:${'a'.repeat(64)}`,
@@ -79,8 +78,7 @@ test('LIMITS.CONTRACT_LOCKS 已定义且为正', () => {
   assert.ok(Number.isInteger(LIMITS.CONTRACT_LOCKS) && LIMITS.CONTRACT_LOCKS > 0);
 });
 
-// ── 测试用的存储层替身（复刻 recordContractLock 的不可覆盖语义）────────
-
+// 测试用的存储层替身（复刻 recordContractLock 的不可覆盖语义）
 /**
  * 用真实的 schema + 真实的不可覆盖逻辑搭一个 in-memory 替身。
  * 刻意**不 mock 掉覆盖检查** —— 那是本测试要守的核心行为。
@@ -156,8 +154,7 @@ test('存储层: 缺必填字段一律拒绝（fail-closed）', async () => {
   await assert.rejects(() => s.recordContractLock({ contractId: 'X', hypothesisLock: lock }), /lockedAt/);
 });
 
-// ── B. 接线层 ──────────────────────────────────────────────────────────
-
+// B. 接线层
 /** 组一个带内存域 + mock 总线的 ctx，返回 manager 与观测句柄。 */
 function makeManager({ withEvolution = true, withBus = true } = {}) {
   const store = makeLockStore();
@@ -258,8 +255,7 @@ test('接线层: 二次锁定同 contractId 被拒（锁不可覆盖，端到端
   );
 });
 
-// ── 归档校验 ───────────────────────────────────────────────────────────
-
+// 归档校验
 test('归档校验: 未篡改 ⇒ VERIFIED', async () => {
   const { manager } = makeManager();
   const { lock, prediction } = await manager.lockPrediction(INPUT);

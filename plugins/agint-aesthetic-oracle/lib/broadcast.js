@@ -14,8 +14,7 @@
 
 import { DIM_KEYS, DIM_WEIGHTS, THRESHOLDS, q3Advice, NO_ADVICE } from './scoring.js';
 
-// ── 常量 ───────────────────────────────────────────────────────────────────
-
+// 常量
 /** 单条广播字节上限（§7：≤ 2 KB / broadcast，UTF-8）。 */
 export const MAX_BYTES = 2048;
 
@@ -47,8 +46,7 @@ const THRESHOLD_TEXT = Object.freeze({
   bloat: '单技能预算 10.9KB',
 });
 
-// ── 时间 / 周期 key（全部本地时区——cron 按本地时刻触发）────────────────────
-
+// 时间 / 周期 key（全部本地时区——cron 按本地时刻触发）
 const pad2 = (n) => String(n).padStart(2, '0');
 
 /** 本地日期 key：YYYY-MM-DD。 */
@@ -92,8 +90,7 @@ function weekRangeText(d = new Date()) {
   return `${fmt(start)} ~ ${fmt(end)}`;
 }
 
-// ── summary() → 原子值 / 建议上下文 / 活跃度 ───────────────────────────────
-
+// summary() → 原子值 / 建议上下文 / 活跃度
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -216,8 +213,7 @@ export function extractAtomic(summary) {
   };
 }
 
-// ── 渲染护栏 ───────────────────────────────────────────────────────────────
-
+// 渲染护栏
 /** 行数组 → { text, bytes, truncated }：超 2KB 时从尾部裁行（保首行 asOf 与总分行）。 */
 export function fitLines(lines) {
   let text = lines.join('\n');
@@ -286,8 +282,7 @@ export function rollQuota(quota, now = new Date()) {
   return q;
 }
 
-// ── 能力向量栏（v0.10.0；只读展示，绝不进评分链路）────────────────────────
-
+// 能力向量栏（v0.10.0；只读展示，绝不进评分链路）
 /**
  * 把「能力证据」并排摆到分数旁边。
  *
@@ -316,8 +311,7 @@ export function formatCapabilityVector(cap) {
     + ` · 闭环成功 ${n(cap.succeeded)}／提案 ${n(cap.proposals)}${suffix}`;
 }
 
-// ── 三档 + alert 模板（§5；AC-2：daily ≤5 行、≤2KB、首行含 asOf）────────────
-
+// 三档 + alert 模板（§5；AC-2：daily ≤5 行、≤2KB、首行含 asOf）
 /**
  * 渲染广播文本。
  * @param {'daily'|'weekly'|'monthly'|'alert'} kind
@@ -415,8 +409,7 @@ export function renderReport(kind, c = {}) {
   ]);
 }
 
-// ── Q1 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D：一次性，不滚动）───
-
+// Q1 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D：一次性，不滚动）
 /** 逐维中位数（偶数个取中间两数均值）。空数组 → null（不返回 0）。 */
 export function medianBy(arr) {
   const xs = arr.filter(isNum).sort((a, b) => a - b);
@@ -483,8 +476,7 @@ export function baselineHasNaDim(record) {
   return DIM_KEYS.some((k) => !isNum(record?.composites?.[k]));
 }
 
-// ── 落盘形态整形（index.js 消费；放本文件以便与渲染同测）────────────────────
-
+// 落盘形态整形（index.js 消费；放本文件以便与渲染同测）
 /** baseline 存储形态（纯数）→ q1Verdict 需要的 dims 形态。 */
 export function dimsFromRecord(rec) {
   const out = {};
@@ -524,8 +516,7 @@ export function auditTargetId(kind, now = new Date(), seq = null) {
   return `oracle-alert-${dateKey(now)}${seq != null ? `-${seq}` : ''}`;
 }
 
-// ── weekly 美谕提案（§5 weekly 部分 / Day 4-5）──────────────────────────────
-
+// weekly 美谕提案（§5 weekly 部分 / Day 4-5）
 /**
  * 提案的最小扣分门槛（r4，2026-10-23）。
  *

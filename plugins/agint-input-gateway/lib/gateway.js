@@ -67,8 +67,7 @@ export class InputGateway {
     this._securityAction = config?.securityAction ?? DEFAULTS.securityAction;
   }
 
-  // ── Channel 注册 ────────────────────────────────────────────────────────
-
+  // Channel 注册
   registerChannel(channel) {
     if (!channel || typeof channel.id !== 'string' || typeof channel.fetch !== 'function') {
       throw new Error('registerChannel: channel must have id and fetch(ctx)');
@@ -91,8 +90,7 @@ export class InputGateway {
     this._debug(`channel registered: ${channel.id} (type=${channel.type})`);
   }
 
-  // ── 调度：定时检查 ─────────────────────────────────────────────────────
-
+  // 调度：定时检查
   /**
    * 启动定时调度。返回 disposer。
    * @param {object} cronExprs — { channelId: 'm h dom mon dow' }
@@ -237,8 +235,7 @@ export class InputGateway {
     }
   }
 
-  // ── 手动/强制 fetch ──────────────────────────────────────────────────────
-
+  // 手动/强制 fetch
   async forceFetch(channelId) {
     if (!this._channels.has(channelId)) {
       throw new Error(`channel not found: ${channelId}`);
@@ -314,7 +311,7 @@ export class InputGateway {
     // 处理信号（过滤/去重/配额/路由/发布）
     const result = this.processSignals(signals, channel);
 
-    // ── 零命中告警（2026-10-14）──────────────────────────────────────────
+    // 零命中告警（2026-10-14）
     // 判据是「本次有没有真的产出信号」，不是「有没有跑」：fetch 成功但 emitted=0
     // 正是静默失明的形状（self-observation 的 streak 判据恒不触发就是这么隐身的）。
     // ⛔ 不阻断 fetch：只更新计数 + 落盘 + warn。告警链自己搞挂被告警对象是自伤。
@@ -395,8 +392,7 @@ export class InputGateway {
     };
   }
 
-  // ── 信号处理流水线 ──────────────────────────────────────────────────────
-
+  // 信号处理流水线
   /**
    * @param {Array} rawSignals — Channel 产出的 InputSignal[]
    * @param {object} channel — channel instance
@@ -543,8 +539,7 @@ export class InputGateway {
     }
   }
 
-  // ── 状态查询 ────────────────────────────────────────────────────────────
-
+  // 状态查询
   async getStatus() {
     const channels = [];
     for (const [id, ch] of this._channels) {
@@ -591,8 +586,7 @@ export class InputGateway {
     return result;
   }
 
-  // ── 写操作（走 rule_check ask 门禁由 tools 层负责）─────────────────────
-
+  // 写操作（走 rule_check ask 门禁由 tools 层负责）
   setQuota(channelId, quota) {
     const state = this._channelState.get(channelId);
     if (!state) throw new Error(`channel not found: ${channelId}`);
@@ -615,8 +609,7 @@ export class InputGateway {
     return { channelId, enabled: state.enabled };
   }
 
-  // ── 持久化（fire-and-forget，失败不影响主流程）──────────────────────────
-
+  // 持久化（fire-and-forget，失败不影响主流程）
   async _persistCounters(channelId, counters) {
     try {
       const t = this._table('counters');

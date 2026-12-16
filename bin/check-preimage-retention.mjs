@@ -97,7 +97,6 @@ if (oldest) {
 }
 console.log(`  保留期标准：≥${RETENTION_DAYS} 天 或 ≥${RETENTION_PERIODS} 期（取较长者）`);
 
-// ── 判据 ────────────────────────────────────────────────────────────────────
 if (unparsed.length > 0) {
   warns.push(
     `${unparsed.length} 个文件名不符合 <路径>__<ISO>.bak 格式，无法解析期次：` +

@@ -95,7 +95,6 @@ test('assertRequiredTrue：嵌套与数组也要查（只查顶层等于留了�
   );
 });
 
-// ── schema 子集（2026-11-03 v0.20.0 上线事故的护栏）────────────────────────────
 // 事故形状：`mandate: { type: ['object','null'], properties: {...} }`。
 // assertRequiredTrue 只查 required、不看 type ⇒ 全部用例全绿；
 // 真宿主 tools.register() 里 assertSupportedJsonSchema 抛 UNSUPPORTED_SCHEMA

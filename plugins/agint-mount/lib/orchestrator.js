@@ -162,7 +162,7 @@ export function resolveBusSubscribe(ctx) {
     return null;
 }
 async function mountEventBusPublish(ctx, topic, payload) {
-    // ── 双轨 1：agint.eventBus.publish（影子/正式通路）──────────────
+    // 双轨 1：agint.eventBus.publish（影子/正式通路）
     try {
         const publish = resolveBusPublish(ctx);
         if (publish) {
@@ -184,7 +184,7 @@ async function mountEventBusPublish(ctx, topic, payload) {
         }
     }
     catch { /* ignore：ctx.getService 缺失 */ }
-    // ── 双轨 2：ctx.emitEvent fallback（cordis point-to-point；原路径保留）──
+    // 双轨 2：ctx.emitEvent fallback（cordis point-to-point；原路径保留）
     try {
         ctx.emitEvent?.(topic, payload);
     }
@@ -220,7 +220,7 @@ async function awaitHmrSettleBus(ctx, artifactName, timeoutMs) {
         }
         return ok;
     };
-    // ── 路径 1：service lookup（dsh 暴露 hmr service 时优先走）──────
+    // 路径 1：service lookup（dsh 暴露 hmr service 时优先走）
     try {
         const lookupKeys = ['core.hmr', 'host.hmr', 'agint.hmr'];
         for (const k of lookupKeys) {
@@ -234,7 +234,7 @@ async function awaitHmrSettleBus(ctx, artifactName, timeoutMs) {
         }
     }
     catch { /* ignore：ctx.getService 缺失 */ }
-    // ── 路径 2：bus subscribe hmr.settled（与本函数自己的 publish 配对）──
+    // 路径 2：bus subscribe hmr.settled（与本函数自己的 publish 配对）
     try {
         const subscribe = resolveBusSubscribe(ctx);
         if (subscribe) {
@@ -246,7 +246,7 @@ async function awaitHmrSettleBus(ctx, artifactName, timeoutMs) {
         }
     }
     catch { /* ignore */ }
-    // ── 路径 3：原 ctx.awaitHmrSettle 直连点对点（保留 fallback）──
+    // 路径 3：原 ctx.awaitHmrSettle 直连点对点（保留 fallback）
     try {
         // 兼容旧 ctx.awaitHmrSettle（cordis 历史接口；Sprint 11 留 hook）
         if (typeof ctx.awaitHmrSettle === 'function') {
@@ -256,7 +256,7 @@ async function awaitHmrSettleBus(ctx, artifactName, timeoutMs) {
         }
     }
     catch { /* ignore：走 timeout fallback */ }
-    // ── 路径 4（兜底）：30s timeout sleep ──
+    // 路径 4（兜底）：30s timeout sleep
     const settled = await new Promise((resolve) => {
         const t = setTimeout(() => resolve(false), Math.min(timeoutMs, 30_000));
         // 测试模式跳过等待
@@ -352,7 +352,7 @@ export async function mountRequest(ctx, input) {
         probeStats: { consecutiveSuccess: 0, consecutiveFailure: 0, lastProbeAt: null },
     });
     try {
-        // ── PREPARE ─────────────────────────────────────────
+        // PREPARE
         const paths = resolvePaths({ dshHome: ctx.dshHome, profileName: (ctx.get && ctx.get('profileContext')?.name) || undefined });
         const targetDir = join(paths.pluginsRoot, artifactName);
         await mkdir(targetDir, { recursive: true });
@@ -360,7 +360,7 @@ export async function mountRequest(ctx, input) {
         const stagingDir = stagingDirFor(paths.stagingRoot, ticketId);
         // 写产物（最小骨架：把 proposal.payload 当 source 写 main）
         await writeArtifact(targetDir, artifactName, proposal);
-        // ── SMOKE（沙箱） ─────────────────────────
+        // SMOKE（沙箱）
         const sandbox = ctx.getService?.('agint.qualitySandbox');
         if (!sandbox?.runVerify) {
             // 沙箱不可用：降级 PENDING_REVIEW
@@ -382,7 +382,7 @@ export async function mountRequest(ctx, input) {
         if (!population.ingested) {
             console.warn(`[agint-mount] 种群登记跳过：${population.reason}（ticketId=${ticketId}，不影响挂载）`);
         }
-        // ── 4 态判定：plugin 声明新依赖才走 INSTALLED/RESTART_REQUESTED ─────────
+        // 4 态判定：plugin 声明新依赖才走 INSTALLED/RESTART_REQUESTED
         if (needsInstall(deps)) {
             // 调 pnpm install（仅 deps.length > 0 时触发）
             await runPnpmInstall(ctx, paths.webPackageJson, deps);
@@ -411,7 +411,7 @@ export async function mountRequest(ctx, input) {
             // fallback（重启服务已撤除）：不写 patch，落到下方 shared ACTIVATE 走 v0.6.5 兼容
             // （当前进程 HMR settle，可能 DISABLED——plugin 实际不会被新 dsh 加载）
         }
-        // ── ACTIVATE：两段式 commit patch.yml ─────────────────────────
+        // ACTIVATE：两段式 commit patch.yml
         const originalYaml = await ctx.readFile?.(paths.cordisPatch) ?? '';
         const backupPath = await backupPatch(paths.cordisPatch);
         try {
@@ -476,7 +476,7 @@ export async function mountStatus(ctx, ticketId) {
     const tt = ctx.tables?.tickets;
     if (!tt)
         throw new Error('mount.status: tickets table unavailable');
-    // ── 列表模式（ticketId 缺省） ─────────────────────────────
+    // 列表模式（ticketId 缺省）
     if (ticketId === undefined) {
         const TERMINAL = new Set(['HEALTHY', 'ROLLED_BACK']);
         const pending = [];
@@ -488,7 +488,7 @@ export async function mountStatus(ctx, ticketId) {
         }
         return { mode: 'list', count: pending.length, pending };
     }
-    // ── 单查模式 ────────────────────────────────────────────
+    // 单查模式
     const entry = await tt.get(`t-${ticketId}`);
     if (!entry)
         throw new Error(`mount.status: ticket ${ticketId} not found`);
@@ -512,7 +512,7 @@ export async function mountRollback(ctx, input) {
     const tt = ctx.tables?.tickets;
     if (!tt)
         throw new Error('mount.rollback: tickets table unavailable');
-    // ── 列表模式（ticketId 缺省）：dry-run listing，不写不触发 ──
+    // 列表模式（ticketId 缺省）：dry-run listing，不写不触发
     if (ticketId === undefined) {
         const ROLLBACKABLE = new Set(['PREPARED', 'INSTALLED', 'RESTART_REQUESTED', 'ACTIVATED', 'DISABLED']);
         const TERMINAL_NOOP = new Set(['HEALTHY', 'ROLLED_BACK']);
@@ -528,7 +528,7 @@ export async function mountRollback(ctx, input) {
         }
         return { mode: 'list', dryRun: true, reason, count: rollbackable.length, rollbackable, noop };
     }
-    // ── 单查模式：实际回滚 ───────────────────────────────────
+    // 单查模式：实际回滚
     const entry = await tt.get(`t-${ticketId}`);
     if (!entry)
         throw new Error(`mount.rollback: ticket ${ticketId} not found`);
@@ -608,7 +608,7 @@ export async function mountResumeOnBoot(ctx) {
         await mountEventBusPublish(ctx, 'mount.restart-completed', { ticketId: t.ticketId });
     }
 }
-// ── 内部 helpers ─────────────────────────────────────────
+// 内部 helpers
 async function writeTicket(ctx, t) {
     const tt = ctx.tables?.tickets;
     if (!tt)

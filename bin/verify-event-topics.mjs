@@ -52,7 +52,6 @@ const TOPIC_PATTERNS = [
   { name: 'topic-prop', re: /\btopic\s*:\s*['"]([a-zA-Z0-9_.:-]+)['"]/g },
 ];
 
-// ── 扫描生产代码 ────────────────────────────────────────────────────────────
 function walk(dir, acc = []) {
   let entries;
   try {
@@ -134,7 +133,6 @@ function scanProductionTopics() {
   }
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
 function main() {
   const files = codeFiles();
   const codeTopics = scanCodeTopics(files);
@@ -174,7 +172,6 @@ function main() {
     process.exit(0);
   }
 
-  // ── 校验模式 ────────────────────────────────────────────────────────────
   let registry;
   try {
     registry = JSON.parse(readFileSync(REGISTRY_PATH, 'utf8'));

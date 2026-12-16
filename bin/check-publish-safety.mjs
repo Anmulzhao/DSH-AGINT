@@ -36,7 +36,6 @@ function warn(m) {
   warns.push(m);
 }
 
-// ── 读 package.json ─────────────────────────────────────────────────────────
 const pkgPath = join(REPO_ROOT, 'package.json');
 if (!existsSync(pkgPath)) {
   console.error('[check-publish-safety] ❌ package.json 不存在');
@@ -50,7 +49,6 @@ try {
   process.exit(1);
 }
 
-// ── ① files 白名单 ─────────────────────────────────────────────────────────
 /**
  * ⛔ 危险路径前缀。每条都要写 reason —— 没有理由的排除名单就是后门。
  *    判据来自**实测**（ls -A 根目录），不是推理。
@@ -154,7 +152,6 @@ if (!Array.isArray(files) || files.length === 0) {
   }
 }
 
-// ── ② private 状态 ─────────────────────────────────────────────────────────
 if (pkg.private === true) {
   notes.push('private:true —— 当前不会误发布到 npm（Phase 3 不移除此项）');
 } else if (pkg.private === false) {
@@ -177,7 +174,6 @@ if (pkg.private === true) {
   warn('package.json 没有 private 字段 —— npm 默认 private:false，等同于「可直接发布」');
 }
 
-// ── ③ 元数据齐备度（Phase-3 设计 §4.4 验收项 1）─────────────────────────
 // ⭐ 为什么把它做成门禁而不是「人工评审」：§4.4 原文写的是「人工核对」，
 //   而人工核对过一次就没人再看第二次 —— 元数据是那种「删了也不会立刻出事」
 //   的字段，等出事时已经在 npm 上躺了很久。
@@ -212,7 +208,6 @@ if (pkg.engines && typeof pkg.engines.node === 'string' && /^\*$|^\s*$/.test(pkg
   }
 }
 
-// ── ④ 版本一致性 ───────────────────────────────────────────────────────────
 const versionErrors = [];
 if (existsSync(join(REPO_ROOT, 'VERSION'))) {
   const v = readFileSync(join(REPO_ROOT, 'VERSION'), 'utf8');
@@ -237,7 +232,6 @@ if (existsSync(agentsPath)) {
 }
 for (const e of versionErrors) err(`③ 版本不一致：${e}`);
 
-// ── ─────────────────────────────────────────────────────────────────────────
 function countFiles(p) {
   const st = statSync(p);
   if (st.isFile()) return 1;

@@ -22,13 +22,11 @@ import {
 } from '../../agint-curator/lib/schema.js';
 import { OVERLAP_THRESHOLDS } from '../../agint-curator/lib/dedup.js';
 
-// ── 域与版本（§3.1：独立域 agint_skill_graph，schemaVersion 1 一次定够）─────
-
+// 域与版本（§3.1：独立域 agint_skill_graph，schemaVersion 1 一次定够）
 export const DOMAIN_NAME = 'agint_skill_graph';
 export const SCHEMA_VERSION = 1;
 
-// ── 复用 curator 既有契约（引用不复制；跨插件 import 已有先例）────────────
-
+// 复用 curator 既有契约（引用不复制；跨插件 import 已有先例）
 export {
   SKILL_STATES,
   EXCLUDED_DATA_SOURCES,
@@ -37,7 +35,7 @@ export {
   OVERLAP_THRESHOLDS,
 };
 
-// ── 节点状态（§3.1）──────────────────────────────────────────────────────
+// 节点状态（§3.1）
 //
 // 前 5 个 = curator SKILL_STATES 原样透传（`protected` 是布尔属性不是状态，
 // v0.1 记错）；`provisional` 是 P2-2 自有的第 6 态 = autocreate 候选未发布。
@@ -45,8 +43,7 @@ export {
 export const PROVISIONAL = 'provisional';
 export const NODE_STATES = Object.freeze([...SKILL_STATES, PROVISIONAL]);
 
-// ── 边类型（§3.2 四类，v0.3 新增 related 并提为首选）──────────────────────
-
+// 边类型（§3.2 四类，v0.3 新增 related 并提为首选）
 export const EDGE_TYPES = Object.freeze(['related', 'overlap', 'co_use', 'similar']);
 
 /** §3.2 总表：confidence 由边类型决定，不由算法打分 */
@@ -60,8 +57,7 @@ export const CONFIDENCE_BY_TYPE = Object.freeze({
 /** §3.2：`similar` 实测描述维最高相似度 0.201、阈值 0.70 为空集 → Sprint 20 观察项，默认关 */
 export const SIMILAR_DEFAULT_ENABLED = false;
 
-// ── 阈值（§3.2 / §六bis）─────────────────────────────────────────────────
-
+// 阈值（§3.2 / §六bis）
 export const THRESHOLDS = Object.freeze({
   /** co_use：同会话 30min 窗口内两技能先后被调用 */
   CO_USE_WINDOW_MS: 30 * 60 * 1000,
@@ -93,8 +89,7 @@ export const RECENCY_HALF_LIFE_DAYS = 14;
 /** §五 5.3 标定期模式：未跑过标定期直接切 live → 抛错（对齐 P2-1 不变量） */
 export const RECORD_MODES = Object.freeze(['count-only', 'live']);
 
-// ── 记录 schema ──────────────────────────────────────────────────────────
-
+// 记录 schema
 export const UsageStatsSchema = z.object({
   skillName: z.string().min(1),      // 主键：= SKILL.md 目录名 / frontmatter.name
   dirName: z.string().default(''),   // 技能目录名（漂移时对账用）
@@ -188,8 +183,7 @@ export const GraphMetaSchema = z.object({
   updatedAt: z.string().default(''),
 }).passthrough();
 
-// ── 边工具函数 ───────────────────────────────────────────────────────────
-
+// 边工具函数
 /** 无向边归一化：字典序小者为 src（§3.1 取舍） */
 export function normalizePair(a, b) {
   return a <= b ? [a, b] : [b, a];
@@ -224,8 +218,7 @@ export function validateEdge(edge) {
   return { ok: true };
 }
 
-// ── 配置（cordis patch config；非 FROZEN）────────────────────────────────
-
+// 配置（cordis patch config；非 FROZEN）
 const dshHome = () => process.env.DSH_HOME || `${process.env.HOME ?? ''}/.dsh`;
 
 /**

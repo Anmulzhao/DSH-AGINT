@@ -85,8 +85,6 @@ function makeCtx({ reports = 0, annotations = 0, clusters = 0, failures = 20 } =
   return { services };
 }
 
-// ── Case 0: mock 忠实性自证 ───────────────────────────────────────────
-
 test('【前提】忠实 mock 下 entries().length 恒为 undefined（旧写法在此必然失效）', () => {
   const m = new Map([['k', 1]]);
   const t = faithfulTable(m);
@@ -95,8 +93,6 @@ test('【前提】忠实 mock 下 entries().length 恒为 undefined（旧写法�
   // 对照：数组式 mock 会让 .length 成立 —— 这正是旧测试"假阳性"的来源
   assert.equal([...t.entries()].length, 1);
 });
-
-// ── Case 1: reports cap = 50 ─────────────────────────────────────────
 
 test('reports 表满 50 → report() 抛错（cap 真的会触发）', async () => {
   const { services } = makeCtx({ reports: 50 });
@@ -113,8 +109,6 @@ test('reports 表 49 条 → report() 正常返回（未越界不误杀）', asy
   assert.equal(typeof r.generatedAt, 'string');
 });
 
-// ── Case 2: annotations cap = 200 ────────────────────────────────────
-
 test('annotations 表满 200 → annotate() 抛错（且晚于 cold-start 守门）', async () => {
   const { services } = makeCtx({ annotations: 200, failures: 20 });
   await assert.rejects(
@@ -129,8 +123,6 @@ test('annotations 未满 + 冷启动满足 → annotate() 正常返回', async (
   assert.equal(typeof r.rootCause, 'string');
 });
 
-// ── Case 3: clusters cap = 50 ────────────────────────────────────────
-
 test('clusters 表满 50 → cluster() 抛错', async () => {
   const { services } = makeCtx({ clusters: 50, failures: 20 });
   await assert.rejects(
@@ -138,8 +130,6 @@ test('clusters 表满 50 → cluster() 抛错', async () => {
     /clusters table full \(cap 50\)/,
   );
 });
-
-// ── Case 4: stats 不再返回 undefined ─────────────────────────────────
 
 test('stats() 返回真实计数（旧写法下恒为 undefined）', async () => {
   const { services } = makeCtx({ reports: 7, annotations: 3, clusters: 2 });
@@ -150,7 +140,6 @@ test('stats() 返回真实计数（旧写法下恒为 undefined）', async () =>
   assert.equal(typeof s.reports, 'number');
 });
 
-// ── Case 5: 表满被拒计数（2026-12-08）─────────────────────────────────
 //
 // 为什么必须计：watchdog 原本只看得见「表满了」，于是把「满了没人清」判成
 // 「守门失效」。守门坏没坏，唯一证据是**有没有新报告被拒**。

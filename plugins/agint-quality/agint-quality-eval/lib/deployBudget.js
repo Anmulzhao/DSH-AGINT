@@ -163,7 +163,6 @@ export async function checkDeployBudget(args = {}) {
   if (usage.degraded) result.reviewLine += `（数据降级：${usage.degraded}）`;
   if (!exceeded) return result;
 
-  // ── 超预算副作用（全部容错；不阻断 weeklyTask）──
   console.warn(
     `[agint-quality-eval] deploy budget exceeded: ${usage.count} AUTO_DEPLOY in ${windowDays}d > ${budget}; forcing ${FORCED_DECISION}`,
   );

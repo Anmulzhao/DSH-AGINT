@@ -350,7 +350,7 @@ export function buildPlan(files, opts = {}) {
   const rejects = [];
   const pages = [];
 
-  // ── 聚合页：缺口总览 ──────────────────────────────────────────────
+  // 聚合页：缺口总览
   // 索引页排除在外：`口径索引.md` 自己第三节就在手工做同一件事，
   // 把它算进来会让生成页复述人工页，制造第二个事实源。
   const aggregatable = docs.filter((d) => !d.isIndex);
@@ -386,7 +386,7 @@ export function buildPlan(files, opts = {}) {
     }
   }
 
-  // ── 反查页：制度名称 → 引用它的文档 ────────────────────────────────
+  // 反查页：制度名称 → 引用它的文档
   const citations = collectCitations(aggregatable);
   const pairs = [...citations.entries()]
     .map(([name, set]) => ({ name, paths: [...set].sort() }))
@@ -424,7 +424,7 @@ export function buildPlan(files, opts = {}) {
     }
   }
 
-  // ── 入口页：README.md ────────────────────────────────────────────
+  // 入口页：README.md
   // 入口页不受 minSources 约束 —— 它是地图本身，不是主题聚合。
   // 而且它是 lint 里唯一豁免「孤儿」判定的文件名，必须存在，否则所有页都是孤儿。
   const summaries = new Map();

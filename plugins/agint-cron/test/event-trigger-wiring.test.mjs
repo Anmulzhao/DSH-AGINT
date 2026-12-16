@@ -171,7 +171,6 @@ test('config schema 不剥离 eventTrigger：patch.yml 里的开关真能到 app
   assert.equal(parsed.eventTrigger?.enabled, true, 'eventTrigger 必须声明在 Config 里');
 });
 
-// ── 挂载期竞态：取不到 subscribe 之后必须自己接上（2026-12-03，提案 268d0850）──
 //
 // ⛔ 这条用例针对的是一起 16 天无人发现的静默故障：apply 期 `ctx.get` 取一次，
 //    取不到就永久 attached=false、只有一行 console.warn。生产实况（2026-11-17 起）
@@ -255,7 +254,6 @@ test('挂载期取不到 subscribe ⇒ 退避重试，bus 就绪后自动挂上�
   }
 });
 
-// ── 运行时门禁：开关开着但桥没挂上必须能被读数看见（check-A）──────────────
 test('health() 在「开关开着但桥未挂上」时给 blocking 缺陷（不改 healthy 语义）', () => {
   const { ctx, provided, disposers } = makeCtx({ bus: false });
   try {

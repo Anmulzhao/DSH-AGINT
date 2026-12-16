@@ -26,8 +26,7 @@ import { createFileSourceLoader, readUnitTable } from '../lib/ledger-rebuild-sou
 import { computeEntryHash } from '../lib/ledger-hash.js';
 import { ledgerEntrySchema } from '../lib/schema.js';
 
-// ── fixtures ──────────────────────────────────────────────────────────────
-
+// fixtures
 const variant = (over = {}) => ({
   variant_id: 'var-1',
   commit_id: 'prop-1',
@@ -105,8 +104,7 @@ function makeLedger(nowIso = () => '2026-10-03T00:00:00.000Z') {
   return { ledger, table };
 }
 
-// ── ① 纯推导：字段来源 ────────────────────────────────────────────────────
-
+// ① 纯推导：字段来源
 test('buildRebuildPlan：一条 committed 进化的逐字段来源', () => {
   const p = planOf();
   assert.equal(p.counts.planned, 1);
@@ -174,8 +172,7 @@ test('buildRebuildPlan：同一时刻的多条按 contractId 定序（决定论�
   assert.deepEqual(mk(), mk(), '同输入必同输出（报告与入链要能对上）');
 });
 
-// ── ② blockers：取不到证据就拒绝，不补值 ──────────────────────────────────
-
+// ② blockers：取不到证据就拒绝，不补值
 test('blockers：variants 无对应行 ⇒ 拒绝（生产实况：validate 阶段被拒的那条）', () => {
   const p = planOf({ variants: [] });
   assert.equal(p.entries.length, 0);
@@ -219,8 +216,7 @@ test('REJECT 决策照常入链：Ledger 记的是发生过什么，不是成功
   assert.equal(p.entries[0].evidenceCompleteness, 'FULL', '回滚本来就没有 preimage，不缺证据');
 });
 
-// ── ③ completeness：什么算缺，什么不算 ───────────────────────────────────
-
+// ③ completeness：什么算缺，什么不算
 test('preimage 字节数与事件声称的 bytesBefore 不符 ⇒ 引用置 null + PARTIAL', () => {
   const p = planOf({ preimageStat: () => ({ exists: true, size: 999 }) });
   assert.equal(p.entries[0].references.preimagePath, null);
@@ -247,8 +243,7 @@ test('Phase 1 往后才有的预测字段不计入 completeness（否则每条�
   assert.equal(p.entries[0].evidenceCompleteness, 'FULL');
 });
 
-// ── 取数器 ────────────────────────────────────────────────────────────────
-
+// 取数器
 test('createFileSourceLoader：整单元 → { events, variants, preimageStat } 形状', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-rebuild-src2-'));
   const repo = mkdtempSync(join(tmpdir(), 'dsh-rebuild-repo-'));
@@ -290,8 +285,7 @@ test('createFileSourceLoader：表还没落 ⇒ 空数组（无证据 ≠ 出错
   assert.deepEqual(src.variants, []);
 });
 
-// ── ④ apply：入链前后的四条硬判据 ─────────────────────────────────────────
-
+// ④ apply：入链前后的四条硬判据
 test('apply 缺省是 dry-run：一条都不写', async () => {
   const { ledger, table } = makeLedger();
   const svc = createLedgerRebuildService({ ledger, loadSources: async () => sixEvidence() });
@@ -395,7 +389,7 @@ test('plan() 与 apply() 的推导口径一致（报告与入链不是两套代�
   assert.deepEqual(a.entries, b.entries);
 });
 
-// ── ⑤ 端到端：真文件 → 重建 → 独立校验器判绿 ──────────────────────────────
+// ⑤ 端到端：真文件 → 重建 → 独立校验器判绿
 //
 // 这一条是 §4.6 #7 的收口：重建条目必须**正常参与** entryHash / batchRoot /
 // rollupRoot，否则它们只是"看起来在链上"。校验器是独立实现

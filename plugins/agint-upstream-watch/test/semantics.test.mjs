@@ -20,7 +20,6 @@ const meta = (o) => JSON.stringify(o, null, 2);
 
 const files = (entries) => new Map(Object.entries(entries));
 
-// ── 1. lowerBound：各种写法都要取到「最高下限」──
 test('lowerBound 解析常见写法', () => {
   assert.equal(lowerBound('>=24.9'), '24.9.0');
   assert.equal(lowerBound('>=24.9.0'), '24.9.0');
@@ -37,7 +36,6 @@ test('lowerBound 解析常见写法', () => {
   assert.equal(lowerBound(undefined), null);
 });
 
-// ── 2. parseMeta：字段缺失按空对象，不炸 ──
 test('parseMeta 容错', () => {
   assert.equal(parseMeta(''), null);
   assert.equal(parseMeta('{ bad json'), null);
@@ -49,7 +47,6 @@ test('parseMeta 容错', () => {
   assert.equal(parseMeta('[1,2,3]') !== null, true); // JSON 数组能解析成对象形态，但字段全空
 });
 
-// ── 3. engines 抬高 ──
 test('engine-raised：本机满足 ⇒ warn；本机不满足 ⇒ blocker', () => {
   const oldText = meta({ engines: { node: '>=22.0.0' } });
   const newText = meta({ engines: { node: '>=24.9.0' } });
@@ -80,7 +77,6 @@ test('从无约束到有下限，也记 engine-raised', () => {
   assert.equal(d.before, '(unset)');
 });
 
-// ── 4. 依赖面 ──
 test('依赖新增 / 移除 / 范围变化分别归类', () => {
   const r = diffMeta(
     meta({ dependencies: { a: '1.0.0', b: '1.0.0' } }),
@@ -98,14 +94,12 @@ test('peerDependencies 与 dependencies 分开记（阴性对照：不能混为�
   assert.equal(r.deltas[0].kind, 'peer-dep-range-changed');
 });
 
-// ── 5. 模块形态 ──
 test('type 变化判 blocker', () => {
   const r = diffMeta(meta({ type: 'commonjs' }), meta({ type: 'module' }));
   const d = r.deltas.find((x) => x.kind === 'module-type-changed');
   assert.equal(d.severity, 'blocker');
 });
 
-// ── 6. 常量值变化（API 面看不到的那一类）──
 test('const 字面量值变化能被抓到', () => {
   const oldFiles = files({
     'lib/types/index.d.ts': 'export declare const SAFETY_VETO_THRESHOLD = 0.5;\nexport declare const NAME = "a";',
@@ -138,7 +132,6 @@ test('字符串/布尔/数组字面量都收', () => {
   assert.equal(m.size, 3);
 });
 
-// ── 7. @deprecated 新增 ──
 test('新增 @deprecated 记为提示，不是破坏', () => {
   const oldFiles = files({ 'lib/types/index.d.ts': 'export declare function f(): void;' });
   const newFiles = files({
@@ -156,7 +149,6 @@ test('已存在的 @deprecated 不重复报（阴性对照）', () => {
   assert.equal(diffDeprecations(files({ 'lib/types/index.d.ts': t }), files({ 'lib/types/index.d.ts': t })).length, 0);
 });
 
-// ── 8. 整包联动噪声过滤 ──
 test('依赖范围恰好等于本包 from→to 时不报（整包联动噪声）', () => {
   const oldFiles = files({
     'package.json': meta({ dependencies: { '@deepseek-ai/dsh-brand': '0.2.1-rc.3' } }),
@@ -176,7 +168,6 @@ test('依赖范围恰好等于本包 from→to 时不报（整包联动噪声）
   assert.ok(r2.deltas.length > 0, '不匹配 self 的依赖变化要照报');
 });
 
-// ── 9. 缺元信息 ⇒ unknown，不装 compatible ──
 test('元信息缺失时状态是 unknown 且说出原因', () => {
   const r = collectSemanticDeltas({
     oldFiles: files({ 'lib/types/index.d.ts': 'export declare function f(): void;' }),
@@ -192,7 +183,6 @@ test('任一端接口面为空 ⇒ unknown（阴性对照：不是 none）', () 
   assert.equal(r.status, 'unknown');
 });
 
-// ── 10. directImpact：哪些语义变化与「用没用到」无关 ──
 test('directImpact 只收「必然阻断」的那两条', () => {
   const deltas = [
     { kind: 'engine-raised', severity: 'blocker' }, { kind: 'dep-added', severity: 'warn' },
@@ -213,7 +203,6 @@ test('engine-raised 在本机满足（severity=warn）时不算阻断（阴性�
   assert.equal(directImpact(blocked).length, 1);
 });
 
-// ── 11. readMetaFromFiles 取最浅的那个 ──
 test('多个 package.json 时取层级最浅的（monorepo 子包不误取）', () => {
   const f = files({
     'package/package.json': meta({ name: 'root' }),

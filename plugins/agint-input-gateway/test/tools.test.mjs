@@ -103,7 +103,6 @@ test('所有 3 个工具的 execute() 都不抛同步/异步错配错误', async
   }
 });
 
-// ── 2026-10-28 追加（提案 `846f4fbb` 单元 3）：output.render 也要真调一次 ────────
 //
 // 上面那条只调了 execute。真宿主是「先校验 schema、再调 output.render」
 // （dsh-tools/lib/index.js:846 / :856）⇒ 只写 schema 不写 render 的工具

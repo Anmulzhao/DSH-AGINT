@@ -81,8 +81,7 @@ export function h3FrozenFailProbeCap(failCount) {
   return n - h1EvolutionMinFail(n);
 }
 
-// ── sidecar 解析 ────────────────────────────────────────────────────────────
-
+// sidecar 解析
 /**
  * 校验并归一 sidecar 映射文件的内容。
  *
@@ -164,8 +163,7 @@ export function readTierMap(absPath) {
   return normalizeTierMap(raw);
 }
 
-// ── 赋值 ────────────────────────────────────────────────────────────────────
-
+// 赋值
 /**
  * 给每个 unit 挂上 visibility / labelAuthority。
  *
@@ -187,8 +185,7 @@ export function assignTiers(units, entries) {
   return { ok: errors.length === 0, errors, units: out };
 }
 
-// ── 读端门 ──────────────────────────────────────────────────────────────────
-
+// 读端门
 /**
  * 按可见层过滤单元 —— **三层隔离唯一真正起作用的地方**。
  *
@@ -229,8 +226,7 @@ export function assertNoLeak(units, tier) {
   ];
 }
 
-// ── Frozen 聚合 hash ────────────────────────────────────────────────────────
-
+// Frozen 聚合 hash
 /**
  * Frozen 集的聚合 hash：把「这一版冻结集是哪些单元、各自内容是什么」压成一个值。
  *
@@ -291,8 +287,7 @@ export function domainRatio(units, domain) {
   return { domain, count, total, ratio: total === 0 ? 0 : count / total };
 }
 
-// ── 判据 ────────────────────────────────────────────────────────────────────
-
+// 判据
 /**
  * tier 分配合法性判据。纯函数：不读盘、不取时钟。
  *
@@ -323,7 +318,7 @@ export function checkTierAssignment(input = {}) {
   const units = Array.isArray(input.units) ? input.units : [];
   const errors = [];
 
-  // ── 枚举封闭 ──
+  // 枚举封闭
   const tierCounts = Object.fromEntries(TIER_VALUES.map((t) => [t, 0]));
   const labelCounts = Object.fromEntries(LABEL_AUTHORITY_VALUES.map((t) => [t, 0]));
   for (const u of units) {
@@ -392,7 +387,7 @@ export function checkTierAssignment(input = {}) {
   const frozenIds = units.filter((u) => u.visibility === 'FROZEN').map((u) => u.unitId);
   const frozenSet = new Set(frozenIds);
 
-  // ── H5：Frozen 只增不减 ──
+  // H5：Frozen 只增不减
   const prev = Array.isArray(input.previousFrozenIds) ? input.previousFrozenIds : null;
   const removed = prev ? prev.filter((id) => !frozenSet.has(id)) : [];
   if (removed.length > 0) {
@@ -402,7 +397,7 @@ export function checkTierAssignment(input = {}) {
     );
   }
 
-  // ── H3 / H1 依赖「这一版单元的实测状态」，静态门禁下输入不存在 ⇒ 显式跳过 ──
+  // H3 / H1 依赖「这一版单元的实测状态」，静态门禁下输入不存在 ⇒ 显式跳过
   const statusKnown = input.statusKnown !== false;
   const skipped = [];
   const cap = h3FrozenFailProbeCap(failCount);
@@ -411,7 +406,7 @@ export function checkTierAssignment(input = {}) {
   if (!statusKnown) {
     skipped.push('H1', 'H3');
   } else {
-    // ── H3：Frozen 里存量 fail 探针的上限随 fail 数重算 ──
+    // H3：Frozen 里存量 fail 探针的上限随 fail 数重算
     const frozenFailProbes = failUnits.filter((u) => u.visibility === 'FROZEN');
     if (frozenFailProbes.length > cap) {
       errors.push(
@@ -421,7 +416,7 @@ export function checkTierAssignment(input = {}) {
       );
     }
 
-    // ── H1：Evolution 必须保留 ≥⌈0.6×fail数⌉ 个 fail ──
+    // H1：Evolution 必须保留 ≥⌈0.6×fail数⌉ 个 fail
     const evolutionFails = failUnits.filter((u) => u.visibility === 'EVOLUTION').length;
     if (evolutionFails < minFail) {
       errors.push(
@@ -431,7 +426,7 @@ export function checkTierAssignment(input = {}) {
     }
   }
 
-  // ── H4：低样本量域不得进 Frozen ──
+  // H4：低样本量域不得进 Frozen
   const domainTotals = {};
   for (const u of units) domainTotals[u.domain ?? 'UNKNOWN'] = (domainTotals[u.domain ?? 'UNKNOWN'] || 0) + 1;
   for (const u of units.filter((x) => x.visibility === 'FROZEN')) {
@@ -444,7 +439,7 @@ export function checkTierAssignment(input = {}) {
     }
   }
 
-  // ── 配额（可选：只在显式给了 quota 时才校验）──
+  // 配额（可选：只在显式给了 quota 时才校验）
   if (input.quota && typeof input.quota === 'object') {
     for (const t of ['evolution', 'validation', 'frozen']) {
       const want = input.quota[t];

@@ -32,7 +32,7 @@ if (!haveData) {
 const D = collectV2Data({ pluginsDir: PLUGINS, storagesDir: STORAGES, repoPluginsDir: null, repoPluginsSource: 'unresolved' },
   { force: true, cache: new Map() });
 
-// ── 面板同口径的前置量（改面板时同步改这里） ──
+// 面板同口径的前置量（改面板时同步改这里）
 const HOST_KEYS = new Set(['agents', 'subagents', 'skills', 'sandbox', 'approval', 'openvikingMemory',
   'dshHome', 'profilesDir', 'sessionQuery', 'sessionPersistence', 'agentDefaultModel', 'goals', 'layout']);
 function providerOf(s) {
@@ -124,8 +124,7 @@ const EXEMPT = { container: '聚合容器', library: '纯函数库', 'tool-only'
 const exemptZ = zeroRows.filter((p) => EXEMPT[D.pluginKinds[p]?.kind]);
 const realZ = zeroRows.filter((p) => !EXEMPT[D.pluginKinds[p]?.kind]);
 
-// ── 断言：这些是 2026-10-04 修完后的目标状态 ──
-
+// 断言：这些是 2026-10-04 修完后的目标状态
 // ① 嵌套插件的提供方必须被认出（此前 agint.qualityEvaluator / qualityPolicy 被误报「无提供方」）
 assert.equal(D.scan.provided['agint.qualityEvaluator'], 'agint-quality-eval', 'qualityEvaluator 提供方未认出（嵌套扫描失效？）');
 assert.equal(D.scan.provided['agint.qualityPolicy'], 'agint-quality-policy', 'qualityPolicy 提供方未认出');
@@ -243,7 +242,7 @@ assert.ok(Array.isArray(D.repoDirs) || (D.repoDirs && typeof D.repoDirs.reason =
   assert.ok(B.buckets.neverPublished.every((e) => e.undetermined === true), '待判档要带 undetermined 标记与缺证说明');
 }
 
-// ── 报告 ──
+// 报告
 console.log('Q3 判定真实数据回放（部署位 + 生产三源）：');
 console.log(`  从未接线 ${neverWired.length} 行：${neverWired.map((x) => x.pl + '/' + x.why).join('、') || '无'}`);
 console.log(`  无提供方 ${Object.keys(npBySvc).length} 行 / 文档腐化 ${rotted.length} 行`
@@ -252,7 +251,6 @@ console.log(`  manifest 漏写 ${undeclared.length} 个：${undeclared.join('、
 console.log(`  僵尸：三源全零 ${zeroRows.length}，形态豁免 ${exemptZ.length}，真候选 ${realZ.length}${realZ.length ? '：' + realZ.join('、') : ''}`);
 console.log(`  repoDirs：${Array.isArray(D.repoDirs) ? D.repoDirs.length + ' 个目录' : '降级 — ' + D.repoDirs.reason}`);
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 契约类断言必须在**仓库位**再跑一遍。
 //
 // ⛔ 为什么：部署位的 manifest 要等同步才有consumes。上面那段跑在部署位上，

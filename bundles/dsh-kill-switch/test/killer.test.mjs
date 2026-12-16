@@ -66,8 +66,6 @@ async function waitUntil(predicate, timeoutMs = 8000, stepMs = 100) {
   return false
 }
 
-// ── 单元：进程树枚举 ──────────────────────────────────────────────
-
 test('collectTree 返回叶子优先的顺序', () => {
   // 10 → 20 → 40, 10 → 30 → 50
   // 根刻意不用 pid 1：pid 1 在 FORBIDDEN 里，是设计上的保护对象，不能拿来当测试根
@@ -101,8 +99,6 @@ test('readProcTable 读得到自己，pid 与 ppid 与 os 一致', () => {
   // 不断言 pgid === pid：node --test 是 dsh 的子进程，自己并不是组长
   assert.equal(typeof me.pgid, 'number', 'pgid 应能解析出来（canUseGroup 依赖它）')
 })
-
-// ── 端到端：真杀一棵假树 ──────────────────────────────────────────
 
 test('SIGKILL 模式把整棵进程树杀干净，survivors 为空', async (t) => {
   const fake = await spawnFakeTree(2)
@@ -206,8 +202,6 @@ test('指纹失配的 pid 被跳过：pid 被复用时不误伤无关进程', ()
   // 没有指纹可比时（win32 拿不到稳定指纹）放行，交给后续的存活检查兜底
   assert.equal(stillSameProcess(reused, 4242, ''), true, '无指纹时应放行而不是全盘拒绝')
 })
-
-// ── 端到端：detached killer 进程的完整链路 ────────────────────────
 
 test('detached killer 独立完成终止并写出回执', async (t) => {
   const fake = await spawnFakeTree(2)

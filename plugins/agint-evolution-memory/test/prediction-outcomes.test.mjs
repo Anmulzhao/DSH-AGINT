@@ -78,16 +78,12 @@ function outcomeEntry(over = {}) {
   };
 }
 
-// ── 1. 服务暴露 ────────────────────────────────────────────────────────────
-
 test('T1: agint.evolution 提供 record/get/list PredictionOutcome 三个方法', async () => {
   const { evo } = await bootPlugin();
   assert.equal(typeof evo.recordPredictionOutcome, 'function');
   assert.equal(typeof evo.getPredictionOutcome, 'function');
   assert.equal(typeof evo.listPredictionOutcomes, 'function');
 });
-
-// ── 2. 正常路径 + 默认值补全 ───────────────────────────────────────────────
 
 test('T2: 落盘成功，schema 默认值补齐（predictedDelta null / isDeadZone false / evidence 逐项 null）', async () => {
   const { evo, tableOf } = await bootPlugin();
@@ -142,8 +138,6 @@ test('T4: get 缺失返回 null；空/假 id 也返回 null（不抛）', async 
   assert.equal(await evo.getPredictionOutcome(null), null);
 });
 
-// ── 3. 不可覆盖（防事后偏守卫）─────────────────────────────────────────────
-
 test('T5: 同 contractId 二次写入抛 already-exists，且首条内容不变', async () => {
   const { evo, tableOf } = await bootPlugin();
   await evo.recordPredictionOutcome(outcomeEntry());
@@ -162,8 +156,6 @@ test('T6: 缺 contractId 直接抛（不给 schema 造出一条无主记录）',
   await assert.rejects(() => evo.recordPredictionOutcome(outcomeEntry({ contractId: '' })), /contractId is required/);
   await assert.rejects(() => evo.recordPredictionOutcome(undefined), /contractId is required/);
 });
-
-// ── 4. 覆盖门与形状：schema 在存储层再拦一道 ───────────────────────────────
 
 test('T7: 非法 entry 一律拒收，且拒收后表里不留半成品', async () => {
   const { evo, tableOf } = await bootPlugin();
@@ -208,8 +200,6 @@ test('T9: listPredictionOutcomes 返回全部记录（Phase 1 收口门槛从这
   assert.equal(all.length, 2);
   assert.deepEqual(all.map(r => r.contractId).sort(), ['EVO-A', 'EVO-B']);
 });
-
-// ── 5. 超限只 warn 不 prune ────────────────────────────────────────────────
 
 test('T10: 计数超 LIMITS 仍落盘、仍在 list 里（只 warn，⛔ 不删历史）', async () => {
   const { evo, tableOf } = await bootPlugin();

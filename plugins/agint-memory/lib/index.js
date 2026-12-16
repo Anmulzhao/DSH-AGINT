@@ -253,7 +253,7 @@ function apply(ctx) {
     },
   });
 
-  // ── C5: 订阅 input.signal.* 自动沉淀记忆 ──────────────────────────────
+  // C5: 订阅 input.signal.* 自动沉淀记忆
   void ready.then(async (d) => {
     if (disposed || !d) return;
     try {

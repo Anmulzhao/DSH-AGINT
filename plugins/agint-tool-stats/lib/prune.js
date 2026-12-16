@@ -122,7 +122,6 @@ export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish
   const dryRun = opts.dryRun === true;
   const cutoff = now - maxAgeDays * DAY_MS;
 
-  // ── ① 读明细，逐行判定超期 ────────────────────────────────────────────
   let text = '';
   try {
     text = await readFile(jsonlPath, 'utf8');
@@ -172,7 +171,6 @@ export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish
   const afterBytes = Buffer.byteLength(newText, 'utf8');
   const freedBytes = Math.max(0, beforeBytes - afterBytes);
 
-  // ── ② rollup：与已有行**合并**，保证「一周 × 一工具 = 一行」 ───────────
   //
   // 为什么必须合并而不是纯 append：
   //   一周的行是**逐日**变超期的（每天过期的都是上一周那一天的行）⇒ 同一
@@ -220,7 +218,6 @@ export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish
     rolled++;
   }
 
-  // ── ③ 落盘（dryRun 只算不写） ─────────────────────────────────────────
   if (!dryRun) {
     // ③a 明细：重写（tmp + rename，原子）。只写回"保留"的行 —— 存量行原样保留。
     await atomicWrite(jsonlPath, newText);
@@ -237,7 +234,6 @@ export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish
     }
   }
 
-  // ── ④ 事件：toolStats.pruned ──────────────────────────────────────────
   // 发布失败/缺席一律静默跳过（prune 的成败不依赖总线在场）。
   if (!dryRun && removedCount > 0 && typeof publish === 'function') {
     try {

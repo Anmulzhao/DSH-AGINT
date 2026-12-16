@@ -72,8 +72,6 @@ function boundaryOf(entries, seq) {
   return inBatch[inBatch.length - 1];
 }
 
-// ── #1-#4：四种批形状 ─────────────────────────────────────────────────────
-
 test('case 1 满批：8 条恰好一批，每条 proof 都能对批末条复原', async () => {
   const { svc, entries } = await buildChain(LEDGER_BATCH_SIZE);
   const boundary = entries[7];
@@ -126,8 +124,6 @@ test('case 4 跨批：第二批的 proof 携带第一批根，roll-up 重放得�
   assert.ok(verifyProof(proof, { expectedMerkleRoot: entries[15].chain.merkleRoot }).ok);
 });
 
-// ── #5-#8：结构不变量 ─────────────────────────────────────────────────────
-
 test('case 5 path 深度 ≤3（8 叶 ⇒ 4→2→1），且每步都是复原批根的必要信息', async () => {
   const { svc } = await buildChain(20);
   for (let seq = 1; seq <= 20; seq++) {
@@ -167,8 +163,6 @@ test('case 8 未锚定的条目 proof.anchor 为 null；锚定回写后带 ancho
   assert.deepEqual(after.anchor, { anchorSeq: 1 });
   assert.equal(table.get('2').anchorStatus, 'ANCHORED');
 });
-
-// ── #9-#12：篡改与异常必须被 proof 抓出 ──────────────────────────────────
 
 test('case 9 改一个叶子的 entryHash ⇒ 同批全部 proof 变红', async () => {
   const { svc, table, entries } = await buildChain(10);

@@ -32,7 +32,6 @@ const selfModel = await import(url('plugins/agint-self-model/lib/index.js'));
 
 const { findLatency, rebuildSnapshot, compareSnapshot, createSnapshotIngest, METRICS_SNAPSHOT_TOPIC } = ingest;
 
-// ── 1. 纯函数 ──────────────────────────────────────────────────────────────
 ok('findLatency 命中 latency 变体', findLatency([{ key: 'e2e.latency-ms', value: 12 }])?.value === 12);
 ok('findLatency 无命中返回 null', findLatency([{ key: 'tool.calls', value: 3 }]) === null);
 ok('findLatency 非 number 值返回 null', findLatency([{ key: 'latency', value: 'x' }]) === null);
@@ -50,7 +49,6 @@ ok('compareSnapshot 结构不对称 → mismatch',
 ok('compareSnapshot 两侧都无 latency → 视为 ok',
   compareSnapshot({ count: 1, metrics: [{ key: 'a', value: 1 }] }, { count: 1, metrics: [{ key: 'a', value: 1 }] }).reason === 'no-latency-key');
 
-// ── 2. 攒批 + 结算 ─────────────────────────────────────────────────────────
 let directSnapshot = { metrics: [{ key: 'e2e.latency-ms', value: 42 }] };
 const ev = (generatedAt, key, value, snapshotId = 's1') => ({
   topic: METRICS_SNAPSHOT_TOPIC, version: 1, source: 'agint-metrics',
@@ -98,7 +96,6 @@ const beforeBatches = inst.stats().batches;
 await inst.flush();
 ok('flush 后批次计入', inst.stats().batches === beforeBatches + 1);
 
-// ── 3. apply 注册订阅 ──────────────────────────────────────────────────────
 function mockCtx(services = {}) {
   const provided = new Map(Object.entries(services));
   return {
@@ -141,7 +138,6 @@ ok('metricsIngest 完成了一次对账', inspect.metricsIngest.compared === 1);
 ok('metricsIngest 模式为 apply（T2 切换后）', inspect.metricsIngest.mode === 'apply');
 ok('影子期一致率为 1', inspect.metricsIngest.consistencyRate === 1);
 
-// ── 7. onPersist 节流落盘钩子（v0.7.3）────────────────────────────────────
 {
   const writes = [];
   const inst = ingest.createSnapshotIngest({
@@ -184,7 +180,6 @@ ok('影子期一致率为 1', inspect.metricsIngest.consistencyRate === 1);
   ok('落盘内容记录了 skipped', fw[1].skipped === 1);
 }
 
-// ── 8. v0.7.5 lastIngestAt：判别「没结算」还是「没收到」───────────────────
 // 生产背景（2026-09-24 实读）：metrics_ingest 停在 compared=1 / 落盘 09-12，
 // 而事件侧仍在发。旧实现只在批切换时落盘 ⇒ 两种故障在数据上长得一模一样。
 {
@@ -200,7 +195,6 @@ ok('影子期一致率为 1', inspect.metricsIngest.consistencyRate === 1);
   ok('stats 暴露 openBatch 便于看批是否卡住', s.openBatch && s.openBatch.keys === 1);
 }
 
-// ── 9. v0.7.6 空闲结算：没有"批结束"信号也要能自动收批 ──────────────────
 // 生产背景（2026-09-24 实读）：一次采集在同一个 generatedAt 下连发多条，
 // 中间没有任何批结束信号 ⇒ 生产实测 batches:0 / compared:0，一致率永远 null，
 // 而事件侧照常在发。修法：用「多久没新事件」代替批结束信号。

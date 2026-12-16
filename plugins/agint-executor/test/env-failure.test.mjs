@@ -76,7 +76,7 @@ const llmBroken = () => ({
   },
 });
 
-// ── ① LLM 挂掉 ⇒ 顺延 + 退还额度，提案不记失败 ────────────────────────
+// ① LLM 挂掉 ⇒ 顺延 + 退还额度，提案不记失败
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -100,7 +100,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ② 连续环境故障到阈值 ⇒ 熔断，本轮剩的不再捡；冷却期内跳过 ─────────
+// ② 连续环境故障到阈值 ⇒ 熔断，本轮剩的不再捡；冷却期内跳过
 {
   const evolve = makeFakeEvolve({
     proposal: approved(),
@@ -131,7 +131,7 @@ const llmBroken = () => ({
   }
 }
 
-// ── ③ 非环境失败不许被环境判据放行 ────────────────────────────────────
+// ③ 非环境失败不许被环境判据放行
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -147,7 +147,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ④ 纯判据正反例 ────────────────────────────────────────────────────
+// ④ 纯判据正反例
 {
   const envTrue = [
     'driver 抛错：evolution-driver aborted: llm unavailable: stopReason=error',
@@ -174,7 +174,7 @@ const llmBroken = () => ({
   assert.equal(envBackoffMs(0, 300_000, 1_800_000), 300_000, 'attempts=0 按第一次算');
 }
 
-// ── ⑤ 提案级 commits[] 要透传给 evolve（面板只读 proposal 表）──────────
+// ⑤ 提案级 commits[] 要透传给 evolve（面板只读 proposal 表）
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -201,7 +201,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ⑥ 顺延时刻不能用「tick 起始的 now」────────────────────────────────
+// ⑥ 顺延时刻不能用「tick 起始的 now」
 //
 // 2026-12-01 实机（提案 13f175ba）：一次 driver 调用跑满 LLM 超时 600s 才结算，
 // 而 `now` 是 10 分钟前 claim 那一刻的 ⇒ `now + 300s` 落在**过去** ⇒
@@ -226,7 +226,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ⑦ 每轮 tick 都要补排「批准了但队列里没有执行」的提案 ───────────────
+// ⑦ 每轮 tick 都要补排「批准了但队列里没有执行」的提案
 //
 // 入队只发生在 setStatus() 那一次 syncExecutionQueue()，它抛错只留一条 warn。
 // 面板把这种形态判成 stalled /「应入队未入队（缺陷）」、side=system ——
@@ -246,7 +246,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ⑧ 记账要带根因：环境故障标 ENVIRONMENT_SHIFT，提案失败不标 ──────────
+// ⑧ 记账要带根因：环境故障标 ENVIRONMENT_SHIFT，提案失败不标
 //
 // 病根（提案 13f175ba）：recordFailure 一律写 category='integration' 且不带根因，
 // 于是 agint-self-model 把「执行器环境坏」读成「integration 域做不到」——
@@ -310,7 +310,7 @@ const llmBroken = () => ({
   });
 }
 
-// ── ⑨ 结案记账也按**判决名**标根因（env-blocked / interrupted 不是提案的错）──
+// ⑨ 结案记账也按**判决名**标根因（env-blocked / interrupted 不是提案的错）
 //
 // 这条口容易漏：settle() 里的 pattern 是动态拼的 `executor-verdict-<verdict>`，
 // 生产实测已有 `executor-verdict-env-blocked`×2 / `executor-verdict-interrupted`×2

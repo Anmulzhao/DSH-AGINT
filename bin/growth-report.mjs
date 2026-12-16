@@ -72,8 +72,7 @@ const DEFAULT_STORAGES = process.env.DSH_HOME
   ? join(process.env.DSH_HOME, 'storages')
   : join(process.env.USERPROFILE || process.env.HOME || '', '.dsh', 'storages');
 
-// ── 原因码 ────────────────────────────────────────────────────────────────
-
+// 原因码
 /**
  * 「无数据」的全部合法原因。
  *
@@ -92,8 +91,7 @@ export const EMPTY_REASONS = Object.freeze({
   GENERATION_UNKNOWN: 'GENERATION_UNKNOWN: 条目没有可用的 generation 值 ⇒ 代际区间无法计算',
 });
 
-// ── 只读 IO ───────────────────────────────────────────────────────────────
-
+// 只读 IO
 /**
  * 读一个 dsh 存储域，**只取表**。
  *
@@ -145,8 +143,7 @@ function hasTable(tables, name) {
   return Array.isArray(t) || (t !== null && typeof t === 'object');
 }
 
-// ── 纯函数：报告计算 ──────────────────────────────────────────────────────
-
+// 纯函数：报告计算
 /** 空指标的统一形状。reason 必填 —— 没有原因的「无数据」等于假数据。 */
 function empty(reason) {
   return { value: null, reason, sampleSize: 0 };
@@ -449,8 +446,7 @@ export function collectGaps(metrics) {
   return { gaps, notes };
 }
 
-// ── 渲染（纯函数，输入 report 对象输出 md 文本）──────────────────────────
-
+// 渲染（纯函数，输入 report 对象输出 md 文本）
 /** 三态渲染：null ⇒ 印「无数据 + 原因」，绝不印 0。 */
 function renderMetric(label, m, fmt = (v) => String(v)) {
   if (!m) return `- ${label}：_(无该指标)_`;
@@ -539,8 +535,7 @@ export function renderMarkdown(report) {
   return `${L.join('\n')}\n`;
 }
 
-// ── main ──────────────────────────────────────────────────────────────────
-
+// main
 function parseArgs(argv) {
   const o = { json: false, out: null, since: null, generation: null, storages: DEFAULT_STORAGES };
   for (let i = 0; i < argv.length; i++) {

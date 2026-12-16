@@ -48,7 +48,6 @@ async function loadSandbox(mockConfine, config = {}) {
   return ctx._providers['agint.qualitySandbox'];
 }
 
-// ── Case 1: confine 返回裸对象 {ok, stdout, stderr}（非 argv 形状）─────────────
 test('Sprint 18 防护：ctx.sandbox.confine 返回非数组（裸对象 {ok, stdout, stderr}）时不应抛 → 降级 in-process', async () => {
   const mockConfine = (argv, policy) => ({ ok: true, stdout: '{}', stderr: '', checks: [] });
   const sandbox = await loadSandbox(mockConfine);
@@ -75,7 +74,6 @@ test('Sprint 18 防护：ctx.sandbox.confine 返回 null 也不应抛 → 降级
   assert.equal(typeof result.ok, 'boolean');
 });
 
-// ── Case 4: 显式禁用 fallback → 坏形状走干净 fail-closed（不抛）──────────────
 test('Sprint 18 防护：allowInProcessFallback=false + 非数组 → 干净 fail-closed（不抛、ok=false）', async () => {
   const mockConfine = () => ({ ok: true, stdout: '{}' });
   const sandbox = await loadSandbox(mockConfine, { allowInProcessFallback: false });
@@ -85,7 +83,6 @@ test('Sprint 18 防护：allowInProcessFallback=false + 非数组 → 干净 fai
   assert.equal(result.safety, 0.0, 'verify 模式 failureSafety=0.0');
 });
 
-// ── Case 5: confine 返回合法 {argv:[string,...]} → 正常走 spawn ───────────────
 test('Sprint 18 防护：ctx.sandbox.confine 返回 {argv: [string, ...]} 正常走 spawn', async () => {
   const mockConfine = () => ({ argv: [process.execPath, '-e', "console.log(JSON.stringify({ok:true,checks:['mock-passed'],reason:'ok'}))"] });
   const sandbox = await loadSandbox(mockConfine);
@@ -96,7 +93,6 @@ test('Sprint 18 防护：ctx.sandbox.confine 返回 {argv: [string, ...]} 正常
   assert.equal(result.ok, true, 'argv shape 合法 + spawn 返回 ok:true → result.ok=true');
 });
 
-// ── Case 6: confine 抛错 → 走原 sandbox-confine-failed 路径 ──────────────────
 test('Sprint 18 防护：ctx.sandbox.confine 抛错走原 sandbox-confine-failed 路径', async () => {
   const mockConfine = () => { throw new Error('sandbox subprocess missing'); };
   const sandbox = await loadSandbox(mockConfine);

@@ -17,8 +17,6 @@ import {
 
 const DAY_MS = 86_400_000;
 
-// ── coverage / health ────────────────────────────────────────────────────
-
 /**
  * §3.1 coverage + §12.5 开放问题 6：同时暴露 `nodesWithEdges` 与 `nodesWithUsage`
  * 两个分母（"全收 11 节点"是有意选择，故两个分母都要看得见）。
@@ -54,8 +52,6 @@ export function isStale(lastFullScanAt, nowMs = Date.now()) {
   return nowMs - t > STALE_AFTER_DAYS * DAY_MS;
 }
 
-// ── neighbors ────────────────────────────────────────────────────────────
-
 /**
  * @returns {Array} 邻居边（按 weight 降序）
  */
@@ -69,8 +65,6 @@ export function neighbors(edges, skillName, opts = {}) {
     .filter((e) => (e.weight ?? 0) >= minWeight)
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || String(a.edgeId).localeCompare(String(b.edgeId)));
 }
-
-// ── clusters（连通分量，内存并查集）──────────────────────────────────────
 
 /**
  * ⚠️ 与 Hermes 的偏离（§〇ter 第 6 条已登记）：Hermes 的 `clusters` 只是
@@ -123,8 +117,6 @@ export function clusters(edges, opts = {}) {
   }
   return out.sort((a, b) => b.members.length - a.members.length || String(a.clusterId).localeCompare(String(b.clusterId)));
 }
-
-// ── recommend（§六：主方案返回列表不打分；备选纯 intentMatch 排序）──────
 
 function intentTokens(intent) {
   const t = typeof intent === 'string' ? intent : (Array.isArray(intent) ? intent.join(' ') : '');

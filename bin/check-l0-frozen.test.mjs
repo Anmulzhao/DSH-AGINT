@@ -33,7 +33,6 @@ function makeRepo(contractSrc, { withBaseline = true } = {}) {
 
 function cleanup(root) { rmSync(root, { recursive: true, force: true }); }
 
-// ── 提取层 ────────────────────────────────────────────────────────────────
 test('提取层：真实契约的单元数必须等于源码里 @frozen 的出现次数', () => {
   const units = extractFrozenUnits(REAL_CONTRACT);
   const markers = (REAL_CONTRACT.match(/@frozen/g) || []).length;
@@ -56,7 +55,6 @@ test('提取层：A 尾随形态与 B 对象内部形态都要能定位到正确
   }
 });
 
-// ── 正向：不该报红的不得报红（误报是这类工具的头号死法）────────────────────
 test('无变更时必须 PASS', () => {
   const root = makeRepo(REAL_CONTRACT);
   try { assert.equal(check({ repoRoot: root }).ok, true); }
@@ -87,7 +85,6 @@ test('改缩进/换行不得报红（格式化不是契约）', () => {
   } finally { cleanup(root); }
 });
 
-// ── 负向：该报红的必须报红（本文件的核心）─────────────────────────────────
 test('改 FROZEN 枚举值必须报红', () => {
   const root = makeRepo(REAL_CONTRACT);
   try {
@@ -173,7 +170,6 @@ test('改 ADJUSTABLE 层不得报红（只有 FROZEN 受保护）', () => {
   } finally { cleanup(root); }
 });
 
-// ── 缺基线时的行为 ────────────────────────────────────────────────────────
 test('基线不存在时报错而不是静默 PASS', () => {
   const root = makeRepo(REAL_CONTRACT, { withBaseline: false });
   try {

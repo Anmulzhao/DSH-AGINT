@@ -27,7 +27,6 @@ const STORAGES = join(FIX, 'storages');
 const mkdir = (p) => mkdirSync(p, { recursive: true });
 const write = (p, s) => { mkdir(dirname(p)); writeFileSync(p, s); };
 
-// ── 夹具：三个真插件 + 两种换版残留形态 + 一个备份目录（对照） ──────────
 for (const name of ['agint-real-a', 'agint-real-b', 'agint-quality']) {
   mkdir(join(PLUGINS, name, 'lib'));
   write(join(PLUGINS, name, 'lib', 'index.js'), 'export const x = 1;\n');

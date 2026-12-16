@@ -25,7 +25,7 @@ import {
 
 export const DOMAIN_NAME = 'agint_self_model';
 
-// ── storage entry schema（带 metadata）────────────────────────────────────
+// storage entry schema（带 metadata）
 // 业务字段严格按 FROZEN schema；额外 id / kind / createdAt 为 storage 内部
 // metadata，不污染 FROZEN Service 出口（剥回在 unpack* 完成）。
 
@@ -81,8 +81,7 @@ const metricsIngestEntrySchema = z.object({
   persistedAt: z.string(),
 });
 
-// ── storage domain spec ──────────────────────────────────────────────────
-
+// storage domain spec
 export const spec = defineDomain({
   name: DOMAIN_NAME,
   version: 1,
@@ -95,8 +94,7 @@ export const spec = defineDomain({
   },
 });
 
-// ── 内存兜底 Table（host storageDomain 不可用时使用）──────────────────────
-
+// 内存兜底 Table（host storageDomain 不可用时使用）
 class MemTable {
   constructor() { this.m = new Map(); }
   async put(id, v) { this.m.set(id, v); return v; }
@@ -108,8 +106,7 @@ class MemTable {
   async clear() { this.m.clear(); return true; }
 }
 
-// ── 上限 helper（owner：lib/index.js 引用）────────────────────────────────
-
+// 上限 helper（owner：lib/index.js 引用）
 const TABLE_TO_LIMIT_KEY = {
   capability_map: 'CAPABILITY_MAP',
   reasoning_profile: 'REASONING_PROFILE',
@@ -129,8 +126,7 @@ export function checkLimit(table, count) {
   return null;
 }
 
-// ── 工具函数：随机 id / ISO now ──────────────────────────────────────────
-
+// 工具函数：随机 id / ISO now
 export function randomId() {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
@@ -141,8 +137,7 @@ export function nowIso() {
   return new Date().toISOString();
 }
 
-// ── pack（FROZEN 业务字段 → storage record）─────────────────────────────
-
+// pack（FROZEN 业务字段 → storage record）
 export function packCapability(business) {
   return capabilityEntrySchema.parse({
     id: randomId(),
@@ -179,8 +174,7 @@ export function packCalibration(business) {
   });
 }
 
-// ── unpack（storage record → FROZEN 业务字段；Service 出口用）────────────
-
+// unpack（storage record → FROZEN 业务字段；Service 出口用）
 export function unpackCapability(entry) {
   return {
     domain: entry.domain,
@@ -222,8 +216,7 @@ export function unpackCalibration(entry) {
   };
 }
 
-// ── openStore：优先真实 storageDomain，降级内存 ──────────────────────────
-
+// openStore：优先真实 storageDomain，降级内存
 /**
  * 把真实 dsh-storage-domain TableHandle 适配成 MemTable 兼容接口。
  * 差异：真实 size 是 getter（非函数）、无 clear()；此处统一为

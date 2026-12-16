@@ -83,8 +83,7 @@ function baseFiles() {
   };
 }
 
-// ── A. build-spec-index ─────────────────────────────────────────────────────
-
+// A. build-spec-index
 test('build-spec-index 生成后 --check 应通过', () => {
   const root = makeSandbox(baseFiles());
   try {
@@ -142,8 +141,7 @@ test('build-spec-index 报出未登记的 spec 文件（孤儿预警）', () => 
   }
 });
 
-// ── B. check-spec-consistency ───────────────────────────────────────────────
-
+// B. check-spec-consistency
 test('⛔ 回归：生成器与一致性门禁的「非规范文件」判据必须同源', () => {
   // ⭐ 这条钉的是 10-03 真实踩的分叉：两份各写一份 NON_SPEC 判据 ⇒
   //   生成器认为某文件已登记（不算孤儿）、门禁认为没登记（报红），
@@ -319,8 +317,7 @@ test('check-spec-consistency：INDEX.json 不存在时给明确修法而非崩�
   }
 });
 
-// ── C. spec-hash 口径 ───────────────────────────────────────────────────────
-
+// C. spec-hash 口径
 test('spec-hash 对字节敏感：只改格式也必须检出漂移', async () => {
   const { computeSpecHash } = await import('./lib/spec-hash.mjs');
   const root = makeSandbox(baseFiles());

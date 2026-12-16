@@ -334,8 +334,7 @@ test('planToWriteCalls: superseded 带 supersedesKey', async () => {
   assert.equal(result.lineageKey, 'identity/boss');
 });
 
-// ── 2026-09-21：priorEntry 前缀污染回归（真实事故：16 候选整批被拒） ──────────
-
+// 2026-09-21：priorEntry 前缀污染回归（真实事故：16 候选整批被拒）
 test('stripPriorEntryDecoration: 剥离 prompt 头部 / 引用块 / 项目符号', () => {
   assert.equal(
     stripPriorEntryDecoration('(id=e1, type=lesson) 禁止在生产环境 rm -rf 系统文件'),

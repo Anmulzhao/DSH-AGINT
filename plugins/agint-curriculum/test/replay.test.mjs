@@ -15,8 +15,6 @@ import {
 import * as plugin from '../lib/index.js';
 import { makeSnapshot, makeCapability, mockCtx, fakeDomain } from './_helpers.mjs';
 
-// ── 纯函数：指纹 ───────────────────────────────────────────────────────
-
 test('stepsFingerprint：原样 / 仅排版差异 → 同指纹；实质不同 → 异指纹', () => {
   const a = ['先做校验，请求失败要处理', '然后重试两次'];
   const b = ['  先做校验，请求失败要处理。', '然后重试两次！'];  // 标点/空白差异
@@ -36,8 +34,6 @@ test('stepsOf：兼容参数层数组包装 { item:[...] } 与数字下标形态
   assert.equal(stepsOf({ steps: 'not-array' }), null);
 });
 
-// ── 纯函数：方案 2/3 信号（只报 flags，不改判定）────────────────────────
-
 test('diversitySignals：关键词堆在同一步 → flag；分布在不同步 → 无 flag', () => {
   const spec = { expected: ['请求', '错误'] };
   const concentrated = diversitySignals(spec, ['请求错误一起处理', '兜底']);
@@ -48,8 +44,6 @@ test('diversitySignals：关键词堆在同一步 → flag；分布在不同步 
   assert.equal(distributed.flags.length, 0, '关键词分布在不同步 → 无 flag');
   assert.equal(distributed.maxPerStep, 1);
 });
-
-// ── 纯函数：detectReplay ───────────────────────────────────────────────
 
 test('detectReplay：方案 4 原样复读 → isReplay/fingerprint', () => {
   const challenge = { id: 'clg_2', domain: 'integration', level: 'D1', prompt: '题B' };
@@ -88,8 +82,6 @@ test('detectReplay：新题面 + 新答案 → 非复读；关开关 → 全部�
   });
   assert.equal(sameSteps.isReplay, false, '两个子开关关闭 → 回退旧行为');
 });
-
-// ── 提交路径集成 ───────────────────────────────────────────────────────
 
 const SNAP = makeSnapshot([makeCapability('integration', 'UNCERTAIN', { lastVerifiedAt: '2026-08-01T00:00:00Z' })]);
 

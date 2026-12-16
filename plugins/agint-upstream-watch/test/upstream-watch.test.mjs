@@ -21,7 +21,7 @@ import { extractApiSymbols, diffSurface } from '../lib/depface.js';
 import { parseReleaseBody, summarizeFacts } from '../lib/facts.js';
 import { judgeFacts, JUDGE_OUTPUT_SCHEMA, extractJson, validateVerdict } from '../lib/judge.js';
 
-// ── 测试夹具：手写最小 tar 条目 ────────────────────────────────────────────
+// 测试夹具：手写最小 tar 条目
 function tarEntry(name, content, typeflag = '0') {
   const data = Buffer.from(content, 'utf8');
   const header = Buffer.alloc(512, 0);
@@ -46,8 +46,7 @@ function makeTgz(entries) {
   return gzipSync(body);
 }
 
-// ── version.js ─────────────────────────────────────────────────────────────
-
+// version.js
 test('normalizeTag 剥 dsh-v 前缀', () => {
   assert.equal(normalizeTag('dsh-v0.2.2-alpha.2'), '0.2.2-alpha.2');
   assert.equal(normalizeTag('v1.2.3'), '1.2.3');
@@ -109,8 +108,7 @@ test('pickLatest 按 semver 而非字符串排序', () => {
   assert.equal(pickLatest([]), null);
 });
 
-// ── tarball.js ─────────────────────────────────────────────────────────────
-
+// tarball.js
 test('extractTextFiles 能取出文件内容', () => {
   const gz = makeTgz([
     ['package/lib/types/a.d.ts', 'export declare const A = 1;'],
@@ -151,8 +149,7 @@ test('阴性对照：坏数据不抛，返回空', () => {
   assert.equal(extractApiSurface(Buffer.alloc(0)).size, 0);
 });
 
-// ── depface.js：符号提取与比对 ─────────────────────────────────────────────
-
+// depface.js：符号提取与比对
 test('extractApiSymbols 抽 decl / ref / member 三类', () => {
   const dts = [
     'export declare function foo(a: string): void;',
@@ -240,8 +237,7 @@ test('diffSurface：任一侧为空 ⇒ unknown，不是 compatible', () => {
   assert.equal(diffSurface(new Map([['a.d.ts', 'export const A=1;']]), new Map()).verdict, 'unknown');
 });
 
-// ── facts.js ───────────────────────────────────────────────────────────────
-
+// facts.js
 test('parseReleaseBody 只算中文段，不重复计数', () => {
   const body = [
     '<h3 id="cn-x">新增功能</h3>',
@@ -289,8 +285,7 @@ test('summarizeFacts 只陈述数字，不下判断', () => {
   assert.doesNotMatch(s, /建议|严重|必须/, '事实摘要里不许出现判断词');
 });
 
-// ── judge.js ───────────────────────────────────────────────────────────────
-
+// judge.js
 test('extractJson 支持裸对象 / fenced / 文本夹杂', () => {
   assert.deepEqual(extractJson('{"a":1}'), { a: 1 });
   assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
@@ -333,8 +328,7 @@ test('validateVerdict 允许空提案（宁可空不凑数）', () => {
   assert.equal(validateVerdict(ok), null);
 });
 
-// ── 宿主子代理契约（2026-11-15 修复：dsh 0.2.2-rc.1 移除嵌套 request） ──────
-
+// 宿主子代理契约（2026-11-15 修复：dsh 0.2.2-rc.1 移除嵌套 request）
 const VERDICT_OK = {
   verdict: 'no-impact',
   confidence: 0.9,

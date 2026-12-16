@@ -44,7 +44,7 @@ import {
   NON_STANDARDIZABLE_ROOT_CAUSES,
 } from './schema.js';
 
-// ── 元工具（Agent 自我运维动作）──────────────────────────────────────────
+// 元工具（Agent 自我运维动作）
 //
 // 判定理由：这些工具操作的是 **Agent 自己的状态**（记忆、进化提案、指标、
 // 自检统计、技能调用），不是「完成外部任务的步骤」。给「查自己的统计」或
@@ -122,7 +122,7 @@ export const VERDICT_REASONS = Object.freeze({
   // 通过
   OK_HEURISTIC: 'ok_heuristic',
   OK_DIAGNOSIS: 'ok_diagnosis',
-  // ── 轨道 C：LLM 判定（2026-09-18 LLM 接入方案 §4.2）──────────────────
+  // 轨道 C：LLM 判定（2026-09-18 LLM 接入方案 §4.2）
   // 位置恒定在**硬否决之后**：那五条是「结构性事实」，零成本且判得准，
   // 让 LLM 重判等于每条 pattern 白付一次调用。
   OK_LLM: 'ok_llm',                       // LLM 判可标准化
@@ -138,8 +138,7 @@ export const DEFAULTS = Object.freeze({
   minConfidence: 0.6,
 });
 
-// ── 信号提取 ─────────────────────────────────────────────────────────────
-
+// 信号提取
 /** 序列中命中的元工具（返回工具名数组） */
 export function metaToolsIn(toolSequence) {
   const seq = Array.isArray(toolSequence) ? toolSequence : [];
@@ -220,8 +219,7 @@ export function hardVetoOf(pattern, opts = {}) {
   );
 }
 
-// ── 主入口 ───────────────────────────────────────────────────────────────
-
+// 主入口
 /**
  * 判定一个重复模式是否可标准化。
  *
@@ -254,7 +252,7 @@ export function judgeStandardizable(pattern, opts = {}) {
 
   const signals = buildSignals(pattern);
 
-  // ── 轨道 A：有失败证据 + diagnosis 可用 → 根因归因 ──
+  // 轨道 A：有失败证据 + diagnosis 可用 → 根因归因
   const failureEvidence = Array.isArray(opts.failureEvidence) ? opts.failureEvidence : null;
   if (failureEvidence && failureEvidence.length > 0 && typeof opts.diagnosis?.classify === 'function') {
     const verdict = routeViaDiagnosis(failureEvidence, signals, opts, minConfidence);
@@ -262,12 +260,12 @@ export function judgeStandardizable(pattern, opts = {}) {
     // diagnosis 给不出结论 → 落到轨道 B
   }
 
-  // ── 硬否决：低价值形态（顺序即优先级，先命中先返回）──
+  // 硬否决：低价值形态（顺序即优先级，先命中先返回）
   // 判据在 `hardVeto` 里，与 LLM 预算预筛 `hardVetoOf` 同源。
   const veto = hardVeto(signals, minSteps, minDistinctTools);
   if (veto) return verdict(false, 0, 'heuristic', null, veto, signals, minConfidence);
 
-  // ── 轨道 C：LLM 判定（2026-09-18；只在硬否决之后介入）───────────────────
+  // 轨道 C：LLM 判定（2026-09-18；只在硬否决之后介入）
   // 固定顺序：硬否决(5) → [轨道 A] → [轨道 C] → 轨道 B 打分。
   // 上游（index.js）算出 LLM 结果后经 opts 传入；本函数不自己调模型。
   // 注：轨道 A 的判断在硬否决**之前**（既有行为，本轮不动）；轨道 C 恒在其后。
@@ -317,7 +315,7 @@ export function judgeStandardizable(pattern, opts = {}) {
     }
   }
 
-  // ── 轨道 B：正向信号打分 → confidence（judgeMode=off/shadow 或 LLM 成功后的常规路径）──
+  // 轨道 B：正向信号打分 → confidence（judgeMode=off/shadow 或 LLM 成功后的常规路径）
   const score = scoreSignals(signals);
   if (score < minConfidence) {
     return verdict(null, +score.toFixed(4), 'heuristic', null,

@@ -109,7 +109,6 @@ export function isCliInstallation({ env = process.env, repoRoot = null } = {}) {
 export function checkHostVersion(judgedVersion, opts = {}) {
   const host = findHostAppAsar(opts);
   if (!host) {
-    // ── 2026-11-03 补：区分「配错了」与「这台机器压根没有桌面宿主」──────────
     // 原实现只有一条 host-version-unknown，措辞是「未找到 ⇒ 没核对」。
     // 问题是它把两种情况说成同一件事：
     //   (a) Electron 桌面版用户，只是 asar 没扫到（配错了，该去补路径）；

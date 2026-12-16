@@ -75,7 +75,7 @@ function apply(ctx, config = {}) {
   let domainError = null;
   let disposed = false;
 
-  // ── report() 频率熔断（2026-09-26 二修）─────────────────────────────────
+  // report() 频率熔断（2026-09-26 二修）
   //
   // 现场：11:40:40 → 11:58:10 之间 report() 被调用 **12,605 次**（每秒 ~11 次），
   // 且 reports 表 -> 12,615 条而 cap 是 50 —— 表满守门**没有拦住**。
@@ -168,8 +168,7 @@ function apply(ctx, config = {}) {
   const t_clusters = () => table('clusters');
   const t_reports = () => table('reports');
 
-  // ── stats helper（smoke / 后续 dashboard 都用到）───────────────────────
-
+  // stats helper（smoke / 后续 dashboard 都用到）
   async function stats() {
     const a = await t_annotations();
     const c = await t_clusters();
@@ -190,7 +189,7 @@ function apply(ctx, config = {}) {
     };
   }
 
-  // ── FROZEN Service 出口（设计稿 §2.1）──────────────────────────────────
+  // FROZEN Service 出口（设计稿 §2.1）
   // 占位实现：所有 4 个服务都显式抛 not implemented。
   // 后续 sprint #3-#6 把算法注入到对应函数体里——不要悄悄改 Service 签名。
 
@@ -530,7 +529,7 @@ function apply(ctx, config = {}) {
       } catch (err) { console.warn(`[agint-diagnosis] memory.write 失败：${err && err.message ? err.message : String(err)}`); }
     }
 
-    // ── Sprint 12 / A6 — T1 影子期：publish diagnosis.completed ────────────
+    // Sprint 12 / A6 — T1 影子期：publish diagnosis.completed
     // 红线（AGENTS.md / A6）：
     //   - 单 service 接口 ctx.get('agint.eventBus.publish')（不用伞键）
     //   - 软降级：bus 不可用静默；不阻断 unpackReport 返回
@@ -559,7 +558,7 @@ function apply(ctx, config = {}) {
     return unpackReport(entry);
   }
 
-  // ── Sprint 12 / A3 — T1 影子期：async 订阅 sandbox.failed → analyzeFailedSmoke ──
+  // Sprint 12 / A3 — T1 影子期：async 订阅 sandbox.failed → analyzeFailedSmoke
   // 不进入 FROZEN Service 列表；软依赖 eventBus，subscribe 失败 log 不抛。
   // 输出写到 agint_diagnosis.annotations 表（与 annotate 一致路径）。
   //
@@ -671,7 +670,7 @@ function apply(ctx, config = {}) {
     const failed = Array.isArray(payload?.failedChecks) ? payload.failedChecks : [];
     const targetPath = String(payload?.target?.path ?? '');
 
-    // ── reason → rootCause 启发式映射（v1）───────────────────────────
+    // reason → rootCause 启发式映射（v1）
     // 枚举对齐 RootCauseKindSchema：reasoning-error / tool-gap / knowledge-gap /
     //                            planning-failure / environment-shift / prompt-deficiency /
     //                            uncertain
@@ -708,28 +707,28 @@ function apply(ctx, config = {}) {
       }
     }
 
-    // ── failedChecks 名称 → 证据补强 ───────────────────────────────
+    // failedChecks 名称 → 证据补强
     const evidence = [];
     if (matchedRule) evidence.push(matchedRule);
     for (const fc of failed.slice(0, 5)) {
       evidence.push(`check:${fc?.name ?? 'unknown'}:${String(fc?.detail ?? '').slice(0, 80)}`);
     }
 
-    // ── confidence 计算（启发式）───────────────────────────────────
+    // confidence 计算（启发式）
     let confidence = 0.5;
     if (matchedRule) confidence += 0.2;
     if (failed.length > 0) confidence += 0.1;
     if (failed.length >= 3) confidence += 0.1;
     confidence = Math.min(confidence, 0.95);
 
-    // ── FROZEN enum 归一（2026-11-18 修复）────────────────────────────
+    // FROZEN enum 归一（2026-11-18 修复）
     // 映射表给出的是小写连字符形态（'environment-shift'），而 AnnotationSchema
     // 的 rootCause 是 FROZEN 7 类大写枚举（'ENVIRONMENT_SHIFT'）⇒ 旧代码 packAnnotation
     // 必抛 zod 校验错 ⇒ sandbox.failed 这条自动归因路径**一行都写不进去**
     // （且 evidence 传的是数组，schema 要求 string —— 两处都错）。
     const rootCauseEnum = rootCause.replace(/-/g, '_').toUpperCase();
 
-    // ── 写 annotations 表（不阻塞；cold-start 不强制；reasoning-error 写一条说明）──
+    // 写 annotations 表（不阻塞；cold-start 不强制；reasoning-error 写一条说明）
     let written = false;
     let writeError = null;
     try {
@@ -775,7 +774,7 @@ function apply(ctx, config = {}) {
   // 等价能力由下方 ctx.provide('agint.diagnosis', {...}) 伞键对象覆盖（一个能力不留两个入口）。
   // 恢复 = 加回三行 provide 并同步四份副本。
 
-  // ── umbrella 键（2026-09-24 补）──────────────────────────────────────
+  // umbrella 键（2026-09-24 补）
   // cordis service store 扁平：只有全名子键时 ctx.get('agint.diagnosis') 恒 undefined。
   // 影响面最大 —— agint-mutator 的 PROPOSERS 软依赖写的就是命名空间
   // （'agint.diagnosis'），拿不到 ⇒ attribution-driven 与 strategy-rewrite

@@ -21,8 +21,6 @@ const { sweepSkillOrphans, isOrphanTmpDir } = await import(MOD_PATH);
 
 const TS = 1789625089555;   // 13 位时间戳
 
-// ── 判据（纯函数，零 IO）────────────────────────────────────────────────
-
 test('isOrphanTmpDir：识别本插件产生的 .tmp-/.failed- 目录', () => {
   assert.equal(isOrphanTmpDir(`.foo-skill.tmp-${TS}`), true);
   assert.equal(isOrphanTmpDir(`.foo-skill.tmp-${TS}.failed-${TS + 5}`), true);
@@ -46,8 +44,6 @@ test('isOrphanTmpDir：不误判真实技能目录（核心安全回归）', () 
   assert.equal(isOrphanTmpDir(null), false);
   assert.equal(isOrphanTmpDir(42), false);
 });
-
-// ── TTL 语义（真实文件系统）──────────────────────────────────────────────
 
 async function makeRoot() {
   const root = await mkdtemp(join(tmpdir(), 'orphan-sweep-'));

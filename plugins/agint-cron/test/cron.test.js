@@ -9,7 +9,6 @@ import { parseCron, parseField, nextFire, lastFire, isDue } from '../lib/cron.js
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
-// ---- parseField ----
 test('parseField: * matches everything in range', () => {
   const f = parseField('*', 0, 59);
   assert.equal(f(0), true);
@@ -62,13 +61,11 @@ test('parseField: rejects out-of-range', () => {
   assert.throws(() => parseField('5-10', 0, 4), /out of bounds/);
 });
 
-// ---- parseCron ----
 test('parseCron: rejects wrong field count', () => {
   assert.throws(() => parseCron('* * *'), /expected 5 fields/);
   assert.throws(() => parseCron('* * * * * *'), /expected 5 fields/);
 });
 
-// ---- nextFire / lastFire: plan's jobs ----
 test('nextFire: 0 6 * * * — every day at 06:00', () => {
   const p = parseCron('0 6 * * *');
   // from Jan 15 12:00 local → next Jan 16 06:00 local
@@ -103,7 +100,6 @@ test('lastFire: returns most recent matching minute at or before at', () => {
   assert.equal(lastFire(p, new Date(local(2026, 1, 16, 6))).getTime(), local(2026, 1, 16, 6));
 });
 
-// ---- isDue: backfill-aware scheduling ----
 // Jan 11 = Sunday; Jan 18 = Sunday. Weekly Sunday 02:00 used for the
 // "host offline during the fire window" scenario.
 const weeklySun2 = parseCron('0 2 * * 0'); // Sun 02:00

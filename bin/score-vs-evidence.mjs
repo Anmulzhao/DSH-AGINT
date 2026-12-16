@@ -201,8 +201,7 @@ export function buildScoreVsEvidence({ domains = {}, storages = null, generatedA
   };
 }
 
-// ── 渲染 ──────────────────────────────────────────────────────────────────
-
+// 渲染
 export function renderMarkdown(r) {
   const L = [];
   L.push('# 日报分数 ↔ 能力证据对照（可证伪体检）');
@@ -271,8 +270,7 @@ export function renderMarkdown(r) {
   return `${L.join('\n')}\n`;
 }
 
-// ── IO ────────────────────────────────────────────────────────────────────
-
+// IO
 function parseArgs(argv) {
   const o = { json: false, out: null, storages: null };
   for (let i = 0; i < argv.length; i++) {

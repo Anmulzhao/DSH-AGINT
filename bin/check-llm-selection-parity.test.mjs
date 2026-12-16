@@ -59,8 +59,6 @@ const mutateByName = (name, fn) => {
   return out;
 };
 
-// ── ① 负例：不该报 ────────────────────────────────────────────────────────
-
 test('注释行不参与判定（事故记录里的旧模型名不该打红）', () => {
   const src = [
     "// 2026-10-28 事故：常量写 MiniMax-M3.1-Flash，宿主只注册 -Preview",
@@ -93,8 +91,6 @@ test('parseHostCatalog：顶层不是数组 ⇒ null（拒绝假绿）', () => {
   assert.deepEqual(empty.providers, {});
   assert.equal(evaluate({ host: empty, plugins }).some((f) => f.code === 'HOST_CATALOG_EMPTY'), true);
 });
-
-// ── ② 正例：真漂移必须被报 ────────────────────────────────────────────────
 
 test('工具描述里残留 -Preview 会被抓（文档漂移也算漂移）', () => {
   const src = "model: { type: 'string', description: '默认模型（MiniMax-M3.1-Flash-Preview）' },";

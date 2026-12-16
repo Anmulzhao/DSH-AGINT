@@ -235,7 +235,7 @@ test('kill-switch 关闭时写通道同时关闭（不是只关读）', async ()
 });
 
 
-// ── 2026-10-27：批准即执行（execMode/execAt）────────────────────────────
+// 2026-10-27：批准即执行（execMode/execAt）
 test('批准带 execMode=immediate ⇒ 计划落库并回执「已入队」（不是又一张工作单）', async () => {
   const ev = fakeEvolve({ p1: row() });
   const ctx = makeCtx({ evolve: ev });
@@ -320,7 +320,7 @@ test('setStatus 抛校验错（execAt 在过去等）⇒ 400 而不是 500（是
 });
 
 
-// ── 2026-10-29：语义闸已撤 —— 批准即可排立即/定时（老板裁定）──────────────
+// 2026-10-29：语义闸已撤 —— 批准即可排立即/定时（老板裁定）
 //
 // 2026-10-27 曾有一道「autoExecutable=false ⇒ 400 拒排」的服务端闸，理由是
 // 复核类提案没有可改目标、排进队列只会秒失败。2026-10-29 老板裁定撤销：
@@ -376,7 +376,7 @@ test('autoExecutable 缺席（老提案）⇒ 仍允许立即执行', async () =
 });
 
 
-// ── 2026-10-29：标记降级为惰性元数据（只落库，不改执行计划）──────────────
+// 2026-10-29：标记降级为惰性元数据（只落库，不改执行计划）
 test('autoExecutable=false ⇒ 仍写进 setStatus 的 opts（留痕）', async () => {
   const ev = fakeEvolve({ p1: row() });
   const ctx = makeCtx({ evolve: ev });

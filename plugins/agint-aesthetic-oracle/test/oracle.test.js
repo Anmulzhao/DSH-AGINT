@@ -18,8 +18,7 @@ import {
   QUOTA_LIMITS, MAX_BYTES,
 } from '../lib/broadcast.js';
 
-// ── 夹具 ───────────────────────────────────────────────────────────────────
-
+// 夹具
 const DUP = { kind: 'duplicate-pattern', ruleId: 'rule-a', with: 'rule-b' };
 
 /** 标定时刻：本地 04:00（metrics-collect 的采集时刻）→ ISO。fmtAsOfLocal 再转回本地。 */
@@ -175,8 +174,7 @@ function makeEnv({ config = {}, summary = fixtureSummary, extraServices = {}, se
 const day = (offset, h = 9) => new Date(2026, 8, 27 + offset, h, 0, 0); // 本地 2026-09-27 起算
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-// ── AC-1 / AC-2 / AC-3：daily 主链路 ────────────────────────────────────────
-
+// AC-1 / AC-2 / AC-3：daily 主链路
 test('AC-1/2/3 daily 主链路：wall≤3s、≤5行≤2KB 首行 asOf、审计 1 条', async () => {
   const env = makeEnv();
   const t0 = Date.now();
@@ -246,8 +244,7 @@ test('AC-4：summary 缺任意 key → 广播仍输出，权重归一', async ()
   env.dispose();
 });
 
-// ── 归一化可见化（提案 392cb761）：口径变化必须对读者出声 ────────────────────
-
+// 归一化可见化（提案 392cb761）：口径变化必须对读者出声
 test('归一化可见化：缺维时广播正文写明「按剩余维 X/100 归一」，且不新增行（AC-2）', async () => {
   const env = makeEnv({ summary: partialSummary });
   const out = await env.svc.runBroadcast('daily');
@@ -292,8 +289,7 @@ test('AC-4b：activity 只取 metrics 排除后的 logCount7d/30d，本层无二
   assert.equal(empty.activity, null, 'logCount 缺席 → activity null（不猜 0）');
 });
 
-// ── §4 真实关（2026-09-29 修复）：建议必须绑定真实 lint 证据 ──────────────────
-
+// §4 真实关（2026-09-29 修复）：建议必须绑定真实 lint 证据
 /** 2026-09-29 生产实况（老板实测：rule_lint 0 issues、wiki 3 矛盾 16 孤儿）→ redundancy 最丑。 */
 const todaySummary = () => ({
   asOf: new Date(2026, 8, 28, 20, 0, 0).toISOString(), // 本地 2026-09-29 04:00
@@ -392,8 +388,7 @@ test('daily 回归（2026-09-29 bug）：redundancy 最丑但 rule_lint 0 命中
   env.dispose();
 });
 
-// ── §6.2 / §6.3：失败重试 → 沉默；kill-switch；配额回滚 ─────────────────────
-
+// §6.2 / §6.3：失败重试 → 沉默；kill-switch；配额回滚
 test('§6.2 连续 3 次调度失败 → 沉默模式；期间只写审计不开口', async () => {
   const env = makeEnv({ summary: new Error('boom') });
   const delays = [0, 1, 1, 1];
@@ -485,8 +480,7 @@ test('§5.4 alert 独立日配额（3/天）防告警风暴', async () => {
   env.dispose();
 });
 
-// ── §3.6 基线：前 7 条 daily → 建立后 Δ 相对基线 ────────────────────────────
-
+// §3.6 基线：前 7 条 daily → 建立后 Δ 相对基线
 test('§3.6 基线：7 天 daily 后建立基线，之后 Δ 相对基线', async () => {
   const env = makeEnv();
   for (let i = 0; i < 7; i += 1) {
@@ -505,8 +499,7 @@ test('§3.6 基线：7 天 daily 后建立基线，之后 Δ 相对基线', asyn
   env.dispose();
 });
 
-// ── 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D：一次性，不滚动）──────
-
+// 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D：一次性，不滚动）
 test('基线重定：缺值维触发一次，第二次 daily 不再重算（幂等）', async () => {
   // 生产形态复现：前 7 条用 partialSummary（noise/redundancy 缺值）建基
   const env = makeEnv({ summary: partialSummary });
@@ -578,8 +571,7 @@ test('基线重定：无缺值维时不产生重定基审计（不得制造噪�
   env.dispose();
 });
 
-// ── 权重标定样本出口（提案 a85ef850；老板 2026-10-09「先建标注采集，再标定」）──
-
+// 权重标定样本出口（提案 a85ef850；老板 2026-10-09「先建标注采集，再标定」）
 test('calibrationSamples：产出机器侧归因样本，人工栏留 null（null ≠ 吻合）', async () => {
   const env = makeEnv();
   for (let i = 0; i < 3; i += 1) await env.svc.runBroadcast('daily', { now: day(i) });
@@ -613,8 +605,7 @@ test('calibrationSamples：时间窗过滤生效，且缺席服务时快照侧�
   env.dispose();
 });
 
-// ── 三档模板（weekly / monthly 全档 smoke；alert 模板）──────────────────────
-
+// 三档模板（weekly / monthly 全档 smoke；alert 模板）
 test('§5 weekly / monthly / alert 模板', async () => {
   const env = makeEnv();
   const weekly = await env.svc.runBroadcast('weekly');
@@ -649,8 +640,7 @@ test('summary 服务整体缺席 → 落痕 + 抛错交重试（§6.1）', async
   env.dispose();
 });
 
-// ── broadcast.js 纯函数单测 ─────────────────────────────────────────────────
-
+// broadcast.js 纯函数单测
 test('周期 key：dateKey / isoWeekKey / monthKey（本地时区）', () => {
   assert.equal(dateKey(new Date(2026, 8, 27)), '2026-09-27');
   assert.equal(monthKey(new Date(2026, 8, 27)), '2026-09');
@@ -706,8 +696,7 @@ test('配额常量与方法案（§7 预算护栏在案）', () => {
   assert.equal(MAX_BYTES, 2048);
 });
 
-// ── Day 2-3：payload 合同 / dashboard 订阅 / 缓存回退 / alert 解耦 ──────────
-
+// Day 2-3：payload 合同 / dashboard 订阅 / 缓存回退 / alert 解耦
 import { validateTopicPayload, TOPIC_KIND } from '../lib/topics.js';
 import { KIND_TOPIC } from '../lib/broadcast.js';
 
@@ -877,8 +866,7 @@ test('无降级：weekly L3 失败 → 整轮抛错，零提案落盘（先润�
   env.dispose();
 });
 
-// ── r4：提案闭环（门槛 / 去重 / 采纳率）────────────────────────────────────
-
+// r4：提案闭环（门槛 / 去重 / 采纳率）
 /** 提案服务 mock：只实现 oracle 用到的三个方法（propose / listProposals / setStatus）。 */
 function makeEvolve(seed = []) {
   const rows = [...seed];
@@ -1119,8 +1107,7 @@ test('Day2-3 alert 通道不依赖 metrics：summary 恒抛 → alert() 仍成�
   env.dispose();
 });
 
-// ── Day 4-5：weekly 美谕提案闭环（§5；status 锁 proposed，永不 auto-apply）──
-
+// Day 4-5：weekly 美谕提案闭环（§5；status 锁 proposed，永不 auto-apply）
 import { evaluateAesthetics, q3Advice, NO_ADVICE } from '../lib/scoring.js';
 import { buildWeeklyProposals } from '../lib/broadcast.js';
 
@@ -1254,7 +1241,7 @@ test('Day4-5 evolve 缺席/抛错 → weekly 广播照发（提案降级不阻�
   env2.dispose();
 });
 
-// ── §8.1.6 可观测性（v0.4.3）：mode 进审计 findings ─────────────────────────
+// §8.1.6 可观测性（v0.4.3）：mode 进审计 findings
 // 2026-10-05 排障缺口回归钉：此前 mode 只进事件 payload，evolution_log 查不到，
 // 只能靠广播墙钟反推走没走 LLM。2026-10-25 无降级后只剩 llm / template 两种。
 

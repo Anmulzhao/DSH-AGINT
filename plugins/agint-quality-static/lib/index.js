@@ -55,7 +55,6 @@ const CHECKERS = {
   'contract-reference': checkContractReference,
   'l0-isolation': checkL0Isolation,
   'self-model-isolation': checkSelfModelIsolation,
-  // ── Sprint 15 T2：技能候选向（默认禁用，skill-candidate profile 组合才启用）──
   'skill-format': checkSkillFormat,
   'dangerous-command': checkDangerousCommand,
   'secret-scan': checkSecretScan,

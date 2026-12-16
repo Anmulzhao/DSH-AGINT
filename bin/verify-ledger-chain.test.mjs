@@ -108,8 +108,7 @@ const ANCHOR_HEAD = '# Evolution Ledger 外部锚点\n\n'
   + '| 锚定时间(UTC) | Ledger Seq | Head Entry Hash | Rollup Root | Entry Count | Prev Anchor Commit |\n'
   + '|---|---|---|---|---|---|\n';
 
-// ── 干净链 ────────────────────────────────────────────────────────────────
-
+// 干净链
 test('写入侧造的 10 条链：--full 通过（exit 0），两套实现互相同意', async () => {
   const { text } = await buildLedgerFile(10);
   const { code, out } = run(text, ['--full']);
@@ -145,8 +144,7 @@ test('--since 只看某时刻之后的条目，之前的链仍维持基准', asy
   assert.equal(futureCode, 0, '全部跳过不算失败（没有可证伪的条目）');
 });
 
-// ── 篡改必须被抓，且错误码明确 ────────────────────────────────────────────
-
+// 篡改必须被抓，且错误码明确
 test('改条目内容（summary）⇒ ENTRY_HASH_MISMATCH + exit 1', async () => {
   const { text } = await buildLedgerFile(3);
   const bad = tamper(text, (rows) => { rows['2'].summary.actualDelta = 0.99; });
@@ -234,8 +232,7 @@ test('version 不等于 1 ⇒ LEDGER_VERSION（升 version 会 brick，继承取
   assert.match(out, /LEDGER_VERSION/);
 });
 
-// ── 锚点（§4.6 #4b / #9）──────────────────────────────────────────────────
-
+// 锚点（§4.6 #4b / #9）
 test('锚点最新行与链 head 一致 ⇒ 通过，且如实标 ANCHOR_REMOTE_UNVERIFIED（§4.6 #9）', async () => {
   const { text, entries } = await buildLedgerFile(3);
   const head = entries['3'];
@@ -359,7 +356,7 @@ test('--anchors 在文件未入库时必须失败并给出原因（⛔ 不得恒
   assert.match(out, /ANCHOR_GIT_UNAVAILABLE|ANCHOR_NOT_COMMITTED/);
 });
 
-// ── §4.6 #4c：锚点文件的 git 历史重放 ────────────────────────────────────
+// §4.6 #4c：锚点文件的 git 历史重放
 //
 // ⚠️ 这一组必须跑在**真 git 仓**里：--anchors 读的是 REPO_ROOT（脚本自身的上级目录）
 // 的提交历史，把锚点文件写在临时目录再传 --anchor-file 只会得到 ANCHOR_NOT_COMMITTED。

@@ -54,8 +54,7 @@ test('extractCandidates: keyword buckets → typed candidates, noise dropped', (
   assert.ok(cands.every((c) => !/\?$/.test(c.text)), 'questions must be dropped');
 });
 
-// ── 2026-09-21：引用块 / 记忆条目前缀不得成为候选（本体污染入口） ──────────────
-
+// 2026-09-21：引用块 / 记忆条目前缀不得成为候选（本体污染入口）
 test('extractCandidates: 引用块与 (id=...) 前缀文本被拦下，不进候选', () => {
   const session = {
     sessionKey: 's1',
@@ -78,7 +77,7 @@ test('extractCandidates: 引用块与 (id=...) 前缀文本被拦下，不进候
   assert.ok(cands.some((c) => /SHA256 哈希判定/.test(c.text)), '正常主张必须保留');
 });
 
-// ── 2026-09-28 建立 · 2026-10-19 收紧：工具错误信号「因果句式」过滤 ───────────
+// 2026-09-28 建立 · 2026-10-19 收紧：工具错误信号「因果句式」过滤
 //
 // fixture 全部取自真实观测。
 
@@ -178,7 +177,7 @@ test('classifyToolError: kill-switch 关闭时完全回退旧行为', () => {
   }
 });
 
-// ── 2026-10-28：信号层改结构化字段 + 候选层正交判据 ────────────────────────
+// 2026-10-28：信号层改结构化字段 + 候选层正交判据
 //
 // 一句话背景：旧链路把「正文里出现 error 字样」当成工具失败（243 条 / 7 天），
 // 其中真实失败只有 39 条（84% 误判）；再叠加「含因果关键词就放行」，
@@ -611,7 +610,7 @@ test('tokenOverlap: bag-of-words full-match triggers dedupe', async () => {
   assert.equal(gated.length, 0, 'exact match must be deduped');
 });
 
-// ── 2026-09-21：分级去重（方案 B，proposals/agint-dream-dedupe-lineage.md）──────
+// 2026-09-21：分级去重（方案 B，proposals/agint-dream-dedupe-lineage.md）
 //
 // 病灶：候选从会话日志抽，生产记忆本身也是这些会话沉淀的产物 —— 两者共享同一份
 // 文本来源。单一 0.6 阈值下 existing 越全命中率越高，实测 406 条记忆把 83 条过门
@@ -745,8 +744,7 @@ test('分级去重：门槛未过的候选不计入 checked（埋点只统计真
   assert.equal(gated.dedupeStats.checked, 1, '被 score 门槛挡掉的不算「进过去重」');
 });
 
-// ── P1 LLM consolidation 集成测试 ───────────────────────────────────────
-
+// P1 LLM consolidation 集成测试
 test('runSweep: 显式 consolidation runner 输出 operations → validation 走 plan', async () => {
   const { runSweep } = await import('../lib/sweep.js');
   // 直接构造一个 minimum 的 scored candidate —— 通过 consolidation runner 的 caller 路径
@@ -840,7 +838,7 @@ test('renderDiary: consolidationMode=not-attempted 显示 ➖ 未触发（区别
   assert.doesNotMatch(md, /❌ failed/);
 });
 
-// ── 2026-10-19：提升边界闸（promotionBlockReason）─────────────────────────────
+// 2026-10-19：提升边界闸（promotionBlockReason）
 //
 // 两道闸，职责不同：
 //   1. 抽取闸 classifyToolError：作用在**原始 stderr** 上（这条报错是不是主张）。

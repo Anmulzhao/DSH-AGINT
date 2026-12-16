@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 import * as plugin from '../lib/index.js';
 
-// ── 内存版 storage domain（put/entries/del 最小实现）────────────────────
+// 内存版 storage domain（put/entries/del 最小实现）
 function fakeTable() {
   const m = new Map();
   return {
@@ -47,7 +47,7 @@ function mockCtx(services = {}) {
   };
 }
 
-// ── LLM mock（P0 2026-09-27）────────────────────────────────────────────
+// LLM mock（P0 2026-09-27）
 // schema 默认即生产默认：llm_judge_mode=primary + llm_authoring_mode=on。
 // 生成侧回落门收紧后，「LLM 不可用 → 候选诚实归零」成了新语义——流程闭环
 // 测试要建候选，fixture 必须走真实的 LLM 判定+撰写路径。此处按 judgeViaLLM
@@ -81,7 +81,7 @@ function mockLlmServices(overrides = {}) {
   };
 }
 
-// ── 构造模拟数据：同一 (session, turn) 形态的任务重复 3 次 ────────────────
+// 构造模拟数据：同一 (session, turn) 形态的任务重复 3 次
 // Sprint 17：跨会话聚合默认 primary（idleMs=30s），
 // helper 内每次调用间隔 60s 模拟独立会话，避免被合成一个跨会话任务。
 const NOW = Date.now();
@@ -463,7 +463,7 @@ test('T6：listCandidates 支持 evidenceLevel / provisional 过滤', async () =
   }
 });
 
-// ── B4（2026-09-13）：评估桥 evaluateQueue 自动推进 PENDING_EVAL → QUEUED_FOR_RELEASE ──
+// B4（2026-09-13）：评估桥 evaluateQueue 自动推进 PENDING_EVAL → QUEUED_FOR_RELEASE
 // 此前生产里没有任何 cron / 事件自动调用 triggerEval（只被人工 tools.js 与测试调用），
 // 候选永远卡在 PENDING_EVAL；evaluateQueue 桥接后，detect → eval → queue 在单日 cron 内闭合。
 test('B4 评估桥 evaluateQueue：PENDING_EVAL 自动推进到 QUEUED_FOR_RELEASE（闭环闭合）', async () => {

@@ -22,7 +22,7 @@ const FIX = join(here, 'fixtures', 'v2-data-v03');
 const PLUGINS = join(FIX, 'plugins');
 const norm = (p) => String(p).replace(/\\/g, '/');
 
-// ── 夹具生成 ────────────────────────────────────────────────────────────
+// 夹具生成
 // 本文件独占 v2-data-v03/。刻意**不做** rm -rf 重建：整树递归删既踩环境的
 // 批量删除保护（>50 文件即拦），也让「跑完残留半棵树」变成噪音。改为幂等覆盖
 // 写 —— 每次运行都把夹具重写成本文件声明的样子，代价为零。
@@ -35,7 +35,7 @@ const cordis = (o) => ({ spec: { cordis: o } });
 
 /** 插件夹具表。tools/provides 省略即空数组；lib:true 建 lib/；nested 下的子目录带 manifest。 */
 const PLUGIN_SPEC = {
-  // ── checker：存在 lib/checkers/ 目录（2026-10-04 补）──
+  // checker：存在 lib/checkers/ 目录（2026-10-04 补）
   // 判据优先于其余全部：agint-chkx 同时是「tools 非空 + provides 非空」的 host 形态，
   // 若 checker 判据缺失它就会退化成 host，面板随之把静态检查器误报「从未接线」。
   'agint-chkx': { main: 'lib/index.js', tools: ['c.a'], provides: ['agint.chkx'], lib: true, checkers: true },
@@ -43,13 +43,13 @@ const PLUGIN_SPEC = {
   // 判据必须是**目录**而非路径前缀包含，否则任何含 "checkers" 字样的文件都会中招。
   'agint-chkfile': { main: 'lib/index.js', tools: ['c.b'], provides: ['agint.chkfile'], lib: true, libFiles: ['checkers.js'] },
 
-  // ── host：判据「其余」的最典型样，tools 非空 ⇒ 绝不可能是 sdk ──
+  // host：判据「其余」的最典型样，tools 非空 ⇒ 绝不可能是 sdk
   'agint-hostx': { main: 'lib/index.js', tools: ['h.a'], provides: ['agint.hostx'], lib: true },
   'agint-nodir': { main: 'lib/index.js', lib: true },
   'agint-badjson': { lib: true, brokenManifest: true },
   'agint-empty': {},
 
-  // ── sdk：tools 为空 + provides 非空 ──
+  // sdk：tools 为空 + provides 非空
   'agint-sdky': { main: 'lib/svc.js', provides: ['agint.sdky'], lib: true },
   'agint-cordtop': { main: 'lib/svc.js', topLevelCordis: { provides: ['agint.ct'] }, lib: true },
 
@@ -59,7 +59,7 @@ const PLUGIN_SPEC = {
   'agint-libdot': { main: './index.js' },
   'agint-libpkg': { pkgMain: 'index.js' }, // 无 manifest.json，main 来自 package.json
 
-  // ── tool-only：main 命中 /(^|\/)lib\/tools(\.js)?$/ ──
+  // tool-only：main 命中 /(^|\/)lib\/tools(\.js)?$/
   'agint-tools': { main: 'lib/tools.js', tools: ['t1', 't2'] },
   'agint-toolbare': { main: './lib/tools' },
   // 反向对照：根级 tools.js（无 lib/ 段）与 lib/tools/index.js（未锚定 $）
@@ -84,7 +84,7 @@ const PLUGIN_SPEC = {
   // 条目名，摆在根下的同名子目录根本不走这条判据，测不到东西。
   'agint-libskip': { main: 'lib/index.js', tools: ['x'], lib: true, nestedInLib: { 'agint-lib-inner': {} } },
 
-  // ── readManifestConsumes 身份优先级用 ──
+  // readManifestConsumes 身份优先级用
   'agint-top': { consumes: ['top.only'], lib: true },
   // 顶层与嵌套同名、consumes 不同 ⇒ 身份归顶层（v2-scan 同一套优先级）
   'agint-dup': { consumes: ['dup.top'], lib: true },
@@ -100,7 +100,7 @@ const PLUGIN_SPEC = {
   'agint-noconsume': { consumes: [] },
   'agint-noconsume2': {},
 
-  // ── 必须被忽略的目录 ──
+  // 必须被忽略的目录
   'not-family': { main: 'index.js' },
   'agint-gone.bak-20260101': { main: 'lib/index.js' },
 };
@@ -294,7 +294,7 @@ const K = classifyPlugins(PLUGINS);
   assert.equal(K['agint-tooldeep'].kind, 'host', "'lib/tools/index.js' 未锚定 ⇒ 不是 tool-only");
   assert.notEqual(K['agint-toolmiss'].kind, K['agint-tools'].kind, '放宽正则会把根级 tools.js 误判成 tool-only');
 
-  // ── container vs sdk：核心区分 ──
+  // container vs sdk：核心区分
   assert.equal(K['agint-cont'].kind, 'container', '无 lib/ + 子插件目录 ⇒ container');
   assert.deepEqual(K['agint-cont'].nested, ['agint-cont-core']);
   assert.equal(K['agint-cont'].provides, 1, '前提：container 的 provides 也非空（否则区分无意义）');
@@ -316,7 +316,7 @@ const K = classifyPlugins(PLUGINS);
   assert.deepEqual(K['agint-libskip'].nested, [], "'lib' 在跳过集里 ⇒ lib/ 下的带 manifest 子目录也不算 nested");
 }
 
-// ── unmounted：只在传入 mounted Set 时出现，且只改原形态为 host 的行 ──
+// unmounted：只在传入 mounted Set 时出现，且只改原形态为 host 的行
 {
   const none = classifyPlugins(PLUGINS);
   const withEmpty = classifyPlugins(PLUGINS, new Set());

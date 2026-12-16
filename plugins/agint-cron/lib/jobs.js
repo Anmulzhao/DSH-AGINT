@@ -611,7 +611,7 @@ export const defaultJobs = [
       }
       const st = await gw.getStatus();
 
-      // ── 探针自检 ──
+      // 探针自检
       const channels = Array.isArray(st?.channels) ? st.channels : [];
       if (channels.length === 0) {
         throw new Error(
@@ -736,7 +736,7 @@ export const defaultJobs = [
         warningCount: warnings.length,
         criticalCount: criticals.length,
       };
-      // ── 观测出口（2026-12-01 补）────────────────────────────────────────
+      // 观测出口（2026-12-01 补）
       // console.warn 只写宿主 stdout，面板与外部都读不到（K113：logger 不是出口）。
       // 2026-11-07 起五条采集线陆续饿死，watchdog 每天 06:00 照常跑、照常喊，
       // 但喊声止步于日志 ⇒ 23 天无人察觉。有结论就必须发事件，不能只打印。

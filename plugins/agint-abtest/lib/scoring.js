@@ -18,8 +18,6 @@ import { randomUUID } from 'node:crypto';
 import { judge as curriculumJudge } from '../../agint-curriculum/lib/verdict.js';
 import { resolveLlmSelection } from '../../agint-skill-autocreate/lib/llm-verdict.js';
 
-// ── L1-check ───────────────────────────────────────────────────────────
-
 /** 检查器结果 → 通过率。results: [{ name, ok }] */
 export function scoreChecks(results) {
   const rs = Array.isArray(results) ? results : [];
@@ -46,8 +44,6 @@ export async function runArtifactChecks({ artifactDir, checks }) {
   return scoreChecks(results);
 }
 
-// ── L1-exec ────────────────────────────────────────────────────────────
-
 /** verifySpec 断言打分（复用 curriculum 判定器，形状同源）。pass→1，fail→0。
  *  扩展类型 expected-failure：输出必须含全部 expected 信号，exitCode 可选校验。
  *  用于阴性对照（预期脚本对坏输入报特定错误）与区分度断言（新版新增的输出信号）。
@@ -72,8 +68,6 @@ export function scoreExec({ verifySpec, evidence }) {
   const verdict = curriculumJudge({ verifySpec }, evidence ?? {});
   return { ok: true, score: verdict.result === 'pass' ? 1 : 0, reason: verdict.reason, invalidation: verdict.invalidation ?? null };
 }
-
-// ── L2 pointwise judge ─────────────────────────────────────────────────
 
 const JUDGE_SYSTEM_PROMPT = [
   '你是一个独立评审。对给定工件按固定 rubric 逐维度打分。',
@@ -262,8 +256,6 @@ export async function judgeArtifact({
     }
   }
 }
-
-// ── L3 校准 ────────────────────────────────────────────────────────────
 
 /**
  * judge/人工一致率。|judge−human| ≤ tol 记一致。

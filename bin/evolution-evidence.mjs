@@ -79,8 +79,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // ② 权重拟合：≥5 个已标注 humanOverall 的周（且只认 better/worse，flat 不算方向样本）
 export const FIT_GATES = Object.freeze({ thresholds: 4, weights: 5 });
 
-// ── 三态 ──────────────────────────────────────────────────────────────────
-
+// 三态
 /** 有数据。sampleSize 必填：没有样本量的数字无法复核。 */
 export function ok(value, sampleSize) {
   return { value, reason: null, sampleSize };
@@ -138,8 +137,7 @@ function countBy(rows, pick) {
   return out;
 }
 
-// ── 六组判据（全部纯函数，输入是已读好的 tables） ──────────────────────────
-
+// 六组判据（全部纯函数，输入是已读好的 tables）
 /**
  * ① 判尺标定性（神谕层）。
  *
@@ -365,8 +363,7 @@ export function anchorEvidence(evolutionTables, domainStatus = {}) {
   };
 }
 
-// ── 汇总 ──────────────────────────────────────────────────────────────────
-
+// 汇总
 export const SECTIONS = Object.freeze([
   { key: 'oracle', title: '① 判尺标定性（神谕层）', build: oracleEvidence },
   { key: 'growth', title: '② 预测↔实测对拍（Growth Report）', build: growthEvidence },
@@ -446,8 +443,7 @@ export function buildEvidence({ domains = {}, storages = null, generatedAt = nul
   };
 }
 
-// ── 时间序列对拍 ──────────────────────────────────────────────────────────
-
+// 时间序列对拍
 export const EVIDENCE_SCHEMA = '1.0';
 
 function hasValue(m) {
@@ -589,8 +585,7 @@ export function compareEvidence(baseline, current) {
   };
 }
 
-// ── 渲染 ──────────────────────────────────────────────────────────────────
-
+// 渲染
 function fmt(v) {
   if (typeof v === 'boolean') return v ? '是' : '否';
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(3);
@@ -694,8 +689,7 @@ export function renderMarkdown(report) {
   return `${L.join('\n')}\n`;
 }
 
-// ── IO ────────────────────────────────────────────────────────────────────
-
+// IO
 const DOMAIN_NAMES = [
   'agint_aesthetic_oracle',
   'agint_evolution',

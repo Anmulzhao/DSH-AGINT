@@ -79,7 +79,7 @@ export const SCAFFOLD_TOOLS = new Set([
   'structured_output',    // 纯输出格式化，不携带任务语义（2026-09-18 依生产审计补入）
   'sidebar_open', 'job_output', 'job_list', 'list_agents',
   'memory_search', 'wiki_search',
-  // ── 第三批（2026-09-18 修 schema 错配后，04:45 cron 触发发现）──
+  // 第三批（2026-09-18 修 schema 错配后，04:45 cron 触发发现）
   // web_search / web_fetch：跨上下文查东西的通用查询动作，
   // 跟 memory_search / wiki_search 同性质。DOMAIN_TOOLS 把它们误归「领域工具」
   // → A1 门判 scaffoldOnly=false → 让纯脚手架序列带个 web_fetch 就逃过门。
@@ -89,7 +89,7 @@ export const SCAFFOLD_TOOLS = new Set([
   //    也让「回归：通用查询动作」那两条测试继续锚在真实历史证据上（不因删插件而降覆盖）。
   'web_search', 'web_fetch', 'agint_search',
 
-  // ── 第二批（2026-09-18 首次真实运行后，依审计 pattern_specificity_unknown_tools 补入）──
+  // 第二批（2026-09-18 首次真实运行后，依审计 pattern_specificity_unknown_tools 补入）
   // 判据：**操作 AGINT 自身**的控制面动作 —— 看状态、重启、触发内部任务、查自己
   // 的数据。任何 AGINT 任务都可能顺手做一步，它们不携带「这件事在干什么」的业务
   // 语义。实测证据：这批名字在审计里占满前 20 位，且已让两个噪声模式（含

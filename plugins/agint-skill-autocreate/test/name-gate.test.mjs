@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 
 import { judgeSkillIdentity, normalizeToken, KNOWN_TOOLS } from '../lib/name-gate.js';
 
-// ── 真实历史病例（2026-09-27 生产里已发布的 3 个 + 已归档的 2 个）────────
-
 test('T1: 连续重复 token —— pwsh-pwsh-pwsh-pwsh 必拒', () => {
   const r = judgeSkillIdentity('pwsh-pwsh-pwsh-pwsh', 'pwsh → pwsh → pwsh（参数：command）');
   assert.equal(r.ok, false);
@@ -33,8 +31,6 @@ test('T4: 已归档病例 —— glob-glob-glob-glob / askuserquestion-todowrite
   assert.equal(judgeSkillIdentity('askuserquestion-todowrite-edit-read').ok, false);
 });
 
-// ── 该放行的必须放行（防误报）──────────────────────────────────────────
-
 test('T5: 语义名放行 —— 含工具词的正常技能名不被误杀', () => {
   for (const name of [
     'cross-platform-path-fix',
@@ -58,8 +54,6 @@ test('T6: 只带一个工具词的动宾短语放行 —— 规则 4 不误伤 2
   // 但 read-log-read 这种 2/3 的：uniq=2 < 3 ⇒ 不触发规则 4，仍放行（保守）
   assert.equal(judgeSkillIdentity('read-log-read').ok, true);
 });
-
-// ── 规则细节 ────────────────────────────────────────────────────────────
 
 test('T7: 格式 —— 非 kebab-case 必拒（含大写、下划线、空格）', () => {
   assert.equal(judgeSkillIdentity('MySkill').code, 'format');

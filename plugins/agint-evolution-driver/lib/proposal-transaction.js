@@ -77,7 +77,6 @@ export async function executeProposalTransaction({ units = [], hooks = {} } = {}
   const missing = required.filter((k) => typeof hooks[k] !== 'function');
   if (missing.length) return fail('hooks', `missing hooks: ${missing.join(', ')}`);
 
-  // ── ① 构造：全部在内存里，一个文件都不写 ─────────────────────────────
   for (let i = 0; i < list.length; i += 1) {
     const unit = list[i];
     let built;
@@ -112,7 +111,6 @@ export async function executeProposalTransaction({ units = [], hooks = {} } = {}
     return fail('construct', 'no unit produced an applicable edit');
   }
 
-  // ── ②+③ 内存验证：语法 / 结构 ────────────────────────────────────────
   for (const r of applicable) {
     let v;
     try {
@@ -124,7 +122,6 @@ export async function executeProposalTransaction({ units = [], hooks = {} } = {}
     r.verify = v;
   }
 
-  // ── ④ 闸门：mutator.validate + policy（全部通过才写）────────────────────
   for (const r of applicable) {
     let proposal = null;
     if (typeof hooks.propose === 'function') {
@@ -157,7 +154,6 @@ export async function executeProposalTransaction({ units = [], hooks = {} } = {}
     r.policyDecision = kind;
   }
 
-  // ── ⑤ 一次性写盘 ─────────────────────────────────────────────────────
   const written = [];
   for (const r of applicable) {
     let w;
@@ -184,7 +180,6 @@ export async function executeProposalTransaction({ units = [], hooks = {} } = {}
     r.commit = w;
   }
 
-  // ── ⑥ 记账（记账失败不回滚：改动已过全部闸门，账目问题不是安全问题）────
   if (typeof hooks.record === 'function') {
     try {
       await hooks.record(written);

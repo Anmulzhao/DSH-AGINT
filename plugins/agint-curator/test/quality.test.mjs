@@ -7,8 +7,6 @@ import assert from 'node:assert/strict';
 
 import { successTrend, harmTrend, evaluateQuality, qualityRules, appendQualitySnapshot, QUALITY_THRESHOLDS } from '../lib/quality.js';
 
-// ── successTrend ─────────────────────────────────────────────────────────
-
 test('successTrend：历史不足（<3 周）→ unknown，不编造', () => {
   const r = successTrend([
     { week: 'W1', successRate: 0.9 },
@@ -48,8 +46,6 @@ test('successTrend：只取最近 4 周窗口（早于窗口的下降不计）',
   assert.equal(r.state, 'stable');
 });
 
-// ── harmTrend ────────────────────────────────────────────────────────────
-
 test('harmTrend：无评估历史 → unknown + hasData=false（HARM 缺失降级）', () => {
   const r = harmTrend([]);
   assert.equal(r.state, 'unknown');
@@ -76,8 +72,6 @@ test('harmTrend：中间回升打断连续下降 → stable', () => {
   const r = harmTrend(entries);
   assert.equal(r.state, 'stable');
 });
-
-// ── evaluateQuality ──────────────────────────────────────────────────────
 
 test('evaluateQuality：成功率下降 + HARM 缺失 → declining（成功率侧）', () => {
   const skill = {
@@ -114,8 +108,6 @@ test('evaluateQuality：HARM 下降 → declining（即使成功率 stable）', 
   assert.equal(q.qualityState, 'declining');
   assert.equal(q.reasons.length, 1);
 });
-
-// ── qualityRules（P0-2 §7.2）────────────────────────────────────────────
 
 const decliningQuality = {
   state: 'active',
@@ -166,8 +158,6 @@ test('规则 3 优先于规则 2：保护 > 加速', () => {
   assert.equal(r.protectFromArchive, true);
   assert.equal(r.accelerateArchive, false);
 });
-
-// ── appendQualitySnapshot ────────────────────────────────────────────────
 
 test('appendQualitySnapshot：同周覆盖、按周排序、截断到 maxWeeks', () => {
   let hist = [];

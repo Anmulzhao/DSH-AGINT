@@ -253,7 +253,7 @@ test('信号回调用 tag 触发 digest（订阅链真的接上了）', async ()
   assert.equal(s.stats.signaled, 1, '收到信号应计数（即使 payload 没 tag）');
 });
 
-// ── 2026-10-28 追加：工具入口必须是 execute ────────────────────────────────
+// 2026-10-28 追加：工具入口必须是 execute
 //
 // 真 dsh-tools 的 defineTool **只读 options.execute**
 // （dsh-tools/lib/index.js:839 `const userExecute = options.execute;`，

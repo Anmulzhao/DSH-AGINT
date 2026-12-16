@@ -65,7 +65,6 @@ const rules = Array.isArray(matrix.rules) ? matrix.rules : [];
 const specIds = new Set(specs.map((s) => s.id));
 const byId = new Map(specs.map((s) => [s.id, s]));
 
-// ── ① 版本号格式 ────────────────────────────────────────────────────────
 // 规则：`<major>.<minor>`，纯数字。带 `v` 前缀或三段式都不接受 ——
 // 因为「格式宽松」会让「v1.0」与「1.0」被当成两个版本，比较时静默失配。
 const SEMVER_2 = /^\d+\.\d+$/;
@@ -125,7 +124,6 @@ for (const r of rules) {
   }
 }
 
-// ── ③ 矩阵是否漏了已登记的规范 ──────────────────────────────────────────
 // ⚠️ 这是最容易漏的一条：新增规范时 INDEX.json 改了、矩阵忘了改，
 //    结果那个规范「没有升级规则」而没人发现。
 for (const s of specs) {
@@ -134,7 +132,6 @@ for (const s of specs) {
   }
 }
 
-// ── 矩阵版本与 spec 版本的一致性 ────────────────────────────────────────
 // 规范自身的版本声明（若有）应与矩阵一致。取 spec.version 字段。
 for (const [id, mv] of specVersions) {
   const s = byId.get(id);
@@ -144,7 +141,6 @@ for (const [id, mv] of specVersions) {
   }
 }
 
-// ── ⑥ 脱敏规则不可放松 ──────────────────────────────────────────────────
 // 判据：矩阵里必须保留该不变量，且 evolution-package 规范的文本里
 // 「只可收紧」这句话不能被删掉。删掉 = 放松脱敏的入口。
 const pkgRule = rules.find((r) => r.spec === 'evolution-package');
@@ -163,7 +159,6 @@ if (!redactionInvariant) {
   err('matrix.invariants 缺少「脱敏规则只可收紧不可放松」这一条');
 }
 
-// ── ⑦ 不变量：L0-frozen 与 FROZEN 枚举 ─────────────────────────────────
 // 矩阵声明「L0-frozen 字段不得被任何 spec 重定义」「FROZEN 枚举不得被扩展」。
 // ⭐ 要让这句话有牙齿，就**委派给既有的权威检查**（bin/check-l0-frozen.mjs，
 //    它按单元哈希逐个核对），**不要在这里重造一套弱的**。
@@ -184,7 +179,6 @@ if (!existsSync(L0_CHECK)) {
   }
 }
 
-// ── ⑧ knownGaps 里的「尚未实施」是否已过期 ──────────────────────────────
 // 门禁实现了 ⇒ 对应 gap 该销账。留着会让后来人以为没有这道防线。
 const gaps = Array.isArray(matrix.knownGaps) ? matrix.knownGaps : [];
 for (const g of gaps) {
@@ -197,7 +191,6 @@ for (const g of gaps) {
   }
 }
 
-// ── 输出 ────────────────────────────────────────────────────────────────
 console.log('[\n  spec 版本门禁 compatibility-matrix.json\n]');
 console.log(`  规范 ${specs.length} 份 · 矩阵规则 ${rules.length} 条 · 不变量 ${invariants.length} 条 · knownGap ${gaps.length} 条`);
 for (const n of notes) console.log(`  · ${n}`);

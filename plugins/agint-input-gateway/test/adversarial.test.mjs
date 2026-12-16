@@ -30,7 +30,6 @@ const gw = new InputGateway({
 });
 gw.registerChannel(adversarialChannel);
 
-// ── fake ctx 必须复刻 cordis 的真实语义（2026-10-09 修）────────────────────
 // 原写法有两处失明，让 `ctx.effect(() => { disposer(); })` 这个真 bug 测不出来
 // （当时全文件 108 行测试全绿，而生产上订阅从未生效）：
 //   ① `return () => {}` —— subscribe 返回的 disposer 是空函数，退订不删 handler；

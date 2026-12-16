@@ -96,7 +96,6 @@ export function buildProposal(pattern, opts = {}) {
   if (!templateSel) return skip('no-matching-template'); // 模板库无匹配 → 不生成候选
   const template = templateSel.template;
 
-  // ── LLM 撰写落地（2026-09-18）：优先用 LLM 的名/描述，过不了校验就整条丢 ──
   const { authoring: llmAuthoring, rejection } = validateLlmAuthoring(opts.llmAuthoring);
   if (rejection && reasonOut) reasonOut.llmAuthoringRejected = rejection;
 
@@ -105,7 +104,6 @@ export function buildProposal(pattern, opts = {}) {
     ?? pattern.toolSequence.join(' → ');
   const name = llmAuthoring?.name ?? skillName(pattern);
 
-  // ── P0 回落判据对称化（2026-09-27）────────────────────────────────────
   // `validateLlmAuthoring` 只拦 LLM 产出；**回落路径（LLM off / 降级 / 字段
   // 缺失 / 产出被拒）过去不设防** —— `pwsh-pwsh-pwsh-pwsh` 一类技能全部从
   // 这里漏出（K57 发现 1 的生产路径，2026-09-27 实测 3 个存量、0 调用）。
@@ -126,10 +124,8 @@ export function buildProposal(pattern, opts = {}) {
     return skip('description-fallback-tool-chain');
   }
 
-  // ── 自我评估禁止（§9.4）：命中即不生成，写 audit 由调用方处理 ──
   if (isSelfReferential(name, description)) return skip('self-referential');
 
-  // ── A2 具体值门（2026-09-17 Phase 2，质量门方案 §2 A2）─────────────────
   // 「抽不到具体值不生成候选」：通用脚手架序列（read/write/glob…）的
   // sampleArgs 往往只有参数键名或空对象，产出的技能只可能复述工具名——
   // 在**候选生成之前**拦掉，比评估层拦更省、也不污染候选表。
@@ -144,7 +140,6 @@ export function buildProposal(pattern, opts = {}) {
     ? opts.semanticMarkdown
     : renderSemanticSections(opts.semantic ?? {});
 
-  // ── 正文 WHY/避坑段：LLM 优先、按字段补齐（方案 §5.1）──────────────────
   // 只在 LLM 真给了 why 或 pitfalls 时才重渲染；否则完全保持现行为。
   const llmWhy = Array.isArray(llmAuthoring?.why) ? llmAuthoring.why : [];
   const llmPitfalls = Array.isArray(llmAuthoring?.pitfalls) ? llmAuthoring.pitfalls : [];

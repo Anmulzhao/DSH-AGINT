@@ -33,8 +33,6 @@ const OK_AUTHORING = {
   pitfalls: ['空 frontmatter 的文件要跳过，否则会写入空块'],
 };
 
-// ── ① 默认零行为变化 ────────────────────────────────────────────────────
-
 test('不传 llmAuthoring：产出与引入本特性之前逐字一致', () => {
   const base = buildProposal(FILE_PATTERN);
   const withNull = buildProposal(FILE_PATTERN, { llmAuthoring: null });
@@ -49,8 +47,6 @@ test('不传 llmAuthoring：正文里不出现 `## 为什么` / `## 避坑`（�
   assert.ok(!p.skillDraft.body.includes('## 为什么'));
   assert.ok(!p.skillDraft.body.includes('## 避坑'));
 });
-
-// ── ② 合法产出被采用 ────────────────────────────────────────────────────
 
 test('合法 LLM 产出：名/描述采用，且不算拒绝', () => {
   const reasonOut = {};
@@ -86,8 +82,6 @@ test('LLM 只给 why 不给 pitfalls → 另一半用本地语义证据补齐（
   assert.ok(body.includes('LLM 给的理由'));
   assert.ok(body.includes('EPERM rename'), '缺的那一半必须由本地证据补上');
 });
-
-// ── ③ 拒绝即整条回落，且留痕 ────────────────────────────────────────────
 
 test('中文名 → 拒（宿主 SKILL_NAME 只认 ASCII kebab），回落模板名 + 留痕', () => {
   const reasonOut = {};
@@ -158,8 +152,6 @@ test('validateLlmAuthoring：直测三条拒绝分支与一条放行分支', () 
   assert.equal(validateLlmAuthoring(OK_AUTHORING).authoring, OK_AUTHORING);
 });
 
-// ── ⑤ 自我指涉对 LLM 产出同样执行 ────────────────────────────────────────
-
 test('自我指涉：LLM 写出的自指名 → 整条候选不生成（比模板产出更该严）', () => {
   const reasonOut = {};
   const p = buildProposal(FILE_PATTERN, {
@@ -179,8 +171,6 @@ test('自我指涉：名字合法但 LLM 描述自指 → 同样拦（描述也�
   assert.equal(p, null);
   assert.equal(reasonOut.reason, 'self-referential');
 });
-
-// ── ④ 拒绝不改变既有拦截顺序（A2/模板门仍先跑）──────────────────────────
 
 test('模板不匹配时，LLM 产出救不回候选（拦截顺序不变）', () => {
   const reasonOut = {};

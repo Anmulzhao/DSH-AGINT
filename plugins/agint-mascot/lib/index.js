@@ -172,8 +172,7 @@ export async function collectProbes(ctx) {
   ]);
 }
 
-/* ---- loader entry shape ---- */
-
+// loader entry shape
 /**
  * `cordis-plugin-loader` entries do NOT carry `runtime.status`. The lifecycle
  * state is a NUMBER at `entry.fiber.state` (FiberState), and the row id is at

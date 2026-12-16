@@ -68,7 +68,6 @@ test.after(() => {
   for (const h of cleanups) rmSync(h, { recursive: true, force: true });
 });
 
-// ── 1) 优先级链 ────────────────────────────────────────────────────────────
 test('① 显式 profile 优先于一切', () => {
   const h = home({ profiles: ['web', 'desktop'], fact: 'desktop' });
   assert.equal(
@@ -113,7 +112,6 @@ test('⑥ 全落空回落 web', () => {
   assert.equal(resolveProfileName({ dshHome: h, env: {}, fallback: 'desktop' }), 'desktop');
 });
 
-// ── 2) negative control：每层拿掉后结果必须变 ───────────────────────────────
 test('negative: 删掉安装事实文件 ⇒ 结果从 desktop 变成探测/回落值', () => {
   const h = home({ profiles: ['web', 'desktop'], withPlugins: ['desktop'], fact: 'desktop' });
   assert.equal(resolveProfileName({ dshHome: h, env: {} }), 'desktop');
@@ -133,7 +131,6 @@ test('negative: 事实文件写坏（非 JSON）⇒ 不抛，继续回落', () =
   assert.equal(resolveProfileName({ dshHome: h, env: {} }), 'web');
 });
 
-// ── 3) detectAgintProfiles 语义 ────────────────────────────────────────────
 test('detectAgintProfiles：0 命中', () => {
   const h = home({ profiles: ['web', 'desktop'], withPlugins: [] });
   assert.deepEqual(detectAgintProfiles(h), []);
@@ -153,7 +150,6 @@ test('detectAgintProfiles：profiles/ 不存在时不抛，返回空', () => {
   assert.deepEqual(listProfileNames(h), []);
 });
 
-// ── 4) resolvePaths 用非 web profile ───────────────────────────────────────
 test('resolvePaths：装到 desktop 时能解析出 desktop 的路径', () => {
   const h = home({ profiles: ['web', 'desktop'], withPlugins: ['desktop'], fact: 'desktop' });
   const paths = resolvePaths({ dshHome: h, env: {} });
@@ -188,7 +184,6 @@ test('resolvePaths：DSH_HOME 未设时抛错', () => {
   assert.throws(() => resolvePaths({ dshHome: '', env: {} }), /DSH_HOME 未设置/);
 });
 
-// ── 5) resolveProfilesDir ──────────────────────────────────────────────────
 test('resolveProfilesDir 拼出目标 profile 目录', () => {
   const h = home({ profiles: ['web', 'desktop'], withPlugins: ['desktop'] });
   assert.equal(resolveProfilesDir(h, { env: {} }), join(resolve(h), 'profiles', 'desktop'));

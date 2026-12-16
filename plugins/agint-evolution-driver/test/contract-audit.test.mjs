@@ -78,8 +78,6 @@ function boot(evo) {
   return { auditor, warns };
 }
 
-// ── hypothesis 复原 ────────────────────────────────────────────────────
-
 test('A1: 条目字段复原出的 hypothesis 与锁定时同形（changedPlugins 字符串 → [{pluginName}]）', () => {
   const built = hypothesisFromEntry(entryOver());
   assert.equal(built.ok, true);
@@ -115,8 +113,6 @@ test('A3: targetMetric 空串也算复原不出来（不是"指标叫空串"）'
   const built = hypothesisFromEntry(entryOver({ summary: { ...entryOver().summary, targetMetric: '' } }));
   assert.deepEqual(built.missing, ['targetMetric']);
 });
-
-// ── auditOne 判定 ──────────────────────────────────────────────────────
 
 test('B1: 正向 —— 真锁 + 原条目 ⇒ VERIFIED（这条证明判据不是恒红机器）', () => {
   const e = entryOver();
@@ -172,8 +168,6 @@ test('B6: 复原不出来时不硬判篡改，而是点名 UNEVIDENCED_HYPOTHESI
   assert.equal(r.status, AUDIT_STATUS.UNEVIDENCED_HYPOTHESIS);
   assert.deepEqual(r.missing, ['predictionSource']);
 });
-
-// ── sweep ──────────────────────────────────────────────────────────────
 
 test('C1: sweep 双向清点 —— 每行重算 + 链上带预测却没锁行的算缺失', async () => {
   const ok1 = entryOver({ contractId: 'EVO-1', seq: 1 });

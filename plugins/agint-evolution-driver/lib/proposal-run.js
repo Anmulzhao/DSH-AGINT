@@ -66,7 +66,6 @@ export async function runProposalLoop({ proposalId, runOnce, maxUnits = 6, skipT
     const out = await runOnce({ proposalId, skipTargets: [...done], unitIndex: i });
     lastOut = out;
 
-    // ── 没有任何东西可提交 ────────────────────────────────────────────
     if (!out || out.skipped === true || out.commit?.ok !== true) {
       if (Array.isArray(out?.failures)) failures.push(...out.failures);
       if (commits.length === 0) {
@@ -82,7 +81,6 @@ export async function runProposalLoop({ proposalId, runOnce, maxUnits = 6, skipT
       break;
     }
 
-    // ── 落地了一个文件 ────────────────────────────────────────────────
     commits.push({
       path: out.commit.path,
       policyDecision: out.commit.policyDecision ?? '',

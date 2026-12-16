@@ -76,7 +76,7 @@ function apply(ctx, config) {
   let lastRunAt = null;
   const runtimeOverrides = new Map();
 
-  // ── 运行态（内存）──────────────────────────────────────────────────────
+  // 运行态（内存）
   /** 事件驱动的状态覆盖：不等周更就能反映 curator 的生命周期变化 */
   const statusOverrides = new Map();
   /** 事件累积的脏标记（§5.1 设计原则：事件只做脏标记） */
@@ -118,8 +118,7 @@ function apply(ctx, config) {
 
   const currentMode = () => (runtimeOverrides.get('mode') ?? cfg.mode ?? 'count-only');
 
-  // ── meta（单行）────────────────────────────────────────────────────────
-
+  // meta（单行）
   async function readMeta() {
     const t = await table('graph_meta');
     const hit = t.entries().find(([k]) => k === 'graph_meta');
@@ -144,8 +143,7 @@ function apply(ctx, config) {
     return patchMeta({ counters: next });
   }
 
-  // ── 上游只读：curator 状态 + 事件发布 ──────────────────────────────────
-
+  // 上游只读：curator 状态 + 事件发布
   /**
    * 只读 curator 的 skill_states（不变量 3：无反向写入）。
    * 缺插件 / 失败 → 空 Map 降级，不阻断（fail-open）。
@@ -188,8 +186,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 事件订阅（全 async，不占 sync 配额；§5.1 订阅表逐名核实）───────────
-
+  // 事件订阅（全 async，不占 sync 配额；§5.1 订阅表逐名核实）
   function subscribeAll() {
     const subscribe = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.subscribe') : null;
     if (typeof subscribe !== 'function' || effectiveConfig().enableEventSubscribe === false) return;
@@ -334,8 +331,7 @@ function apply(ctx, config) {
 
   subscribeAll();
 
-  // ── 主流程：updateFull（周更全量刷新；**永不 throw**，fail-open）────────
-
+  // 主流程：updateFull（周更全量刷新；**永不 throw**，fail-open）
   /**
    * @param {object} args { nowMs?, trigger? }
    * @returns {{ nodes, edgesAdded, edgesRemoved, durationMs, mode, health, coverage, edgesByType }}
@@ -532,8 +528,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 读路径（FROZEN Service）────────────────────────────────────────────
-
+  // 读路径（FROZEN Service）
   async function loadGraph() {
     // 2026-10-13 修复：dsh-storage-domain 的 table.entries() 返回
     // `[...records.entries()][Symbol.iterator]()` —— 一个**迭代器**。
@@ -595,8 +590,7 @@ function apply(ctx, config) {
     return nodes;
   }
 
-  // ── Service 出口 ───────────────────────────────────────────────────────
-
+  // Service 出口
   async function getStatsImpl(skillName) {
     if (!skillName) return null;
     try {
@@ -718,8 +712,7 @@ function apply(ctx, config) {
     /** 全局健康度（含 coverage 空图指标 + health=EMPTY） */
     getCoverage: getCoverageImpl,
 
-    // ── 非 FROZEN（观察期后转正；§4.2）──────────────────────────────────
-
+    // 非 FROZEN（观察期后转正；§4.2）
     /** 导出 DOT（人看）/ JSONL（程序读）；落 runtime 导出目录（gitignored） */
     async exportGraph(opts = {}) {
       const format = opts.format === 'jsonl' ? 'jsonl' : 'dot';

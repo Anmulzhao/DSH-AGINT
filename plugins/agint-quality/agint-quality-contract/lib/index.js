@@ -29,9 +29,7 @@
 
 import { z } from 'zod';
 
-// ────────────────────────────────────────────────────────────────────────────
 // FROZEN 层：接口契约（修改需人类多签）
-// ────────────────────────────────────────────────────────────────────────────
 
 /** 评估目标：被评估对象的元数据 */
 export const EvalTargetSchema = z.object({
@@ -128,9 +126,7 @@ export const DecisionSchema = z.object({
 export const DreamPhaseSchema = z.enum(['light', 'rem', 'deep']);
 /** @frozen */
 
-// ────────────────────────────────────────────────────────────────────────────
 // ADJUSTABLE 层：策略可调字段（policy 改这里必须写日志）
-// ────────────────────────────────────────────────────────────────────────────
 
 export const QualityConfigSchema = z.object({
   /** HARM 四维权重（ADJUSTABLE） */
@@ -180,9 +176,7 @@ export const QualityConfigSchema = z.object({
 }).strict();
 /** @adjustable */
 
-// ────────────────────────────────────────────────────────────────────────────
 // 接口签名（FROZEN：实现由 sibling 插件提供）
-// ────────────────────────────────────────────────────────────────────────────
 
 /**
  * 评估器接口（FROZEN 签名）。
@@ -225,9 +219,7 @@ export const QualityLifecycleIface = {
   ],
 };
 
-// ────────────────────────────────────────────────────────────────────────────
 // Cordis 插件导出
-// ────────────────────────────────────────────────────────────────────────────
 
 const name = 'agint-quality-contract';
 const inject = [];
@@ -240,7 +232,7 @@ function apply(ctx, rowConfig) {
    *  只改内存重启即回默认 ⇒ abtest.enabled 等 ADJUSTABLE 字段无持久化通道。 */
   let config = QualityConfigSchema.parse(rowConfig ?? {});
 
-  // ── quality.contract.violated 发布（2026-10-26）────────────────────────
+  // quality.contract.violated 发布（2026-10-26）
   // 背景：本插件此前对事件总线零感知（check-wiring 查 E' 的 UNWIRED）——
   //   作为 agint-event-bus README 点名的 sync 边界三方之一，它连发布侧都没有。
   //

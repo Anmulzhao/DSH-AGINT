@@ -33,7 +33,7 @@ import { createEventTriggerBridge, outcomeOf } from './event-trigger.js';
 const name = 'agint-cron';
 const inject = ['timer', 'storageDomain'];
 
-// ── tick 分层策略（提案 35744895）──────────────────────────────────────────
+// tick 分层策略（提案 35744895）
 //
 // HEAVY_LANE 是「可能跑很久」的 job 集合。它同时也是**顺序依赖分组**：
 // 一条依赖链要么整条进 heavy，要么整条留 fast，绝不拆开。理由见 jobs.js 的
@@ -232,7 +232,7 @@ function apply(ctx, config) {
     eventBridge = null;
   };
 
-  // ── 事件桥的挂载状态（2026-12-03，提案 268d0850）──────────────────────
+  // 事件桥的挂载状态（2026-12-03，提案 268d0850）
   //
   // ⛔ 这里修的是一个**静默失聪 16 天**的真事故。旧实现在 apply 期只 `ctx.get`
   //    取一次 `agint.eventBus.subscribe`：宿主里 agint-event-bus 的 provide 晚于
@@ -447,7 +447,7 @@ function apply(ctx, config) {
   const tickHandle = ctx.setInterval(() => void tick(), 60_000);
   ctx.effect(() => tickHandle.dispose);
 
-  // ── 心跳旁路（提案 35744895）──────────────────────────────────────────────
+  // 心跳旁路（提案 35744895）
   // 主 tick 的 `tickRunning` 在长跑 job 期间恒为 true，后续 tick 被抑制到
   // STALL_MS 才接管。看门狗每 30 分钟一次，正好落在盲区里 —— 监控自己先瞎。
   // 这条独立 interval 不读 tickRunning，因此长跑期间仍能在 ≤60s 内触发。
@@ -806,7 +806,7 @@ function apply(ctx, config) {
     return write;
   }
 
-  // ── 事件触发桥（默认关闭）──────────────────────────────────────────────
+  // 事件触发桥（默认关闭）
   //
   // 为什么默认关：事件快路径是**行为变更**（策展 / 复盘可能被更频繁唤起）。
   // 开之前必须满足「cron 兜底照常」—— 桥只加一条更快的触发路径，**永不删 cron job**

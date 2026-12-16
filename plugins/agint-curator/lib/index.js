@@ -82,7 +82,7 @@ function apply(ctx, config) {
     return merged;
   };
 
-  // ── 事件发布（软依赖 event-bus，降级不抛）──────────────────────────────
+  // 事件发布（软依赖 event-bus，降级不抛）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -95,7 +95,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── audit（唯一自动滚动清理的表）───────────────────────────────────────
+  // audit（唯一自动滚动清理的表）
   async function audit(entry) {
     const t = await table('audit_log');
     const record = packAudit(entry);
@@ -115,7 +115,7 @@ function apply(ctx, config) {
     return record;
   }
 
-  // ── W2（2026-11-03）：技能目录变更 → 标记「该策展」 ──────────────────────
+  // W2（2026-11-03）：技能目录变更 → 标记「该策展」
   //
   // WHY：策展此前**只靠 cron**。`skills/change` 是宿主主动告知「技能目录变了」的
   // 唯一信号（dsh-skill:404，`dispatch("emit", ["skills/change"])`），
@@ -194,7 +194,7 @@ function apply(ctx, config) {
     effectiveConfig,
   });
 
-  // ── 读 tool-stats JSONL（P0-2 §10.1：读文件，不重复采集）───────────────
+  // 读 tool-stats JSONL（P0-2 §10.1：读文件，不重复采集）
   async function readToolStatsRecords() {
     const jsonlPath = resolvePath(effectiveConfig().jsonlPath);
     try { await stat(jsonlPath); } catch { return []; }
@@ -370,7 +370,7 @@ function apply(ctx, config) {
       synced.push(withRealCreatedAt);
     }
 
-    // ── orphan 清扫（2026-10-01）────────────────────────────────────────
+    // orphan 清扫（2026-10-01）
     // 账本里有、任何扫描根里都没有 → 技能目录已被移除/回滚，账上却仍算 active。
     // 只把账改成 archived 并写审计：**不移动目录、不删记录**（可 curator_unarchive 回滚）。
     // 护栏：扫描结果为空时整体跳过 —— 配置写错/目录不可读时不能把整本账扫成孤儿。
@@ -414,7 +414,7 @@ function apply(ctx, config) {
     return { synced, orphans, scannedNames: [...scannedNames] };
   }
 
-  // ── 主流程：run / dryRun 同一条路径（验收标准）────────────────────────
+  // 主流程：run / dryRun 同一条路径（验收标准）
   async function run(args = {}) {
     const c = effectiveConfig();
     if (args.force !== true && paused) {
@@ -568,8 +568,7 @@ function apply(ctx, config) {
     return run({ ...args, dryRun: true, trigger: args.trigger ?? 'dry_run' });
   }
 
-  // ── Service 出口（P0-2 §5.1）───────────────────────────────────────────
-
+  // Service 出口（P0-2 §5.1）
   async function listSkills(filter = {}) {
     const t = await table('skill_states');
     let list = [...t.entries()].map(([, v]) => v);

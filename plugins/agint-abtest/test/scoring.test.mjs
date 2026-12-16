@@ -16,8 +16,6 @@ import { dirname, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SCORING_PATH = pathToFileURL(resolve(__dirname, '../lib/scoring.js')).href;
 
-// ── L1-check ───────────────────────────────────────────────────────────
-
 test('scoreChecks: 3 过 1 挂 → score=0.75', async () => {
   const { scoreChecks } = await import(SCORING_PATH);
   const r = scoreChecks([
@@ -49,8 +47,6 @@ test('runArtifactChecks: 检查器抛错记 fail 不中断，score 照算', asyn
   assert.equal(r.score, 0.5);
   assert.equal(r.results.find((x) => x.name === 'boom').ok, false);
 });
-
-// ── L1-exec ────────────────────────────────────────────────────────────
 
 test('scoreExec: step-list 达标 → score=1', async () => {
   const { scoreExec } = await import(SCORING_PATH);
@@ -113,8 +109,6 @@ test('scoreExec: expected-failure——exitCode 可省略（全局门禁混杂�
   assert.equal(scoreExec({ verifySpec: spec, evidence: { exitCode: 0, output: '没有那个维度' } }).score, 0);
 });
 
-// ── L2 judge 边界 ──────────────────────────────────────────────────────
-
 test('judgeArtifact: ctx 缺席 → ok=false，不抛错', async () => {
   const { judgeArtifact } = await import(SCORING_PATH);
   const r = await judgeArtifact({ ctx: null, artifactText: 'x', rubric: { dims: [' clarity'] } });
@@ -150,8 +144,6 @@ test('normalizeJudgeScores: 维度分夹 0..1，缺维度/非法值 → null', a
   assert.equal(normalizeJudgeScores({ scores: { clarity: 'high', correctness: 0.5 } }, rubric), null);
   assert.equal(normalizeJudgeScores(null, rubric), null);
 });
-
-// ── L3 校准 ────────────────────────────────────────────────────────────
 
 test('calibrationAgreement: |judge−human|≤0.15 记一致；一致率<0.7 建议关闸', async () => {
   const { calibrationAgreement } = await import(SCORING_PATH);

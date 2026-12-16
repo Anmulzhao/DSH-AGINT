@@ -62,7 +62,7 @@ import { createHash } from 'node:crypto';
  */
 export const FORMULA_VERSION = 'r5';
 
-// ── 阈值常量（v2.3 §3；改这里 = 改判尺，须走评审）────────────────────────────
+// 阈值常量（v2.3 §3；改这里 = 改判尺，须走评审）
 //
 // ⚠ **本组常量至今无回测依据**（提案 a85ef850「权重真标定」，2026-10-09 核账结论）：
 //   取证方式 = 全仓 grep（`docs/**/*.md` 与全仓 `*.md` 中「标定/权重/0.30」共 30 处
@@ -218,8 +218,7 @@ const round = (n, d = 4) => {
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-// ── §3 派生：原子值 → 四个复合比率 ─────────────────────────────────────────
-
+// §3 派生：原子值 → 四个复合比率
 /**
  * 从原子值派生四指标。任一所需原子缺席 → 该指标 { na: true }（广播降 N/A，
  * 总分权重归一，AC-4）。
@@ -351,8 +350,7 @@ export function deriveComposites(a = {}) {
   return { noise, confidence, redundancy, bloat };
 }
 
-// ── §3.6 评分：四比率 → 美总分（N/A 权重归一）──────────────────────────────
-
+// §3.6 评分：四比率 → 美总分（N/A 权重归一）
 /**
  * 扣分计算（单维）。返回 null 表示该维 N/A 不参与。
  *   noise      : 30 × min(nr / 0.30, 1)
@@ -416,8 +414,7 @@ export function computeAestheticScore(composites) {
   return { score, dims, availableDims, naDims, renormalized, effectiveDenominator: sumMaxW };
 }
 
-// ── §4 美之三问 ─────────────────────────────────────────────────────────────
-
+// §4 美之三问
 /**
  * Q1：这件事让系统更美了吗？（§4 v2.3 判定，P1-4 修复）
  *
@@ -461,7 +458,7 @@ export function q1Verdict(current, baseline, opts = {}) {
   if (worseCount >= 2) verdict = 'ugly';
   else if (worseCount < 2 && betterCount >= 3) verdict = 'beautiful';
   else verdict = 'flat';
-  // ── r4 总分门：方向一致但量级相反 ⇒ 不说「在变美」 ──────────────────────
+  // r4 总分门：方向一致但量级相反 ⇒ 不说「在变美」
   // 只拦 beautiful。ugly 不需要拦（它已经在报忧）。flat 不需要拦。
   const curScore = opts.currentScore;
   const baseScore = opts.baselineScore;

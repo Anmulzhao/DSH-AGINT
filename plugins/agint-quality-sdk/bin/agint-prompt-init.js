@@ -55,7 +55,6 @@ const { staticCheckPrompt } = await import(`${SDK_ROOT}/lib/static-check.js`);
 const { runRegressionTests } = await import(`${SDK_ROOT}/lib/static-check.js`);
 const { renderPrompt } = await import(`${SDK_ROOT}/lib/template-engine.js`);
 
-/* ── 参数解析 ──────────────────────────────────────────────── */
 function parseArgs(argv) {
   const args = { name: null, preset: 'hello', out: null, quiet: false };
   for (const a of argv.slice(2)) {
@@ -68,7 +67,6 @@ function parseArgs(argv) {
   return args;
 }
 
-/* ── 预设 ──────────────────────────────────────────────────── */
 const PRESETS = {
   hello: {
     name: 'hello-prompt',
@@ -128,7 +126,6 @@ Plan:
   },
 };
 
-/* ── 默认 regressionTests (老板拍板 ≥ 5) ─────────────────── */
 function defaultRegressionTests(presetName) {
   const safeKeywords = {
     hello: ['Hello', 'welcome'],
@@ -150,7 +147,6 @@ function defaultRegressionTests(presetName) {
   return tests;
 }
 
-/* ── 文件生成 ──────────────────────────────────────────────── */
 function buildManifest(presetName, name) {
   const preset = PRESETS[presetName];
   if (!preset) throw new Error(`unknown preset "${presetName}" (presets: ${Object.keys(PRESETS).join(', ')})`);
@@ -219,7 +215,6 @@ async function writeOutputFiles({ targetDir, presetName, name, manifest, templat
   await writeFile(join(targetDir, 'README.md'), readme, 'utf8');
 }
 
-/* ── main ──────────────────────────────────────────────────── */
 async function main() {
   const args = parseArgs(process.argv);
   if (args.help) {

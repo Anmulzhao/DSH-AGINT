@@ -61,18 +61,15 @@ export async function fetchEvolutionTemplates(ctx, opts = {}) {
     reason: null,
   };
 
-  // ── ctx 不可用 ──────────────────────────────────────────────────────────
   if (!ctx || typeof ctx.get !== 'function') {
     return { ...base, reason: 'ctx unavailable' };
   }
 
-  // ── evolution service 不可用 ──────────────────────────────────────────
   const evo = ctx.get('agint.evolution');
   if (!evo || typeof evo.queryTemplates !== 'function') {
     return { ...base, reason: 'agint.evolution.queryTemplates unavailable' };
   }
 
-  // ── queryTemplates 调用（永不抛错）───────────────────────────────────
   let templates;
   try {
     templates = await evo.queryTemplates({ appliesTo: pluginIds, limit });

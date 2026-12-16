@@ -60,7 +60,6 @@ assert.ok(evolve, 'agint.evolve 服务已注册');
 assert.ok(executor, 'agint.executor 服务已注册');
 
 try {
-  // ── 1. 批准即入队 → 执行器捡到 → driver 落地 → 提案 applied ──────────
   let driverCalls = 0;
   ctx.provide('agint.evolutionDriver', {
     async runForProposal(proposalId) {
@@ -87,7 +86,6 @@ try {
   assert.equal(after1.execState, 'succeeded');
   assert.match(after1.note, /自动执行落地/);
 
-  // ── 2. 定时未到：执行器不该跑 ────────────────────────────────────────
   const p2 = await evolve.propose({ title: '改 e2', body: '改 `plugins/agint-evolve/lib/index.js`' });
   const at = new Date(Date.now() + 3600_000).toISOString();
   await evolve.setStatus(p2.id, 'approved', '定时跑', { execMode: 'scheduled', execAt: at });
@@ -112,7 +110,6 @@ try {
   assert.equal(execRows.length, 1, '重试复用同一行，不新增行');
   assert.equal(execRows[0].attempts, 1);
 
-  // ── 3. 驱动缺席：失败要留下"没有执行能力"，而不是静默或顺延 ─────────────
   const p3 = await evolve.propose({ title: '改 e3', body: '改 `plugins/agint-evolve/lib/index.js`' });
   await evolve.setStatus(p3.id, 'approved', '批', { execMode: 'immediate' });
   ctx._provides.delete('agint.evolutionDriver');
@@ -122,7 +119,6 @@ try {
   assert.equal(after3.execState, 'failed');
   assert.match(after3.execError, /runForProposal 未挂载/);
 
-  // ── 4. 部分落地：job 成功 ≠ 提案做完（2026-10-28 v0.2.1，提案 `846f4fbb` 实证）──
   //
   // 前面 driver 返回了 `scope.complete=false`（3 个原子单元只落地 1 个）。
   // 旧口径：commit.ok ⇒ 成功 ⇒ 提案标 applied ⇒ 台账显示"已落地"，
@@ -172,7 +168,6 @@ try {
   assert.deepEqual(done4.remainingUnits, ['plugins/agint-input-gateway/test/_stub-storage-domain.mjs']);
   assert.equal(executor.status().partial, 1, '部分覆盖要单独计数 —— 否则周报把 1/3 的也数成"已落地"');
 
-  // ── 5. 改判回退 ⇒ 执行态要跟着归位（2026-10-28，提案 `846f4fbb` 实证）──
   //
   // 上面那条被自动执行 thrust 成 applied（其实只落地一个单元），人工改判回 approved
   // 时，execState 仍停在 succeeded ⇒ 面板显示「已落地」，与台账的 status 正好相反。
@@ -200,7 +195,6 @@ try {
   assert.equal(reopened.status, 'approved');
   assert.equal(reopened.execState, 'idle', 'status 已不是 applied ⇒ succeeded 必须归位 idle');
 
-  // ── 5. 确定性不可执行：终局判决 + 结案（2026-11-08 口径）──────────────
   //
   // 老板裁定不许留悬案：执行器给 verdict=not-actionable，evolve 结案成 wontfix。
   // 可逆性由「改回 proposed 再批准」保证，文案里必须写明。

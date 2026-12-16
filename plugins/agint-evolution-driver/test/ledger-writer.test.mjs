@@ -39,8 +39,7 @@ function ok(input = {}) {
   return built.entry;
 }
 
-// ── 字段口径 ────────────────────────────────────────────────────────────
-
+// 字段口径
 test('正常入链：七个必填字段全部来自真实证据', () => {
   const e = ok();
   assert.equal(e.contractId, 'p-1', 'contractId = proposal.id（幂等键）');
@@ -103,8 +102,7 @@ test('eventBusIds：过滤非串、去重、排序（哈希入参必须确定）
   assert.deepEqual(ok({ outcome: { ...outcome, eventIds: undefined } }).references.eventBusIds, []);
 });
 
-// ── 摘要：确定性 + 事实 ─────────────────────────────────────────────────
-
+// 摘要：确定性 + 事实
 test('摘要确定性：同一决策两次构造必须逐字节相同', () => {
   assert.equal(ok().summary.hypothesisDigest, ok().summary.hypothesisDigest);
 });
@@ -141,8 +139,7 @@ test('摘要长度封顶 200（超长路径/reason 不得把条目撑爆）', ()
   assert.ok(e.summary.hypothesisDigest.endsWith('…'), '截断必须以省略号结尾，明示"这是截断不是全文"');
 });
 
-// ── 拒写：缺证据就不写，且说清缺哪个 ───────────────────────────────────
-
+// 拒写：缺证据就不写，且说清缺哪个
 test('四类缺证据各自返回自己的 blocker', () => {
   const cases = [
     [{ proposal: { kind: 'PROMPT_MUTATION' } }, 'NO_PROPOSAL_ID'],
@@ -161,8 +158,7 @@ test('四类缺证据各自返回自己的 blocker', () => {
   }
 });
 
-// ── 1a：预测证据门（predictedDelta 只认「已入库的锁」）───────────────────
-
+// 1a：预测证据门（predictedDelta 只认「已入库的锁」）
 /** 锁定成功的最小凭证 —— 形状即 prediction-locker.js 的返回（外壳给什么，这里吃做什么）。 */
 const LOCK = {
   locked: true,
@@ -217,8 +213,7 @@ test('带锁预测参与 entryHash 上游字段：同锁两次构造必须逐字
     '预测字段是哈希输入，非确定就把幂等键打乱了');
 });
 
-// ── 1a 补片：targetMetric 入参（与锁定值必须同一个，否则 hash 分叉）──────
-
+// 1a 补片：targetMetric 入参（与锁定值必须同一个，否则 hash 分叉）
 test('targetMetric 入参覆盖 variant 兜底值，摘要与 summary 同步', () => {
   const e = ok({
     variant: { ...variant, expected_effect: { metric: 'unspecified', direction: 'increase', window: '7d' } },
@@ -246,8 +241,7 @@ test('variant 行缺失时 targetMetric 入参不许绕过 NO_VARIANT_ROW', () =
     'generation / 候选 id 仍无出处，给个指标名也补不齐这条目');
 });
 
-// ── 写入器 ──────────────────────────────────────────────────────────────
-
+// 写入器
 /** append 的真实契约（lib/ledger.js:262）：{ entry, idempotent }。 */
 function mockEvolution({ throws = null, before = [] } = {}) {
   const appended = [...before];

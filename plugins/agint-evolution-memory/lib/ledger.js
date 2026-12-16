@@ -120,7 +120,7 @@ export function createLedgerService({ getTable, now, warn = () => {}, bump = () 
     return { head, leaves, prevRollupRoot, batchIndex };
   }
 
-  // ── 进程内单写者锁（纪律 1 的实现）──────────────────────────────────────
+  // 进程内单写者锁（纪律 1 的实现）
   //
   // 宿主只为**单次 put** 排序（dsh-storage-domain 的 write chain），不会为
   // 「读快照 → 算 hash → 写」这段临界区排序。不自己上锁就会出现：

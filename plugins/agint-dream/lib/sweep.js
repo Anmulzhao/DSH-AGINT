@@ -56,8 +56,7 @@ import { createSessionSource } from '../../agint-session-source/lib/index.mjs';
 
 const execFileAsync = promisify(execFile);
 
-// ── defaults (OpenClaw-adapted; see wiki/参考/openclaw-dreaming.md) ────────
-
+// defaults (OpenClaw-adapted; see wiki/参考/openclaw-dreaming.md)
 export const DEFAULTS = {
   // Session log discovery. sessionsRoot defaults to ~/.dsh/sessions.
   // Three lookback windows mirror OpenClaw dreaming phases:
@@ -92,7 +91,7 @@ export const DEFAULTS = {
   minScore: 0.6,
   minRecall: 3,             // signal occurrences across messages
   minUniqueSessions: 2,     // distinct sessions that surfaced it
-  // ── 2026-11-07（方案 C）：准入从「逐字复现」改成「形态 + LLM 裁决」──
+  // 2026-11-07（方案 C）：准入从「逐字复现」改成「形态 + LLM 裁决」
   // 实测（2026-11-07）：真实语料里「同一句逐字复现 ≥3 次且跨 ≥2 会话」几乎不存在
   // （7 天窗口：用户原话 75 个不同句子 + assistant 主张 54 个 = 129 个，只有 1 个够门槛），
   // 老门槛把候选池永久关死 ⇒ 梦境自 2026-10-21 起过门数持续为 0，最后一次非零提升是 10-20。
@@ -103,7 +102,7 @@ export const DEFAULTS = {
   maxGated: 20,             // 准入上限：控制每轮进 LLM 的候选量
   // Dedupe
   dedupeTokenOverlap: 0.6,  // normalized token overlap → considered covered
-  // ── 分级去重（2026-09-21，proposals/agint-dream-dedupe-lineage.md 方案 B）──
+  // 分级去重（2026-09-21，proposals/agint-dream-dedupe-lineage.md 方案 B）
   // 背景：候选从会话日志抽，而生产记忆本身就是这些会话沉淀的产物 —— 两者共享
   // 同一份文本来源。单一 0.6 阈值下，existing 越全命中率越高，实测生产 406 条
   // 记忆把 83 条过门候选 **100% 吃掉**（gated 0）。这不是参数调错，是设计闭包。
@@ -118,7 +117,7 @@ export const DEFAULTS = {
   dedupeTieredEnabled: true,
   dedupeHigh: 0.85,         // ≥ 此值 = 真重复 → 丢弃
   dedupeMid: 0.6,           // ≥ 此值 = 疑似 → 放行 + 标记（= 原 dedupeTokenOverlap）
-  // ── 2026-09-28：工具错误信号「诊断化」过滤（噪音治理）──
+  // 2026-09-28：工具错误信号「诊断化」过滤（噪音治理）
   // 背景：extractCandidates 此前把 `session.errors`（工具 stderr 原文）**零过滤**
   // 转成 lesson 候选。09-28 实测：23 条错误信号 → 196 候选里大量是
   // 「工具执行报错：(no output) [exit code: 1]」这类原始输出，score=0.00，
@@ -138,8 +137,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 
-// ── Light: session signal collection ───────────────────────────────────────
-
+// Light: session signal collection
 // 2026-09-17：宿主自 2026-09-10 起把会话日志命名为 `session.v3.jsonl.zstd`，
 // 原先的精确名匹配让 Light 通道静默失效 7 天（2 天窗口内扫到 0 个会话，
 // 而 dream_status 仍报 validation=OK）。改为候选名优先 + 后缀兜底，
@@ -216,7 +214,7 @@ export function hasZstdCli() {
 }
 let zstdMissingWarned = false;
 
-// ── 多帧 zstd 解码（2026-12-13）──────────────────────────────────────────
+// 多帧 zstd 解码（2026-12-13）
 // 宿主会话日志是**拼接的多帧** zstd。node:zlib 的 zstdDecompressSync 只解第一帧
 // （实测 8 帧文件只出 272 字节，CLI 出 163913 字节），所以必须按帧边界切开。
 // 头解析按 RFC 8878：descriptor → window/dict/contentSize → block 循环 → checksum。
@@ -638,8 +636,7 @@ export function aggregateAssistantStats(signals) {
   return acc;
 }
 
-// ── REM: candidate extraction (heuristic, deterministic) ───────────────────
-
+// REM: candidate extraction (heuristic, deterministic)
 // Preference/decision/lesson keyword buckets. A sentence is only promoted if
 // it matches at least one bucket; the matched bucket steers the memory type.
 const SIGNAL_RULES = [
@@ -667,7 +664,7 @@ const SIGNAL_RULES = [
 
 const NOISE_RE = /^(你好|hi|hello|谢谢|好的|嗯|嗯嗯|再见|bye|在吗|ok|okay|收到|明白了?)$/i;
 
-// ── 2026-11-07（方案 C）：assistant 正文的形态判据 ─────────────────────
+// 2026-11-07（方案 C）：assistant 正文的形态判据
 // 准入只看「这句话像不像一条可沉淀的主张」，不看它复现过几次。
 // 复现次数已经退回评分权重（frequency / diversity / consolidation）。
 // 「像一条可沉淀的主张」的判据：**祈使/规范句式**（必须/禁止/一律/切记/不要…）。
@@ -759,8 +756,7 @@ function tokenOverlap(a, b) {
   return union === 0 ? 0 : hit / union;
 }
 
-// ── 2026-09-28：工具错误信号诊断化过滤 ─────────────────────────────────────
-
+// 2026-09-28：工具错误信号诊断化过滤
 // 宿主追加在工具结果尾部的退出码标记。判定形态前先剥掉，否则它会挡住形态匹配
 // （`Lines Chars ----- ----- 0 45 [exit code: 1]` 里真正要判的是前半截）。
 const EXIT_CODE_SUFFIX_RE = /\s*[\[(]?\s*exit code\s*:\s*-?\d+\s*[\])]?\s*$/i;
@@ -1103,7 +1099,7 @@ export function extractCandidates(session, nowMs = Date.now(), opts = {}) {
       }
     }
   }
-  // ── 2026-11-07（方案 C）：assistant 正文作为第三条候选源 ──────────────
+  // 2026-11-07（方案 C）：assistant 正文作为第三条候选源
   // 动机（实测）：候选源只剩「用户原话 + 工具错误」两条 ——
   //   ① 用户原话几乎不含 4 类桶的陈述句（2026-11-07 实测 15 句 → 12 句无桶、3 句疑问）
   //   ② 工具错误被因果过滤全拦（实测 留 0 / 拦 46）
@@ -1194,8 +1190,7 @@ export function extractCandidates(session, nowMs = Date.now(), opts = {}) {
   return candidates;
 }
 
-// ── Deep: scoring, gating, dedupe, promotion ───────────────────────────────
-
+// Deep: scoring, gating, dedupe, promotion
 function ageDays(ms, nowMs) {
   return Math.max(0, (nowMs - ms) / DAY_MS);
 }
@@ -1541,8 +1536,7 @@ export function entryFor(candidate, evidence) {
   };
 }
 
-// ── Diary ──────────────────────────────────────────────────────────────────
-
+// Diary
 function pad(n) { return String(n).padStart(2, '0'); }
 function fmtDay(ms) {
   const d = new Date(ms);
@@ -1729,7 +1723,7 @@ export function renderDiary({ day, signals, memWrites, candidates, gated, promot
     }
     lines.push('');
   }
-  // ── 阶段 2：记忆维护（只读） ──
+  // 阶段 2：记忆维护（只读）
   if (maintenance) {
     const ev = maintenance.evidence ?? {};
     const pl = maintenance.preload ?? {};
@@ -1773,8 +1767,7 @@ export function renderDiary({ day, signals, memWrites, candidates, gated, promot
   return lines.join('\n');
 }
 
-// ── Sweep orchestrator (used by the host service and by tests) ─────────────
-
+// Sweep orchestrator (used by the host service and by tests)
 /**
  * Run one full sweep with the OpenClaw three-window phase model:
  *
@@ -1848,7 +1841,7 @@ export async function runSweep({
   // 阈值可调，默认 3 次（1 次可能只是这两天没活动，3 次基本是通道坏了）。
   zeroHitAlert = true,
   zeroHitAlertThreshold = DEFAULT_ZERO_HIT_THRESHOLD,
-  // ── 阶段 2（2026-11-07）：记忆维护（只读，默认开） ──
+  // 阶段 2（2026-11-07）：记忆维护（只读，默认开）
   // 证据路径审计 + 预加载候选 + 衰减体检。不改 memory、不改注入层。
   maintenanceEnabled = true,
   maintenanceRepoRoot = null,
@@ -1864,7 +1857,7 @@ export async function runSweep({
   const cap = maxSessions ?? DEFAULTS.maxSessions;
   const rPath = recallPath ?? defaultRecallPath();
 
-  // ── D1 迁移：会话内容读优先走上游 sessionQuery ───────────────────────────
+  // D1 迁移：会话内容读优先走上游 sessionQuery
   // 2026-10-21：原先 `readSessionLog(log.path)` 走本地 zstd 解压。
   // 上游 `sessionQuery.readSession(id)` 直接给重放校验过的事件流 ⇒ 不碰磁盘。
   // 上游缺席时回落本地（session-source 注入的 readLocal = 这里复用 readSessionLog 的 zstd 路径）。
@@ -1879,7 +1872,7 @@ export async function runSweep({
     readLocal: (path) => readSessionLogText(path),
   }) : null;
 
-  // ── Light: candidate extraction window (2d) ─────────────────────────────
+  // Light: candidate extraction window (2d)
   const lightLogs = await listSessionLogs(sessionsRoot, lightDays, cap);
   const signals = [];
   for (const log of lightLogs) {
@@ -1889,7 +1882,7 @@ export async function runSweep({
       errors.push(`${log.dir}: ${err.message}`);
     }
   }
-  // ── 零命中健康度（2026-09-18）────────────────────────────────────────
+  // 零命中健康度（2026-09-18）
   // 判据是「本次有没有扫到**可解析**的会话」（signals.length），不是日志条数：
   // 文件都在但全解析失败同样是「没数据」，按日志条数判定会漏掉这类失效。
   const zeroHit = signals.length === 0;
@@ -1908,7 +1901,7 @@ export async function runSweep({
     console.warn(`[agint-dream] ${health.reason}`);
   }
 
-  // ── 信号源过滤统计（2026-10-23 / 提案 0f6c69bc）───────────────────────
+  // 信号源过滤统计（2026-10-23 / 提案 0f6c69bc）
   // 拦了 subagent prompt 多少条、判据有没有失效，两个都要出声。
   const sourceFilterStats = aggregateSourceFilterStats(signals);
   if (sourceFilterStats.judgeFailed) {
@@ -1917,7 +1910,7 @@ export async function runSweep({
     errors.push(reason);
   }
 
-  // ── assistant 正文统计（2026-10-29 / 提案 d2b77b47）────────────────────
+  // assistant 正文统计（2026-10-29 / 提案 d2b77b47）
   // collectSessionSignals 早在 2026-10-28 就把每条会话的 assistant 正文规模挂到了
   // signals[i].assistantStats 上，但**一个出口都没有**：日记不写、counts 不带、
   // dream_status 的 schema 也不声明 ⇒ 采到了等于没采。
@@ -1933,7 +1926,7 @@ export async function runSweep({
   // 2026-11-07（方案 C）：供给侧统计（assistant 形态判据 + 候选来源分布）。
   const shapeStats = aggregateShapeStats(candidateLists);
 
-  // ── P2 Light: 把候选写入 recall store（带 recallKey 归一化）──────────
+  // P2 Light: 把候选写入 recall store（带 recallKey 归一化）
   // 2026-09-28：apply=false（dry-run preview）不再写 recall store。
   // 此前 dry-run 也照写 —— 09-28 实测一次预览 append 286 条，把「没过门槛、
   // 也永远不会被 promote」的候选混进了跨日累积池。预览的定义就是不改状态；
@@ -1960,7 +1953,7 @@ export async function runSweep({
     }
   }
 
-  // ── P2 Deep 阶段前：读 store 获取 promotedAt 集合，用于过滤已提 ──
+  // P2 Deep 阶段前：读 store 获取 promotedAt 集合，用于过滤已提
   let storeEntries = new Map();
   try {
     const r = await recallStoreRead(rPath, nowMs);
@@ -1970,7 +1963,7 @@ export async function runSweep({
     errors.push(`recall-store read failed: ${err.message}`);
   }
 
-  // ── REM: reinforcement window (7d) — cross-day strength, no new claims ──
+  // REM: reinforcement window (7d) — cross-day strength, no new claims
   let reinforcement = [];
   if (remDays > lightDays) {
     const remLogs = await listSessionLogs(sessionsRoot, remDays, cap);
@@ -1985,7 +1978,7 @@ export async function runSweep({
     reinforcement = remSignals.flatMap((s) => extractCandidates(s, nowMs, { toolErrorDiagnosticOnly }));
   }
 
-  // ── v0.2 / C2: REM 阶段 qualityEvaluator 评估核心 plugin ──────────────
+  // v0.2 / C2: REM 阶段 qualityEvaluator 评估核心 plugin
   // 设计（提案 ba3e1800-... task 2 / C2）：
   // - 调 ctx.get('agint.qualityEvaluator').evaluate(BASELINE_TARGETS[i])
   // - 结果用 computeQualityCompositeSummary 聚合（compositeMean / harmMean / status）
@@ -1995,7 +1988,7 @@ export async function runSweep({
 
   const scored = scoreCandidates(candidates, { nowMs, reinforcement, qualityEvalSummary });
 
-  // ── v0.3 / task 3: Deep 阶段读 success-templates 作为评分参考 ──────────
+  // v0.3 / task 3: Deep 阶段读 success-templates 作为评分参考
   // 设计（提案 ba3e1800-... task 3 + 老板拍板 A「按 plugin id 精确匹配」）：
   // - 调 ctx.get('agint.evolution').queryTemplates({ appliesTo: plugin ids })
   // - 结果用 computeEvolutionBoost 算全局 boost（对称 qualityEval）
@@ -2013,7 +2006,7 @@ export async function runSweep({
     c.components.evolutionBoost = evolutionBoost;
   }
 
-  // ── Deep: gate + P0 validation gate + promote ────────────────────────
+  // Deep: gate + P0 validation gate + promote
   const existing = memory ? await memory.list({}) : [];
   const dedupeOpts = { dedupeTieredEnabled, dedupeHigh, dedupeMid };
   const gated = gateCandidates(scored, existing, { minScore, minRecall, minUniqueSessions, admission: admissionMode, maxGated, ...dedupeOpts });
@@ -2227,7 +2220,7 @@ export async function runSweep({
     }
   }
 
-  // ── P2 30 天剪枝（每个 sweep 完跑一次）──────────────────────────────
+  // P2 30 天剪枝（每个 sweep 完跑一次）
   let pruneResult = null;
   if (apply) {
     try {
@@ -2237,7 +2230,7 @@ export async function runSweep({
     }
   }
 
-  // ── 阶段 2：记忆维护（只读） ──────────────────────────────────────────
+  // 阶段 2：记忆维护（只读）
   // 只判「证据路径还在不在 / 该不该预加载 / 池健不健康」，不改 memory、不改注入层。
   // ⛔ 不进 result.counts：tools.js 的 output schema 是 additionalProperties:false，
   //    加键必须同步两处 schema（K164 同形状事故）。维护结果只进 diary。
@@ -2256,7 +2249,7 @@ export async function runSweep({
     }
   }
 
-  // ── Diary ───────────────────────────────────────────────────────────────
+  // Diary
   const diary = renderDiary({
     day,
     apply,

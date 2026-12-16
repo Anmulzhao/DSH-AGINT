@@ -99,8 +99,7 @@ function entryInput(over = {}) {
   };
 }
 
-// ── 链的基本形状 ──────────────────────────────────────────────────────────
-
+// 链的基本形状
 test('seq=1：parentHash 用创世常量，entryHash 可从存储重算', async () => {
   const { svc, table } = makeLedger();
   const { entry, idempotent } = await svc.appendEntry(entryInput());
@@ -152,8 +151,7 @@ test('跨批写入：批满后新批重新起叶，merkleRoot 走 roll-up 且 pr
   }
 });
 
-// ── 纪律 5：幂等 ──────────────────────────────────────────────────────────
-
+// 纪律 5：幂等
 test('同 contractId 重放 ⇒ 返回既有条目、不新增、head 不变（纪律 5）', async () => {
   const { svc, table } = makeLedger();
   const input = entryInput({ contractId: 'EVO-IDEM-1' });
@@ -166,7 +164,7 @@ test('同 contractId 重放 ⇒ 返回既有条目、不新增、head 不变（�
   assert.equal(table.writes.length, before, '重放不得再写盘');
 });
 
-// ── §4.3.2 落盘前复核 ─────────────────────────────────────────────────────
+// §4.3.2 落盘前复核
 //
 // 诚实标注：进程内的并发追加由 service 自己的 appendLock 串行化关闭，
 // 而快照与复核之间没有 await，所以**单实例路径上这两个分支不会自然触发**。
@@ -234,8 +232,7 @@ test('空洞：表内缺前驱 ⇒ LEDGER_GAP 拒写，⛔ 不填洞不猜前驱
   assert.equal(table.size, 2, '⛔ 禁止补占位条目填洞（§4.4.4）');
 });
 
-// ── 纪律 2/3/4：同步、不降级、就绪前不吞 ────────────────────────────────
-
+// 纪律 2/3/4：同步、不降级、就绪前不吞
 test('逐条同步：N 条 = N 次 put，且每条写完才返回（纪律 2）', async () => {
   const { svc, table } = makeLedger();
   for (let i = 0; i < 5; i++) await svc.appendEntry(entryInput());
@@ -298,8 +295,7 @@ test('未知字段被归一丢弃后仍自洽（先归一 → 再算 hash 的顺
   assert.equal(computeEntryHash(table.get(String(entry.seq))), entry.chain.entryHash);
 });
 
-// ── 勘误 #8：回写字段不参与哈希 ──────────────────────────────────────────
-
+// 勘误 #8：回写字段不参与哈希
 test('markAnchored 回写 anchorStatus 后 entryHash 不变（§4.4.2 步骤 6）', async () => {
   const { svc, table } = makeLedger();
   const a = await svc.appendEntry(entryInput());
@@ -337,8 +333,7 @@ test('markAnchored 遇到缺失 seq ⇒ 记入 missing，不造条目', async ()
   assert.deepEqual(res.missing, [2, 3]);
 });
 
-// ── 插件接线（走真实 apply()，不是直接 new service）──────────────────────
-
+// 插件接线（走真实 apply()，不是直接 new service）
 /** 最小 ctx：storageDomain 提供 Map 支撑的表句柄（形状对齐宿主 KvTableImpl）。 */
 function makeCtx() {
   const tables = new Map();
@@ -394,8 +389,7 @@ test('apply() 后 evolution_ledger 已在 version 1 的域里注册，且 servic
   assert.equal(domainStats.evolution_log, 0);
 });
 
-// ── 统计与 head ───────────────────────────────────────────────────────────
-
+// 统计与 head
 test('stats：head 由 max(seq) 推导（无独立 head 指针，§4.3.2）', async () => {
   const { svc } = makeLedger();
   const empty = await svc.stats();

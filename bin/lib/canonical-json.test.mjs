@@ -19,7 +19,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const m = await import(pathToFileURL(join(__dirname, 'canonical-json.mjs')).href);
 
-// ── 1. 确定性核心 ──────────────────────────────────────────────────────────
 test('key 插入顺序不同 ⇒ 序列化结果必须相同（这是本模块存在的唯一理由）', () => {
   const a = { z: 1, a: 2, m: 3 };
   const b = { m: 3, z: 1, a: 2 };
@@ -57,7 +56,6 @@ test('golden 向量：固定输入必须产出固定 hex（跨环境基线）', 
   assert.equal(m.canonicalStringify(golden), '{"cn":"中文内容","domain":"memory","kind":"integration","n":1,"nested":{"a":{"b":5,"d":4},"z":1},"plugin":"agint-memory","scenario":"FROZEN-memory-disambiguation-01","tags":["frozen","memory"]}');
 });
 
-// ── 2. 数字与字符串 ────────────────────────────────────────────────────────
 test('数字不补零：1.0 与 1 必须序列化成同一个 "1"', () => {
   assert.equal(m.canonicalStringify({ n: 1.0 }), '{"n":1}');
   assert.equal(m.canonicalStringify({ n: 1 }), '{"n":1}');
@@ -92,7 +90,6 @@ test('码点序而非 UTF-16 码元序：代理对字符必须排在 U+FFFF 之�
   assert.ok(s.indexOf(high) < s.indexOf(emoji), `期望 U+FFFF 在前，实际：${s}`);
 });
 
-// ── 3. volatile 字段排除 ───────────────────────────────────────────────────
 test('默认不排除任何字段 —— 防篡改用途静默丢字段 = 开后门', () => {
   const obj = { generatedAt: 'A', timestamp: 'B', keep: 'C' };
   assert.ok(m.canonicalStringify(obj).includes('generatedAt'));
@@ -115,7 +112,6 @@ test('DEFAULT_VOLATILE_KEYS 不含 createdAt —— hypothesisLock 要把 create
   );
 });
 
-// ── 4. JSON 语义对齐 ───────────────────────────────────────────────────────
 test('对象里 undefined 值省略；null 值保留（与 JSON.stringify 语义一致）', () => {
   assert.equal(m.canonicalStringify({ a: undefined, b: 1 }), '{"b":1}');
   assert.equal(m.canonicalStringify({ a: null, b: 1 }), '{"a":null,"b":1}');
@@ -125,7 +121,6 @@ test('顶层 undefined / 数组槽位 undefined 走 null（不崩）', () => {
   assert.equal(m.canonicalStringify([undefined, 1]), '[null,1]');
 });
 
-// ── 5. 抗「同一份数据不同来路」─────────────────────────────────────────────
 test('经过一次 JSON 往返（key 顺序被打乱）后 hash 仍一致', () => {
   const original = { b: { y: 1, x: [1, 2] }, a: '中文' };
   // 模拟「从文件读出来再 parse」—— parse 不保证保留写入顺序的语义一致性
@@ -133,7 +128,6 @@ test('经过一次 JSON 往返（key 顺序被打乱）后 hash 仍一致', () =
   assert.equal(m.canonicalHash(original), m.canonicalHash(roundTripped));
 });
 
-// ── 6. 落盘无 BOM ──────────────────────────────────────────────────────────
 test('writeJsonNoBom 落盘的文件无 BOM 且可被 JSON.parse 直接读回', () => {
   const dir = mkdtempSync(join(tmpdir(), 'canonical-test-'));
   const p = join(dir, 'out.json');
@@ -147,7 +141,6 @@ test('writeJsonNoBom 落盘的文件无 BOM 且可被 JSON.parse 直接读回', 
   }
 });
 
-// ── 7. prefix 与 textHash ──────────────────────────────────────────────────
 test('canonicalHash 的 prefix 选项产出 frozen-manifest 要求的 sha256: 前缀', () => {
   const h = m.canonicalHash({ a: 1 }, { prefix: true });
   assert.match(h, /^sha256:[0-9a-f]{64}$/);

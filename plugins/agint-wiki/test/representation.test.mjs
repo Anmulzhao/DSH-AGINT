@@ -33,8 +33,7 @@ import {
 import { isGenerated, stripVolatile, genMarker, GEN_MARKER_PREFIX } from '../lib/marker.js';
 import { apply } from '../lib/index.js';
 
-// ───────────────────────── 真实小节的别名覆盖 ─────────────────────────
-
+// 真实小节的别名覆盖
 test('① 别名表认全 7 种真实小节写法', () => {
   const cases = [
     ['一、结论（先给答案）', 'conclusion'],
@@ -103,8 +102,7 @@ test('⑤ 缺口小节写成表格时抽不出条目（这是能力边界，要�
   assert.equal(extractItems(doc, ['gaps', 'pending']).length, 0, '表格行不是条目');
 });
 
-// ───────────────────────── 门槛 1：单篇不出聚合页 ─────────────────────────
-
+// 门槛 1：单篇不出聚合页
 // ⚠️ 夹具必须接近真实文档体积。第一版每条只有 126 B，生成页（带 marker、
 //    sources 清单、标题、说明）反而比语料大，直接被 no-abstraction-gain 拦掉 ——
 //    三条断言因此失败。那不是门槛写错，是夹具不真实：两句话的语料确实不需要
@@ -153,8 +151,7 @@ test('⭐ ⑥ 负控制：门槛降到 1，同样的输入必须出缺口总览'
   assert.match(page.content, /a 的缺口一/);
 });
 
-// ───────────────────────── 门槛 2：不许没有抽象 ─────────────────────────
-
+// 门槛 2：不许没有抽象
 test('⑦ 生成量超过语料量 ⇒ 拒绝（no-abstraction-gain）', () => {
   const files = [gapDoc('a'), gapDoc('b')];
   const plan = buildPlan(files, { maxRatio: 0.0001 });
@@ -171,8 +168,7 @@ test('⭐ ⑦ 负控制：正常门槛下同一输入产出页，且总占比 < 
   assert.ok(plan.metrics.corpusRatio < 1, `总占比 ${plan.metrics.corpusRatio} 应远小于 1`);
 });
 
-// ───────────────────────── 门槛 3：逐字，不摘要 ─────────────────────────
-
+// 门槛 3：逐字，不摘要
 test('⑧ 逐字校验：聚合页里被改写过的条目必须被抓出来', () => {
   const files = [gapDoc('a'), gapDoc('b')];
   const good = buildPlan(files, { at: new Date('2026-11-07T00:00:00Z') });
@@ -221,8 +217,7 @@ test('⑩ 链接完整性：指向不存在页的链接要被报出来', () => {
   assert.deepEqual(broken.map((b) => b.target), ['nope.md']);
 });
 
-// ───────────────────────── 门槛 4：人工页不可覆盖 ─────────────────────────
-
+// 门槛 4：人工页不可覆盖
 test('⑪ 人工页（无生成标记）永不覆盖；生成页可更新；内容相同算未变', () => {
   const pages = [
     { path: 'README.md', content: `${GEN_MARKER_PREFIX} v1 at=2026-11-07T00:00:00.000Z sources=1 -->\n\n# A\n` },
@@ -246,8 +241,7 @@ test('⑪b 生成页内容未变 ⇒ unchanged，不算漂移', () => {
   assert.equal(r.writes.length, 0);
 });
 
-// ───────────────────────── 幂等与可重建 ─────────────────────────
-
+// 幂等与可重建
 test('⑫ 同一输入两次构建字节一致；只有时间戳变时 stripVolatile 后一致', () => {
   const files = [gapDoc('a'), gapDoc('b')];
   const t1 = new Date('2026-11-07T00:00:00Z');
@@ -286,8 +280,7 @@ test('⑭ marker：识别、去时间戳、非生成页为 false', () => {
   assert.equal(stripVolatile(`${m}\n\nX`), stripVolatile(`${genMarker({ at: new Date('2027-01-01T00:00:00Z'), sources: 3 })}\n\nX`));
 });
 
-// ───────────────────────── linter 豁免（接真插件） ─────────────────────────
-
+// linter 豁免（接真插件）
 async function withWikiRoot(files, fn) {
   const root = await mkdtemp(join(tmpdir(), 'agint-wiki-rep-'));
   try {

@@ -207,7 +207,7 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
       deleted.push(f.name);
     } catch { /* 单个删不掉不阻断：归档已经落盘，数据不丢 */ }
   }
-  // ── 自检：keep 的那一份必须还在原地（2026-11-12 加）────────────────────
+  // 自检：keep 的那一份必须还在原地（2026-11-12 加）
   //
   // 为什么需要：keep 的语义是「每个域保留最近 1 份 .bak 作为回滚点」。
   // 如果 apply 之后 keep 不见了，**归档里也没有它**（归档只装 archive 列表）

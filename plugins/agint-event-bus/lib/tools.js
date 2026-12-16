@@ -58,25 +58,10 @@ function apply(ctx) {
   }));
 
   // [2026-12-13 上下文瘦身] 摘除 eventBus_subscribe（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'eventBus_subscribe',
-    // description:
       // 'Subscribe to a topic. **ASK-gated**. Returns an unsubscribe disposer. ' +
       // 'Subscriptions are process-scoped; do NOT subscribe from transient exploration.',
-    // parameters: {
-      // rawSub: { type: 'object', required: true, additionalProperties: true,
-        // description: 'Subscription: { topic: string, sync?: boolean, id?: string }' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `eventBus_subscribe: ${JSON.stringify(v)}` }],
-    // },
-    // execute(args) {
       // // Note: subscribe is registered for parity but Tool.execute cannot hold a long-lived disposer;
       // // host's subscribe returns { unsubscribe }. Surface the id; runtime side-effect ownership stays host-side.
-      // return subscribe(args.rawSub, () => {});
-    // },
-  // }));
 
   ctx.tools.register(defineTool({
     name: 'eventBus_inspect',

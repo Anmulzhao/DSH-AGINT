@@ -19,8 +19,7 @@ import * as schema from '../lib/schema.js';
 import * as storage from '../lib/storage.js';
 import * as plugin from '../lib/index.js';
 
-// ── Case 1: FROZEN enum RootCauseKind（7 类 + 拒非法） ─────────────────
-
+// Case 1: FROZEN enum RootCauseKind（7 类 + 拒非法）
 test('FROZEN enum RootCauseKind', () => {
   const expected = [
     'PROMPT_DEFICIENCY',
@@ -43,8 +42,7 @@ test('FROZEN enum RootCauseKind', () => {
   }
 });
 
-// ── Case 2: 3 个 FROZEN data schema（Annotation / Cluster / Report） ─────
-
+// Case 2: 3 个 FROZEN data schema（Annotation / Cluster / Report）
 test('FROZEN AnnotationSchema / ClusterSchema / DiagnosisReportSchema', () => {
   // Annotation：4 字段 + 嵌套 RootCauseKind + confidence ∈ [0,1]
   const anno = {
@@ -96,8 +94,7 @@ test('FROZEN AnnotationSchema / ClusterSchema / DiagnosisReportSchema', () => {
   for (const v of Object.values(dist)) assert.equal(v, 0);
 });
 
-// ── Case 3: storage spec 三表存在 + LIMITS 200/50/50（设计稿 §2.2） ────
-
+// Case 3: storage spec 三表存在 + LIMITS 200/50/50（设计稿 §2.2）
 test('storage spec: agint_diagnosis 域 + 3 表 + LIMITS', () => {
   assert.equal(storage.spec.name, 'agint_diagnosis');
   assert.equal(storage.spec.version, 1);
@@ -108,8 +105,7 @@ test('storage spec: agint_diagnosis 域 + 3 表 + LIMITS', () => {
   assert.equal(schema.LIMITS.REPORTS, 50);
 });
 
-// ── Case 4: storage 守门与 pack/unpack round-trip ──────────────────────
-
+// Case 4: storage 守门与 pack/unpack round-trip
 test('storage checkLimit + pack/unpack annotation round-trip', () => {
   // checkLimit:超限 warn，不抛错；未超 / 未知表名 → null
   assert.equal(storage.checkLimit('annotations', 50), null);
@@ -135,8 +131,7 @@ test('storage checkLimit + pack/unpack annotation round-trip', () => {
   assert.deepEqual(storage.unpackAnnotation(entry), business);
 });
 
-// ── Case 5: plugin entry name/inject + FROZEN 导出（PLUGIN-SPEC §1） ────
-
+// Case 5: plugin entry name/inject + FROZEN 导出（PLUGIN-SPEC §1）
 test('plugin entry: name / inject 严格按 PLUGIN-SPEC', () => {
   assert.equal(plugin.name, 'agint-diagnosis');
   assert.deepEqual(plugin.inject, ['storageDomain']);
@@ -145,7 +140,7 @@ test('plugin entry: name / inject 严格按 PLUGIN-SPEC', () => {
   }
 });
 
-// ── Case 6 (子任务 #3 追加): annotate 已接通 + 算法 smoke ─────────────
+// Case 6 (子任务 #3 追加): annotate 已接通 + 算法 smoke
 //
 // 验证：
 //   1) `agint.diagnosis.annotate` 服务已注册（不再抛 not implemented）
@@ -210,7 +205,7 @@ test('annotate 已注册（不再 not implemented）+ 算法路径 smoke', async
   assert.equal(written.length, 1, '成功路径写入了 1 条 annotation');
 });
 
-// ── Case 7 (子任务 #4 追加): counterfactual 已注册 + 算法路径 smoke ─────
+// Case 7 (子任务 #4 追加): counterfactual 已注册 + 算法路径 smoke
 //
 // 验证：
 //   1) `agint.diagnosis.counterfactual` 服务已注册（不再抛 not implemented）
@@ -259,7 +254,7 @@ test('counterfactual 已注册（不再 not implemented）+ 算法路径 smoke',
   assert.ok(Array.isArray(r.divergentSteps) && r.divergentSteps.length >= 1, 'divergentSteps 非空且 ≥1');
 });
 
-// ── Case 8 (子任务 #5 追加): cluster 已注册 + 算法路径 smoke ────────────
+// Case 8 (子任务 #5 追加): cluster 已注册 + 算法路径 smoke
 //
 // 验证：
 //   1) `agint.diagnosis.cluster` 服务已注册（不再抛 not implemented）
@@ -310,7 +305,7 @@ test('cluster 已注册（不再 not implemented）+ 算法路径 smoke', async 
   assert.deepEqual(toolCluster.sampleFailureIds, ['f-c-1', 'f-c-2', 'f-c-3']);
 });
 
-// ── Case 9 (子任务 #5 追加): report 已注册 + 7-key 分布正确 ─────────────
+// Case 9 (子任务 #5 追加): report 已注册 + 7-key 分布正确
 //
 // 验证：
 //   1) `agint.diagnosis.report` 服务已注册（不再抛 not implemented）

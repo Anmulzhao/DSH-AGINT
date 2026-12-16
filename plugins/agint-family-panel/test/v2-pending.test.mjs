@@ -29,7 +29,6 @@ function domainIn(target, file, tables) {
 
 const byKey = (p, k) => p.queues.find((q) => q.key === k);
 
-// ── ① curriculum：一个 open 的挑战 + 一个已完成的挑战 ──────────────────
 domain('agint_curriculum.json', {
   challenges: {
     c1: { id: 'c1', domain: 'integration', level: 'D1', status: 'open', attemptCount: 0 },
@@ -38,7 +37,6 @@ domain('agint_curriculum.json', {
   attempts: {},
 });
 
-// ── ② 技能候选：1 条待评估 + 3 条终态（已拒/已回滚），终态不算待办 ──────
 // 2026-10-18 老板令：审过的候选不要挂在待办里。原 select 是 () => true，
 // 生产上 42 条全是 REJECTED/ROLLED_BACK 却报「42 待审」。
 domain('agint_skill_autocreate.json', {
@@ -53,7 +51,6 @@ domain('agint_skill_autocreate.json', {
   },
 });
 
-// ── ③ 进化提案：3 条待批 + 1 条已应用 + 1 条已批准可动手 + 1 条已批准但阻塞 ──
 domain('agint_evolve.json', {
   proposal: {
     a: { id: 'a', title: '提案甲', status: 'proposed' },
@@ -91,7 +88,6 @@ domain('agint_evolve.json', {
   },
 });
 
-// ── ④ curator 重叠候选：1 条 proposed + 2 条已处理 ────────────────────
 // 与 skill-candidate 同一类病（2026-10-18 一起修）：原 select 也是 () => true。
 domain('agint_curator.json', {
   overlap_candidates: {
@@ -101,7 +97,6 @@ domain('agint_curator.json', {
   },
 });
 
-// ── ⑤ 失败样本供给（不是「待办」，是上游供给不足）────────────────────
 domain('agint_evolution.json', { failure_pattern: { f1: { id: 'f1' }, f2: { id: 'f2' } } });
 
 const P = aggPending(dir);
@@ -204,7 +199,6 @@ assert.equal(supply.kind, 'supply', '供给不足不是「待办」，kind 必�
 assert.equal(supply.pending, 2);
 assert.equal(supply.threshold, 10, '门槛来自 COLD_START_MIN，低于它上游 annotate 放行不了');
 
-// ── 绝不谎报通电：域不存在 ≠ 域是空的 ────────────────────────────────
 const empty = mkdtempSync(join(tmpdir(), 'panel-pending-empty-'));
 domainIn(empty, 'agint_curriculum.json', { challenges: {}, attempts: {} });
 const E = aggPending(empty);
@@ -215,7 +209,6 @@ const gone = byKey(E, 'evolve-proposal');
 assert.equal(gone.state, 'unavailable', '域不存在 → unavailable');
 assert.equal(gone.pending, null, '没有这个域时 pending 必须是 null，不能是 0 —— 0 会装绿');
 
-// ── 一个域坏，其余照常 ────────────────────────────────────────────────
 const broken = mkdtempSync(join(tmpdir(), 'panel-pending-broken-'));
 writeFileSync(join(broken, 'agint_curriculum.json'), '{ not json');
 domainIn(broken, 'agint_evolve.json', { proposal: { a: { id: 'a', status: 'proposed' } } });
@@ -223,7 +216,6 @@ const B = aggPending(broken);
 assert.equal(byKey(B, 'curriculum-challenge').state, 'error', '坏域 → error 带原因');
 assert.equal(byKey(B, 'evolve-proposal').state, 'ok', '一个域坏不能连累其余行');
 
-// ── 接进 collectV2Data：不接就等于没做（面板读的是这一个快照）────────
 // ⛔ 不调 makeStorages(v2-home)（2026-10-18 修）：本用例的 storagesDir 用的是
 // 自己的 mkdtemp 目录（见上 L18 的 dir），v2-home 只是 pluginsDir 的宿主。
 // 原先这里调 makeStorages(HOME) 会**重写** v2-data.test.mjs / smoke.mjs 共用的

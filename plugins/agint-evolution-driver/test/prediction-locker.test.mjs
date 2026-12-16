@@ -23,8 +23,7 @@ import { buildLedgerEntry } from '../lib/ledger-writer.js';
 const NOW = '2026-10-03T09:00:00.000Z';
 const CONTRACT_ID = 'p-1';
 
-// ── 替身 ────────────────────────────────────────────────────────────────
-
+// 替身
 function makeLockStore({ throws = null } = {}) {
   const store = new Map();
   const calls = [];
@@ -88,8 +87,7 @@ const baseInput = {
   changedComponents: ['agint-demo'],
 };
 
-// ── A. 成功形状 ─────────────────────────────────────────────────────────
-
+// A. 成功形状
 test('锁定成功：DEFAULT_RULE 预测入库 + 凭证齐全（locked 只在这一条路径上出现）', async () => {
   const store = makeLockStore();
   const bus = makeBus();
@@ -198,8 +196,7 @@ test('bus 不可用时锁定仍然落表（观测失败不阻断信任根），l
   assert.equal(warns.length, 0, '这条路径是设计允许的降级，不额外告警');
 });
 
-// ── B. 永不抛：四类跳过 ─────────────────────────────────────────────────
-
+// B. 永不抛：四类跳过
 test('生产实况：metric=unspecified ⇒ NO_PREDICTION_AVAILABLE 且**不写锁行**', async () => {
   const store = makeLockStore();
   const locker = createPredictionLocker(makeCtx({ evolution: store, bus: makeBus() }), { now: () => NOW });
@@ -275,8 +272,7 @@ test('空输入（无参调用）不炸：返回 NO_CONTRACT_ID', async () => {
   assert.equal(r.status, PREDICTION_LOCK_STATUS.NO_CONTRACT_ID);
 });
 
-// ── C. hypothesis 形状（可复原性的来源）────────────────────────────────
-
+// C. hypothesis 形状（可复原性的来源）
 test('buildLockHypothesis 只含三个字段，且 changedComponents 归一成 {pluginName}', () => {
   const h = buildLockHypothesis({
     mutationType: 'TOOL_SYNTHESIS',
@@ -298,8 +294,7 @@ test('同一输入两次锁定得到同一个 hash（纯函数没被时钟之外
   assert.equal(ra.hypothesisLock, rb.hypothesisLock);
 });
 
-// ── D. L3 读端接线（B 包）──────────────────────────────────────────────────
-
+// D. L3 读端接线（B 包）
 const STABLE_BUCKET = {
   bucketKey: 'PROMPT_MUTATION::SUCCESS_RATE',
   sampleSize: 10, confidence: 'STABLE',

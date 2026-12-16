@@ -37,7 +37,6 @@ const OUT = join(DSH_HOME, '..', 'docs', 'AGINT-进化架构图.html');
 const model = collectArchData({ storagesDir: STORAGES, storageLabel: STORAGES_LABEL });
 const html = renderArchPage(model, { mode: 'snapshot', title: 'AGINT 进化架构图 · 系统动态' });
 
-// ── 部署：把面板注入家族面板 v2 的新 tab ────────────────────────────────
 // 零重启依据：family-panel/lib/index.js 的 readV2Html() 按 mtimeMs 缓存。
 // 不改 patch、不新建插件、不加 cron。
 const PROFILE_NAME = (() => {

@@ -24,8 +24,7 @@ import { resolveLlmSelection } from '../../agint-skill-autocreate/lib/llm-verdic
 
 const ELIGIBLE_STAGES = new Set(['PENDING_REVIEW', 'NEW']);
 
-// ── 语料 ───────────────────────────────────────────────────────────────
-
+// 语料
 export function loadCorpus(tasksDir, promptId) {
   const p = resolve(tasksDir, `${promptId}.json`);
   if (!existsSync(p)) return null;
@@ -59,8 +58,7 @@ export function pickCandidate(variants, tasksDir) {
   return { candidate: null, reason: 'no-task-corpus' };
 }
 
-// ── 默认执行器（子会话结构化答题，K114：meta.agentPreset 必传）─────────
-
+// 默认执行器（子会话结构化答题，K114：meta.agentPreset 必传）
 /** 执行器 prompt。2026-11-18 首轮实跑根因修：full preset 子代理会把答题当干活
  *  （实测 60 秒内 60 次工具调用、8 步，被超时截断）⇒ 显式指示直接作答不探索。 */
 export function buildExecutorPrompt({ task, variantText, assetKind }) {
@@ -174,8 +172,7 @@ async function defaultExecutor({ ctx, task, variantText, assetKind, preset, time
   }
 }
 
-// ── 默认脚本运行器（原位物化：备份→替换→运行→还原）─────────────────────
-
+// 默认脚本运行器（原位物化：备份→替换→运行→还原）
 function runChild(cmd, args, cwd, timeoutMs = 120_000) {
   return new Promise((res) => {
     execFile(cmd, args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -206,8 +203,7 @@ async function defaultScriptRunner({ repoRoot, assetPath, oldText, newText, args
   }
 }
 
-// ── 主编排 ─────────────────────────────────────────────────────────────
-
+// 主编排
 export async function runObserve({
   abtest, population, publish, ctx,
   tasksDir, repoRoot,

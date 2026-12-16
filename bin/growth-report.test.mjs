@@ -39,8 +39,7 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(__dirname, 'growth-report.mjs');
 
-// ── 夹具 ──────────────────────────────────────────────────────────────────
-
+// 夹具
 /** 造一条最小 ledger 条目。 */
 function entry(seq, over = {}) {
   return {
@@ -116,8 +115,7 @@ function assertEmpty(metric, name, reasonFragment) {
   }
 }
 
-// ── 纪律 1：空 ledger ─────────────────────────────────────────────────────
-
+// 纪律 1：空 ledger
 test('⛔ ledger 空 ⇒ 每个指标都是「无数据 + 原因」，没有一个是 0', () => {
   const r = buildGrowthReport({ entries: [], outcomes: [], generatedAt: 'T' });
   for (const [k, m] of Object.entries(r.metrics)) {
@@ -150,8 +148,7 @@ test('⛔ 每个 EMPTY_REASONS 码都对应一个真实可达的空指标（不�
   }
 });
 
-// ── 纪律 2：表不存在 ≠ 表 0 行 ───────────────────────────────────────────
-
+// 纪律 2：表不存在 ≠ 表 0 行
 test('⛔ prediction_outcomes 表整表缺失 ⇒ 理由说「无表」且标注不确定，不说「0 条」', () => {
   const dir = storagesWithLedger([entry(1), entry(2)]);
   try {
@@ -179,8 +176,7 @@ test('✅ outcomes 表存在且 0 行 ⇒ 说 NO_OUTCOMES（这次是真的「�
   }
 });
 
-// ── 纪律 3：回滚数的真假 0 ───────────────────────────────────────────────
-
+// 纪律 3：回滚数的真假 0
 test('⛔ rollback_log 表不存在 ⇒ 回滚数是「无数据」，不是 0（别把「不知道」说成「没回滚过」）', () => {
   const m = rollbackCount({});
   assertEmpty(m, 'rollbacks', /NO_ROLLBACK_TABLE/);
@@ -197,8 +193,7 @@ test('✅ rollback_log 表存在且 0 行 ⇒ 回滚数是真 0，且这属 note
     '真 0 需要 caveat，应落在「读报告时必须知道的事」里');
 });
 
-// ── 纪律 4：部署率的分母 ─────────────────────────────────────────────────
-
+// 纪律 4：部署率的分母
 test('⛔ 部署率分母是全部决策，ABSTAIN 不得从分母剔除（否则部署率虚高）', () => {
   const m = decisionBreakdown([
     entry(1, { summary: { ...entry(1).summary, decision: 'AUTO_DEPLOY' } }),
@@ -215,8 +210,7 @@ test('⛔ 单条目不得算趋势（单点的「趋势」是编的）', () => {
   assertEmpty(m, 'successRateTrend', /TREND_NEEDS_2/);
 });
 
-// ── 纪律 5：历史重建条目不能被读成「系统在变好」───────────────────────────
-
+// 纪律 5：历史重建条目不能被读成「系统在变好」
 test('⛔ 全部条目 reconstructed ⇒ 趋势与来源都必须打「这不是学习曲线」的标记', () => {
   const entries = [entry(1, { reconstructed: true }), entry(2, { reconstructed: true })];
   const r = buildGrowthReport({ entries, outcomes: [] });
@@ -232,8 +226,7 @@ test('✅ 有实时条目 ⇒ 不加「不是学习曲线」的警告', () => {
   assert.equal(r.metrics.provenance.value.live, 1);
 });
 
-// ── 纪律 6：代际 ─────────────────────────────────────────────────────────
-
+// 纪律 6：代际
 test('⛔ generation 缺失 ⇒ 代际区间是「无数据」，不是「GEN-000」', () => {
   const m = generationRange([entry(1, { generation: '' }), entry(2, { generation: undefined })]);
   assertEmpty(m, 'generationRange', /GENERATION_UNKNOWN/);
@@ -246,8 +239,7 @@ test('✅ 单一代际 ⇒ 报告印「仅 1 个取值，无代际跨度」而�
   assert.doesNotMatch(md, /GEN-000 … GEN-000/);
 });
 
-// ── 纪律 7：预测准确度不得凭空造分 ───────────────────────────────────────
-
+// 纪律 7：预测准确度不得凭空造分
 test('⛔ outcome 有行但 predicted/actual 缺失 ⇒ 不得给 PQ，标 NO_SCORABLE_OUTCOME', () => {
   const m = predictionAccuracy([outcome('c-1', { predictedDelta: null, actualDelta: null, predictionQuality: null })]);
   assertEmpty(m, 'predictionAccuracy', /NO_SCORABLE_OUTCOME/);
@@ -281,8 +273,7 @@ test('✅ n≥5 ⇒ 不出冷启动警告', () => {
   assert.equal(m.value.confidence, 'PROVISIONAL');
 });
 
-// ── 纪律 8：挂链 ─────────────────────────────────────────────────────────
-
+// 纪律 8：挂链
 test('⛔ outcome 全挂不上 ledger ⇒ NO_OUTCOME_LINKED（两侧断链要说得出来）', () => {
   const m = linkageCheck([entry(1, { contractId: 'x' })], [outcome('y')]);
   assertEmpty(m, 'linkage', /NO_OUTCOME_LINKED/);
@@ -294,8 +285,7 @@ test('✅ 部分挂上 ⇒ 孤儿数必须报出来（挂链率不是 100% 就�
   assert.equal(m.value.orphanOutcomes, 1);
 });
 
-// ── 纪律 9：过滤 ─────────────────────────────────────────────────────────
-
+// 纪律 9：过滤
 test('⛔ 过滤条件排除了全部条目 ⇒ FILTERED_OUT，不是「期间内无进化」', () => {
   const r = buildGrowthReport({ entries: [entry(1), entry(2)], outcomes: [], filter: { generation: 'GEN-777' } });
   assertEmpty(r.metrics.decisions, 'decisions', /FILTERED_OUT/);
@@ -313,8 +303,7 @@ test('⛔ --since 无法解析 ⇒ 抛错（不静默当作无过滤）', () => 
   assert.throws(() => selectEntries([entry(1)], { since: 'not-a-date' }), /无法解析/);
 });
 
-// ── 纪律 10：存储读取 ────────────────────────────────────────────────────
-
+// 纪律 10：存储读取
 test('⛔ 表是 dict 形状时必须读出行（Array.isArray 判据会判 0 条）', () => {
   const tables = { evolution_ledger: { 1: entry(1), 2: entry(2), 3: entry(3) } };
   assert.equal(tableRows(tables, 'evolution_ledger').length, 3);
@@ -355,8 +344,7 @@ test('✅ 顶层形态的存储（无 tables 包装）也能读到表', () => {
   }
 });
 
-// ── 纪律 11：端到端 ──────────────────────────────────────────────────────
-
+// 纪律 11：端到端
 test('⛔ 端到端：无 --out 时只打印，不落盘；退出码恒 0（「无数据」不是失败）', () => {
   const dir = storagesWithLedger([]);
   try {

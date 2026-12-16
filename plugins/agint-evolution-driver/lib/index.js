@@ -1,49 +1,26 @@
 /**
- * agint-evolution-driver —— 闭环引擎的驱动源（变异构造器）
+ * agint-evolution-driver —— 闭环引擎的驱动源，也是 agint-mutator 唯一的生产 caller。
  *
- * ## 它补的是哪个洞
+ * mutator 只登记与执行变异，变异内容必须由 caller 提供。此前无人写过这个 caller，
+ * 于是 mutator / population 挂载着、测试绿着、生产里一次没跑过。
  *
- * `agint-mutator` 的设计红线是「不调真 LLM」：它只负责**登记与执行**变异，
- * 变异内容（`oldText → newText`）必须由 caller 提供。而全仓从来没有人写过这个
- * caller —— 于是 mutator / population 两个插件挂载了、测试绿了，生产里一次都没跑过
- * （见 `docs/known-limitations/evolution-main-chain-not-energized.md`）。
+ * 主链：evolve 提案 → 定位目标资产 → spawn subagent 生成 oldText → newText
+ *      → 校验 oldText 在原文唯一存在 → mutator.propose/validate
+ *      → population.ingest（过 policy gate）→ 发 evolution.mutation.proposed
+ *      → commit 写回仓库正本
  *
- * 本插件就是那个 **caller**：
+ * 三条红线：
+ * 1. commit 只写仓库正本，不写部署位（install.sh 会镜像覆盖）。
+ *    repoRoot 取 env `AGINT_EVOLUTION_DRIVER_REPO_ROOT` > patch config `repoRoot` > 不 commit。
+ *    落盘四保险：preimage 备份、git 可回滚、committed 事件、写入后 D-QAF 验证
+ *    （verifyTargetFile → policy.decide，REJECT/ABSTAIN 从 preimage 回滚）。
+ *    ⛔ fail-closed：sandbox 或 policy 不可用就不写仓库，只发 commit-skipped。
+ *    没有验证能力还照写，等于绕过 D-QAF 直接部署。
+ * 2. 不自己造变异内容。oldText 必须在原文中找到且唯一，否则放弃本次并记 degraded。
+ * 3. 全软依赖。inject=[]，apply 顺序不保证，所以只在调用时 ctx.get，不在 apply() 里缓存。
  *
- * ```
- * agint.evolve 的 proposed 提案（真实、人工审核过的改进点）
- *   → 定位目标资产（preset skills 的 SKILL.md ／ 仓库文件 —— 2026-09-27 老板拍板开放改仓库代码）
- *   → spawn subagent（真 LLM）生成 oldText → newText
- *   → 硬校验：oldText 必须真实存在于原文（防幻觉）
- *   → agint.mutator.propose()  → validate()
- *   → agint.population.ingest()   （走 policy gate）
- *   → 发布 evolution.mutation.proposed
- *   → commit：写回仓库正本（preimage 备份 + git 可回滚 + 事件留痕）
- * ```
- *
- * ## 边界（三条红线，改代码前先读）
- *
- * 1. **commit 写仓库正本，不写部署位**（部署位 install.sh 会镜像覆盖，写了白写）。
- *    仓库根 repoRoot 解析优先级：env `AGINT_EVOLUTION_DRIVER_REPO_ROOT` > patch config
- *    `repoRoot` > 不 commit。落盘四保险：**preimage 备份**（`.agint-preimage/`）、
- *    git 工作区天然可 diff/checkout 回滚、事件 `evolution.mutation.committed` 留痕、
- *    以及 2026-09-29 补上的**写入后 D-QAF 验证**（`sandbox.runSmoke` → `policy.decide`
- *    → REJECT/ABSTAIN 从 preimage 回滚）。
- *    总开关 `AGINT_EVOLUTION_DRIVER_COMMIT=off` 可关（2026-09-27 老板拍板开放改仓库后
- *    默认开 —— K51「可回滚 > 可审批、kill-switch ≠ 默认关」）。
- *
- *    ⛔ **fail-closed**：`sandbox` / `policy` 任一不可用 ⇒ 根本不写仓库，只发
- *    `evolution.mutation.commit-skipped`。理由：本插件的 commitToRepo 走的是自己的落盘
- *    路径（不经过 `mutator.commit`），若验证通道缺失还照写，就等于 AGENTS.md 明令禁止的
- *    「绕过 D-QAF 任意阶段直接部署」。「没有验证能力就不改仓库」是硬约束，不是降级策略。
- * 2. **不自己造变异内容。** 内容一律来自 LLM 的结构化输出，且 oldText 必须能在原文里
- *    找到（且唯一）；找不到就放弃本次（记 degraded），绝不写入"看起来像"的文本。
- * 3. **全软依赖。** inject=[]，bundle apply 顺序不保证 ⇒ runtime 必须**调用时** ctx.get，
- *    不许在 apply() 里缓存。
- *
- * ## kill-switch
- *
- * `AGINT_EVOLUTION_DRIVER=off` → runOnce 直接返回 skipped。出厂即开。
+ * kill-switch：`AGINT_EVOLUTION_DRIVER=off` → runOnce 返回 skipped。
+ * commit 总开关：`AGINT_EVOLUTION_DRIVER_COMMIT=off`，出厂默认开（可回滚 > 可审批）。
  */
 
 import { randomUUID } from 'node:crypto';
@@ -76,8 +53,7 @@ import {
   GOAL_BRIDGE_ENV,
 } from './goal-bridge.js';
 
-// ── 常量 ────────────────────────────────────────────────────────────────
-
+// 常量
 const KILL_ENV = 'AGINT_EVOLUTION_DRIVER';
 const COMMIT_ENV = 'AGINT_EVOLUTION_DRIVER_COMMIT';
 const REPO_ENV = 'AGINT_EVOLUTION_DRIVER_REPO_ROOT';
@@ -226,8 +202,7 @@ const SYSTEM_PROMPT = Object.freeze(
   'the prompt and is relative to the working directory — read that exact path if you need text beyond the excerpt.',
 );
 
-// ── 纯函数（可单测，不碰 ctx）────────────────────────────────────────────
-
+// 纯函数（可单测，不碰 ctx）
 /** kill-switch：只有显式 'off' 才关（大小写不敏感 + 去空格）。 */
 export function isDisabled(env = {}) {
   const v = String(env?.[KILL_ENV] ?? '').trim().toLowerCase();
@@ -648,8 +623,7 @@ export function pickCandidate(proposals = [], seen = new Set()) {
   return open.sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))[0];
 }
 
-// ── 插件主体 ────────────────────────────────────────────────────────────
-
+// 插件主体
 export function apply(ctx, config = {}) {
   const state = {
     runs: 0,
@@ -1172,7 +1146,7 @@ export function apply(ctx, config = {}) {
         continue;
       }
 
-      // ── 多目标逐个尝试（2026-10-28）───────────────────────────────────
+      // 多目标逐个尝试（2026-10-28）
       // ⛔ 旧实现只取一个目标，而那个「一个」是按**路径字符串长度**挑的
       //    （matchRepoFile 的 `sort((a,b)=>b.length-a.length)[0]`）⇒ 844f 那种提案
       //    会选中正文里「已修好、不用动」的样板文件，模型如实答 applicable=false，
@@ -1252,7 +1226,7 @@ export function apply(ctx, config = {}) {
         break;
       }
 
-      // ── 范围记账（2026-10-28 v0.9.0）─────────────────────────────────
+      // 范围记账（2026-10-28 v0.9.0）
       // 「改成功了」只等于「**一个**原子单元落地了」。提案常常横跨多个文件
       // （甚至要求先抽共用模块），而一次 mutation 结构上不可能跨文件原子。
       // 于是必须在**提案层**留账：这次覆盖了几个单元、还剩几个。
@@ -1698,7 +1672,7 @@ export function apply(ctx, config = {}) {
                 }
               }
 
-              // ── §4.3.4：这次决策入链。REJECT / ABSTAIN 同样入 ——
+              // §4.3.4：这次决策入链。REJECT / ABSTAIN 同样入
               //    Ledger 记的是「进化发生过什么」，不是「进化成功过什么」；
               //    只记 AUTO_DEPLOY 等于在证据层又把历史美化了一遍。
               const ledgerRes = await ledgerWriter.writeDecision({
@@ -2291,8 +2265,7 @@ export function apply(ctx, config = {}) {
   });
 }
 
-// ── 副作用：读技能文件 + 起子 agent（与纯逻辑分离，便于注入测试）─────────
-
+// 副作用：读技能文件 + 起子 agent（与纯逻辑分离，便于注入测试）
 /**
  * 解析 preset skills 根目录（2026-10-13 修）。
  *

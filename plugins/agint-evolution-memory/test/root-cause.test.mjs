@@ -167,7 +167,6 @@ test('R6 词表 parity：FAILURE_ROOT_CAUSES 与 agint-diagnosis 的 ROOT_CAUSE_
   assert.ok(diag.ROOT_CAUSE_KINDS.includes(own.ENV_ROOT_CAUSE));
 });
 
-// ── 存量回填（backfillFailureRootCause，2026-12-01）──────────────────────────
 //
 // 为什么单独一组：R3 只覆盖「同 pattern 再犯一次」的那条捷径，那不是回填。
 // 生产实测积了 57 次环境故障（env-unavailable 29 / env-breaker 21 / reaped-orphan 4

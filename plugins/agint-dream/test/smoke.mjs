@@ -32,7 +32,6 @@ import {
 
 console.log('[smoke] module=agint-dream');
 
-// ── 1. import ────────────────────────────────────────────────────────────
 assert.equal(typeof readSessionLog, 'function', 'readSessionLog must be a function');
 assert.equal(typeof collectSessionSignals, 'function', 'collectSessionSignals must be a function');
 assert.equal(typeof extractCandidates, 'function', 'extractCandidates must be a function');
@@ -49,7 +48,6 @@ assert.equal(DEFAULTS.minRecall, 3, 'minRecall should default to 3');
 assert.equal(DEFAULTS.minUniqueSessions, 2, 'minUniqueSessions should default to 2');
 console.log('[smoke] import ✓ (8 functions + DEFAULTS exported)');
 
-// ── 2. contract: real zstd session read ──────────────────────────────────
 // Find at least one real session.jsonl.zstd under /dsh/sessions (the AGINT
 // canonical location). If none exist, fall back to a synthesized .zstd
 // fixture so the smoke is deterministic and not host-state dependent.
@@ -128,7 +126,6 @@ try {
   }
 }
 
-// ── 3. decoder: node:zlib zstd (2026-12-13) ─────────────────────────────
 // 3a. builtin decoder present
 assert.equal(isZstdAvailable(), true, 'isZstdAvailable() should be true when node:zlib exposes zstd');
 console.log('[smoke] isZstdAvailable() === true ✓');
@@ -151,13 +148,11 @@ await assert.rejects(
   'missing session file must throw a friendly zstd decode error',
 );
 console.log('[smoke] zstd multi-frame decoder ✓ (node:zlib, no CLI)');
-// ── 4. manifest sanity (manifest.json shell field is the 2026-09-12 fix) ──
 const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
 assert.ok(Array.isArray(manifest.spec.permissions.shell), 'permissions.shell must be an array (declaring zstd CLI dependency)');
 assert.ok(manifest.spec.permissions.shell.includes('zstd'), 'permissions.shell must declare "zstd"');
 console.log(`[smoke] manifest ✓ (permissions.shell = ${JSON.stringify(manifest.spec.permissions.shell)})`);
 
-// ── 5. output schema ↔ return shape conformance（提案 339c0892）─────────────
 // 断言文件早就在，但没有任何门禁跑它 ⇒ 新增返回字段仍可带病上线。
 // check-wiring 查 I 把本文件当 smoke 入口，串在这里就等于接进部署门。
 // 只核 exit code 不够：测试被清空或跳过时同样 exit 0。必须核真的跑了用例。
@@ -181,5 +176,4 @@ assert.ok(conformancePassed >= 3 && conformanceFailed === 0,
   `一致性守卫必须真跑且全绿（pass=${conformancePassed} fail=${conformanceFailed}）`);
 console.log(`[smoke] output schema ↔ return shape ✓ (${conformancePassed} pass / ${conformanceFailed} fail)`);
 
-// ── summary ──────────────────────────────────────────────────────────────
 console.log('[smoke] PASS ✓');

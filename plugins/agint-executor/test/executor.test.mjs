@@ -83,7 +83,7 @@ const job = (over = {}) => ({
 });
 const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'immediate', blocker: '', ...over });
 
-// ── ① 不是 approved ⇒ 撤单 ────────────────────────────────────────────
+// ① 不是 approved ⇒ 撤单
 {
   const evolve = makeFakeEvolve({ proposal: approved({ status: 'proposed' }), jobs: [job()] });
   await withExecutor({ evolve, driver: { runForProposal: async () => ({ skipped: false, commit: { ok: true } }) } }, async ({ svc }) => {
@@ -93,7 +93,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ② blocker ⇒ 撤单 ─────────────────────────────────────────────────
+// ② blocker ⇒ 撤单
 {
   const evolve = makeFakeEvolve({ proposal: approved({ blocker: '等 8-12 周标注' }), jobs: [job()] });
   await withExecutor({ evolve, driver: { runForProposal: async () => ({ skipped: false, commit: { ok: true } }) } }, async ({ svc }) => {
@@ -103,7 +103,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ③ 驱动没挂 ⇒ 失败（且不因周上限被顺延掩盖）──────────────────────────
+// ③ 驱动没挂 ⇒ 失败（且不因周上限被顺延掩盖）
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()], weekCommits: 99 });
   await withExecutor({ evolve, driver: null }, async ({ svc }) => {
@@ -114,7 +114,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ④ 周上限到顶 ⇒ 顺延到下周起点 ─────────────────────────────────────
+// ④ 周上限到顶 ⇒ 顺延到下周起点
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()], weekCommits: 3 });
   let invoked = 0;
@@ -132,7 +132,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ⑤ 成功 ⇒ finish(ok:true)，带落地证据 ─────────────────────────────
+// ⑤ 成功 ⇒ finish(ok:true)，带落地证据
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -156,7 +156,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ⑤b 部分落地：job 成功 ≠ 提案做完（2026-10-28，提案 `846f4fbb` 实证）──
+// ⑤b 部分落地：job 成功 ≠ 提案做完（2026-10-28，提案 `846f4fbb` 实证）
 //
 // 一次自动执行的原子单元 = 一个文件的一次编辑，而提案横跨多文件是常态。
 // driver v0.9.0 起会把 `scope.complete=false` 带出来 —— 这时 finish 仍要 ok:true
@@ -194,7 +194,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ⑤c 阴性对照：scope 说「单单元」⇒ 不许打 partial（假欠账也是污染）──
+// ⑤c 阴性对照：scope 说「单单元」⇒ 不许打 partial（假欠账也是污染）
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -216,7 +216,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ⑤' 失败但有额度 ⇒ 排队重试（不标 applied）────────────────────────
+// ⑤' 失败但有额度 ⇒ 排队重试（不标 applied）
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job({ attempts: 0 })] });
   await withExecutor({
@@ -231,7 +231,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── ⑥ 失败且额度用尽 ⇒ 失败收尾 + 记 failure_pattern ─────────────────
+// ⑥ 失败且额度用尽 ⇒ 失败收尾 + 记 failure_pattern
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job({ attempts: 1 })] });
   const addFailureCalls = [];
@@ -251,7 +251,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── commit 没发生过（变异构造成功但没写盘）不算落地 ────────────────────
+// commit 没发生过（变异构造成功但没写盘）不算落地
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job({ attempts: 5 })] });
   await withExecutor({
@@ -265,7 +265,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── kill-switch ─────────────────────────────────────────────────────
+// kill-switch
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({ evolve, driver: { runForProposal: async () => ({}) }, env: { AGINT_EXECUTOR: 'off' } }, async ({ svc }) => {
@@ -276,7 +276,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── runNow：入队 + 立刻跑 ────────────────────────────────────────────
+// runNow：入队 + 立刻跑
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -289,7 +289,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   });
 }
 
-// ── 判据层：decideRun 的顺序 ────────────────────────────────────────
+// 判据层：decideRun 的顺序
 {
   const base = { job: { attempts: 1 }, proposal: approved(), weekCommits: 0, cap: 3, driverReady: true, now: Date.now() };
   assert.equal(decideRun(base).action, 'run');
@@ -303,7 +303,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   assert.equal(canRetry(1, 0), false);
 }
 
-// ── 2026-11-05：机械动作提案不进自动执行队列（提案 2b340183 实证）─────────
+// 2026-11-05：机械动作提案不进自动执行队列（提案 2b340183 实证）
 //
 // 实机：美谕提案被批成 immediate 后，driver 的 resolveTargetAssets 解析不到
 // 仓库文件（动作对象是记忆/技能/wiki 数据）⇒ not-actionable，重试也不会变。
@@ -345,7 +345,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
   }
 }
 
-// ── 自然周口径：本插件与 agint-evolve 必须算出同一个周一 00:00 ──────────
+// 自然周口径：本插件与 agint-evolve 必须算出同一个周一 00:00
 {
   // 2026-10-27 是周二；用几个跨周边界验（含周日/周一本身）。
   for (const iso of ['2026-10-27T12:00:00+08:00', '2026-10-26T00:00:00+08:00', '2026-11-01T23:59:00+08:00']) {
@@ -360,7 +360,7 @@ const approved = (over = {}) => ({ id: 'p1', status: 'approved', execMode: 'imme
 
 console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-switch / 周口径）');
 
-// ── 2026-11-02：结算失败不许静默吞（提案 a6e6e1d9 实证）────────────────────
+// 2026-11-02：结算失败不许静默吞（提案 a6e6e1d9 实证）
 //
 // 实机：宿主在执行途中重启 ⇒ 结算调用撞上已 dispose 的存储域抛错 ⇒
 // 执行器原来的 `catch { /* noop */ }` 把错误吞掉 ⇒ 那一行永远停在 running ⇒
@@ -395,7 +395,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   );
 }
 
-// ── 2026-11-02：孤儿执行回收被调用，且带着本进程挂载时刻 ───────────────────
+// 2026-11-02：孤儿执行回收被调用，且带着本进程挂载时刻
 //
 // 判据是「startedAt < 本进程挂载时刻」⇒ 上一进程遗留的 running 行是孤儿。
 // 所以传给 evolve 的 opts 里必须有 mountedAt，否则回收器无从判跨进程。
@@ -414,7 +414,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   assert.deepEqual(opts.excludeIds, [], '本进程没有活跃执行时排除名单为空');
 }
 
-// ── 2026-11-02：回收在 claim 之前（孤儿行会挡路）─────────────────────────
+// 2026-11-02：回收在 claim 之前（孤儿行会挡路）
 {
   const order = [];
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [] });
@@ -429,7 +429,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   assert.deepEqual(order, ['reap', 'claim'], '先回收再 claim —— 否则孤儿行占着活跃名额，真正该跑的排不进去');
 }
 
-// ── 2026-11-02：回收失败不许吞 ──────────────────────────────────────────
+// 2026-11-02：回收失败不许吞
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [] });
   evolve.reapOrphanExecutions = async () => { throw new Error('storage domain disposed'); };
@@ -447,7 +447,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
 }
 
 
-// ── 注入声明：用宿主定时器就必须 inject 'timer'（2026-10-27 首次部署翻车）──
+// 注入声明：用宿主定时器就必须 inject 'timer'（2026-10-27 首次部署翻车）
 //
 // 实机症状：插件 apply 时抛 `cannot get property "timer" without inject`，
 // 整个插件没挂上，而面板只显示「服务 get 不到、tick 从不发生」。
@@ -465,7 +465,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   );
 }
 
-// ── 挂载即注册 tick（enabled=true 时）────────────────────────────────
+// 挂载即注册 tick（enabled=true 时）
 {
   const ctx = makeCtx();
   let intervals = 0;
@@ -476,7 +476,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
 }
 
 
-// ── 2026-10-27：确定性失败不重试（b）──────────────────────────────────
+// 2026-10-27：确定性失败不重试（b）
 //
 // 实机教训：oracle 的「美谕提案」没有可改的代码目标，driver 两次各 1 秒失败，
 // 第二次产出与第一次逐字相同 —— 重试只是再烧一遍 LLM。所以 driver 判定为
@@ -509,7 +509,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   });
 }
 
-// ── 2026-10-27：偶发失败仍然重试（别把 b 做成「一律不重试」）──────────
+// 2026-10-27：偶发失败仍然重试（别把 b 做成「一律不重试」）
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job({ attempts: 0 })] });
   await withExecutor({
@@ -523,7 +523,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   });
 }
 
-// ── 2026-10-29：语义闸已撤 —— autoExecutable=false 的提案照跑 ────────────
+// 2026-10-29：语义闸已撤 —— autoExecutable=false 的提案照跑
 //
 // 2026-10-27 曾按 cancel 撤单（复核类无目标 ⇒ 排进去只会失败）。老板 2026-10-29
 // 裁定撤销：批准即自动执行，「跑不动」必须由执行器如实报错，而不是伪装成「不该跑」。
@@ -543,7 +543,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   });
 }
 
-// ── decideRun：autoExecutable=false ⇒ run（纯判据层）──────────────────
+// decideRun：autoExecutable=false ⇒ run（纯判据层）
 {
   const d = decideRun({
     job: job({ attempts: 1 }),
@@ -556,7 +556,7 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
   assert.equal(d.action, 'run');
 }
 
-// ── decideRun：autoExecutable 缺席（老提案）⇒ 照常可跑 ──────────────────
+// decideRun：autoExecutable 缺席（老提案）⇒ 照常可跑
 {
   const d = decideRun({
     job: job({ attempts: 1 }),

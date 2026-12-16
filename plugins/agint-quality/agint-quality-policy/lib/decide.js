@@ -299,7 +299,7 @@ export async function decidePolicy({ results, config = {}, options = {} } = {}) 
     if (masterKind === 'AUTO_DEPLOY') masterKind = 'PENDING_REVIEW';
   }
 
-  // ── 效率护栏（2026-10-26，D2 收口 / docs/evolution-framework.md §5.3）──
+  // 效率护栏（2026-10-26，D2 收口 / docs/evolution-framework.md §5.3）
   // 宪法原文：「若有效进化增量 ≤ 0，即使 HARM 提升也标记为『无效进化』并拒绝部署」。
   // 此前这条**从未生效**：分母的 token 项恒缺，公式算不出来（capability-boundary.md §4 F3）。
   // 现在由调用方把 computeEffectiveDelta() 的结果从 options 传进来（纯函数不自己读盘）。
@@ -320,7 +320,7 @@ export async function decidePolicy({ results, config = {}, options = {} } = {}) 
     }
   }
 
-  // ── 跨能力回归门（2026-11-11，RSI-Env 借鉴）────────────────────────────
+  // 跨能力回归门（2026-11-11，RSI-Env 借鉴）
   // 论文表 1：目标维度涨、非目标维度掉是常态，不是异常。只盯 composite 会放行。
   // 调用前提：调用方必须显式给 baseline / current / targetDimensions。
   // 没给 = 本门完全不跑，既有决策零行为变化；也绝不伪造「没退化」的结论。

@@ -33,8 +33,7 @@ const ok = (id) => ({ id, state: 'ok' });
 
 console.log('agint-mascot smoke');
 
-/* ---- health aggregation ---- */
-
+// health aggregation
 test('all ok reads ok at 100', () => {
   const h = aggregateHealth([ok('cron'), ok('metrics'), ok('selfModel'), ok('plugins')]);
   assert.equal(h.tone, 'ok');
@@ -95,8 +94,7 @@ test('percent never leaves 0..100', () => {
   assert.equal(aggregateHealth(many).percent, 0);
 });
 
-/* ---- the negative property, asserted over the whole state space ---- */
-
+// the negative property, asserted over the whole state space
 test('NO input makes an absent or error source read as tone=ok', () => {
   const states = ['ok', 'warn', 'absent', 'error'];
   for (const a of states) {
@@ -120,8 +118,7 @@ test('NO input makes an absent or error source read as tone=ok', () => {
   }
 });
 
-/* ---- announce mapping ---- */
-
+// announce mapping
 test('payload uses the borrowed plan kind and the mascot source', () => {
   const payload = toAnnouncePayload(aggregateHealth([ok('cron')]), 30000);
   assert.equal(payload.kind, KIND);
@@ -152,8 +149,7 @@ test('payload carries percent, which the plan kind requires', () => {
   assert.ok(payload.percent >= 0 && payload.percent <= 100);
 });
 
-/* ---- probe collection against a fake context ---- */
-
+// probe collection against a fake context
 function fakeCtx(services) {
   return { get: (key, optional) => (optional ? services[key] : services[key]) };
 }
@@ -268,8 +264,7 @@ test('a cron job with no run field counts as never run', async () => {
   assert.match(cron.detail, /1 个从未跑过/);
 });
 
-/* ---- resting look (skins) ---- */
-
+// resting look (skins)
 test('a green verdict rests as healthy', () => {
   const h = aggregateHealth([ok('cron'), ok('metrics')]);
   assert.equal(skinIdForHealth(h), 'healthy');

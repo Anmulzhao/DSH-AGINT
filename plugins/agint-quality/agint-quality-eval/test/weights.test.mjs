@@ -80,8 +80,6 @@ test('mergedWeights: 快捷合并', () => {
   assert.equal(w.safety, DEFAULT_DIMENSION_WEIGHTS.safety);
 });
 
-// ---- compositeScore 权重注入（evaluators.js 改动验证） ----
-
 const sampleResult = {
   dimensions: [
     { key: 'trust', score: { score: 0.8 } },

@@ -78,8 +78,6 @@ test('listVerifierTypes 覆盖 5 种断言（v0.2.4 增 exec-code）', () => {
   );
 });
 
-// ── v0.2.4（提案 2cac5f70）：D5 封顶换题型 exec-code ──────────────────────
-
 test('exec-code：exitCode=0 + 输出含全部确定性信号 → pass', () => {
   const ch = generateChallenge('integration', 'D5', { variant: 3 }); // diff=[4] / consistent=false
   assert.equal(ch.verifySpec.type, 'exec-code');
@@ -114,8 +112,6 @@ test('step-list：参数层数组包装 { item: [...] } 可还原（2026-11-17 �
   assert.equal(judge(ch, { steps: { item: [1, 2, 3, 4, 'test', 'build'] } }).result, 'fail', '非字符串元素不放宽判据');
   assert.equal(judge(ch, { steps: { 0: 'a', 1: 'b', 2: 'c', 3: 'd', 4: 'test', 5: 'build' } }).result, 'pass', '数字下标形态可还原');
 });
-
-// ── 提案 409d571f：判定基础设施故障 = 失效，不等于能力不足 ──────────────────
 
 test('失效：证据字段提交了但结构无法解析 → invalidation 非空，result 仍是 fail', () => {
   const ch = mk('planning', 'D2');

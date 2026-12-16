@@ -128,8 +128,7 @@ export const CORE_BLIND_SPOT_DOMAINS = Object.freeze(['memory']);
 export const SLOT_STRATEGIES = Object.freeze(['blind-first', 'existing-first']);
 export const DEFAULT_SLOT_STRATEGY = 'blind-first';
 
-// ── 候选筛选（纯函数）─────────────────────────────────────────────────────
-
+// 候选筛选（纯函数）
 /**
  * 哪些域可以进 Frozen —— H4：该域单元数必须 ≥ `H4_MIN_DOMAIN_UNITS`。
  *
@@ -342,7 +341,7 @@ export function allocateNewSlots({
   const total = list.length || 1;
   const plan = [];
 
-  // ── 阶段 1：高性价比解锁（缺 1 个的域 + 核心盲区白名单）──
+  // 阶段 1：高性价比解锁（缺 1 个的域 + 核心盲区白名单）
   const rank = (d) => {
     const i = BLIND_SPOT_UNLOCK_ORDER.indexOf(d);
     return i < 0 ? BLIND_SPOT_UNLOCK_ORDER.length : i;
@@ -380,7 +379,7 @@ export function allocateNewSlots({
     takeUnlock(b);
   }
 
-  // ── 阶段 2：未覆盖的合格域（安全红线 → 非纯 e2e → 域占比降序）──
+  // 阶段 2：未覆盖的合格域（安全红线 → 非纯 e2e → 域占比降序）
   const coverPool = [...eligibleDomainSet]
     .filter((d) => !coveredDomainSet.has(d))
     .map((d) => ({
@@ -401,7 +400,7 @@ export function allocateNewSlots({
     plan.push({ domain: t.domain, phase: 'cover', round: Math.floor(i / coverPool.length) + 1 });
   }
 
-  // ── 阶段 3：名额还有剩 ⇒ 回到阶段 1 里被跳过的低效率解锁域 ──
+  // 阶段 3：名额还有剩 ⇒ 回到阶段 1 里被跳过的低效率解锁域
   for (const b of unlockRest) {
     if (plan.length >= want) break;
     takeUnlock(b);
@@ -410,7 +409,7 @@ export function allocateNewSlots({
     notes.push(`低效率解锁域（${unlockRest.map((b) => b.domain).join(', ')}）本轮拿不满名额 ⇒ 留到下一期。`);
   }
 
-  // ── 阶段 4：还不够就退回合格域轮转（含已覆盖域），绝不空着 ──
+  // 阶段 4：还不够就退回合格域轮转（含已覆盖域），绝不空着
   if (plan.length < want) {
     for (const s of proposeNewSlots(list, { need: want - plan.length, eligibleDomainSet }).slots) {
       plan.push({ domain: s.domain, phase: 'fallback' });
@@ -445,8 +444,7 @@ export function allocateNewSlots({
   return { slots, notes };
 }
 
-// ── 提案主体 ──────────────────────────────────────────────────────────────
-
+// 提案主体
 /**
  * 生成首期 Frozen 候选提案（纯函数）。
  *
@@ -477,7 +475,7 @@ export function proposeFrozenCandidates({
   const cap = h3FrozenFailProbeCap(fail);
   const minFail = h1EvolutionMinFail(fail);
 
-  // ── H5：已入账的 Frozen 只增不减 ⇒ 先锁定，再谈分配 ──────────────────
+  // H5：已入账的 Frozen 只增不减 ⇒ 先锁定，再谈分配
   // ⛔ 2026-10-09 前本脚本没有这一步：全员重置成 EVOLUTION 后重选，
   //    等于提议「替换」已锚集合，而门禁的 H5 只增不减会直接判违例。
   const prevRaw = Array.isArray(previousFrozenIds) ? previousFrozenIds : [];
@@ -522,7 +520,7 @@ export function proposeFrozenCandidates({
   //    漏掉会让「合计 10」在现实里变成 14。
   const totalChosen = lockedIds.length + chosenIds.length + news.slots.length;
 
-  // ── 当场把候选方案喂回判据层验证 ──
+  // 当场把候选方案喂回判据层验证
   // 判据层吃的是「单元 + visibility」，而新编写槽位此刻**还不是单元**。
   // ⇒ 用「影子单元」喂：只验 H3（fail 探针数）与 H4（域单元数），
   //    H1 验的是 EVOLUTION 侧保留量，H2 由配额算术保证（见 satisfied.h2）。
@@ -652,8 +650,7 @@ function describeUnit(u) {
   };
 }
 
-// ── 渲染 ──────────────────────────────────────────────────────────────────
-
+// 渲染
 export function renderProposal(p) {
   const L = [];
   L.push('# Frozen 首期 10 单元候选提案');
@@ -820,8 +817,7 @@ export function renderProposal(p) {
   return `${L.join('\n')}\n`;
 }
 
-// ── main ──────────────────────────────────────────────────────────────────
-
+// main
 function main() {
   const argv = process.argv.slice(2);
   const opts = {

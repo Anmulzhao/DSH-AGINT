@@ -28,7 +28,6 @@ const CONTRACT_PATH = pathToFileURL(resolve(__dirname, '../../agint-quality-' + 
 const { abtestResultsToDimension, injectAbtestDimension, decidePolicy } = await import(DECIDE_PATH);
 const { QualityConfigSchema } = await import(CONTRACT_PATH);
 
-// ─── abtestResultsToDimension 单测 ──────────────────────────────────
 test('abtestResultsToDimension: abtestConfig=null → null', () => {
   const r = abtestResultsToDimension({ abtestResults: [{ winner: 'A', pValue: 0.01 }], abtestConfig: null });
   assert.equal(r, null);
@@ -81,7 +80,6 @@ test('abtestResultsToDimension: 多 test 取 pValue 最小者（综合最显著�
   assert.equal(r.score.score, 1.0, '应取 pValue=0.01 的 A 显著');
 });
 
-// ─── injectAbtestDimension mutate-safe 测 ─────────────────────────────
 test('injectAbtestDimension: 不 mutate 原 results', () => {
   const r = [{ targetId: 't1', dimensions: [{ key: 'safety', score: { score: 0.9 } }] }];
   const dim = { key: 'abtest', score: { score: 1.0 } };
@@ -96,7 +94,6 @@ test('injectAbtestDimension: dim=null → 返原 results（不动）', () => {
   assert.deepEqual(out, r);
 });
 
-// ─── decidePolicy 集成测 ─────────────────────────────────────────────
 function makeBaseResults() {
   return [{
     targetId: 'plugin-x',
@@ -162,7 +159,6 @@ test('decidePolicy: abtest 不显著 + pValue=0.5 → 加权 < 满分但仍 ≥ 
   assert.ok(d.score >= 70, `score=${d.score} 应 ≥70（base 84 略降但仍高于新 autoDeploy 阈值）`);
 });
 
-// ─── contract QualityConfigSchema 测 ──────────────────────────────
 test('QualityConfigSchema 接受 abtest 块（ADJUSTABLE）', () => {
   const c = QualityConfigSchema.parse({
     abtest: { enabled: true, weight: 0.10, minSamples: 10, pValueThreshold: 0.05 },
@@ -176,7 +172,6 @@ test('QualityConfigSchema 默认 abtest.enabled=false（向后兼容）', () => 
   assert.equal(c.abtest.enabled, false);
 });
 
-// ─── L0-frozen 保护（grep 已在 CI 校验） ───────────────────────────────
 // 注：contract 没 export classifyField（设计稿 §十.6 是 contract 内部可选项）；
 // L0-frozen 0 命中校验走外部 grep（plugins/agint-quality-{policy,contract}/lib + test）
 // 而非运行时 API。

@@ -128,8 +128,7 @@ export const DEFAULT_OUTCOME_LIMIT = 5;
 /** 基线侧连跑次数（噪声样本）。k<2 算不出 std ⇒ 写 null。成本 ≈ k× 基线子集耗时（实测 <5 秒/次）。 */
 export const NOISE_RUNS = 3;
 
-// ── 纯计算（可单测，不碰外部世界）────────────────────────────────────────
-
+// 纯计算（可单测，不碰外部世界）
 export function sha256Buf(buf) {
   return `sha256:${createHash('sha256').update(buf).digest('hex')}`;
 }
@@ -186,8 +185,7 @@ export function isMeasurableEntry(entry) {
   return { ok: true };
 }
 
-// ── 真实跑测试的 runner（可整体注入替换）─────────────────────────────────
-
+// 真实跑测试的 runner（可整体注入替换）
 /**
  * 在 repoRoot 跑 `node --test --test-reporter=tap <files>`。
  *
@@ -234,7 +232,7 @@ export function nodeTestRunner({ repoRoot, files, timeoutMs = DEFAULT_RUN_TIMEOU
   });
 }
 
-// ── 依赖可达性探测（护栏 3 的新判据，2026-10-09）──────────────────────────
+// 依赖可达性探测（护栏 3 的新判据，2026-10-09）
 //
 // 旧判据是 `exists(repoRoot/node_modules)` —— 仓库级一刀切。对本仓这种
 // **零依赖插件集**（根 package.json 的 dependencies/devDependencies 都是空对象，
@@ -379,8 +377,7 @@ export async function collectTestDependencies({
   return { ok: missing.length === 0 && unreadable.length === 0, missing, unreadable, scanned: seen.size, truncated };
 }
 
-// ── 工厂 ──────────────────────────────────────────────────────────────────
-
+// 工厂
 /**
  * @param {object} ctx  cordis 上下文（`ctx.get('agint.evolution')`，调用时取、不缓存）
  * @param {object} [opts]
@@ -641,7 +638,7 @@ export function createOutcomeMeasurer(ctx, opts = {}) {
         return fail(MEASURE_STATUS.CONCURRENT_WRITE, { changedPath });
       }
 
-      // ── 从这里起有硬副作用：finally 必须把候选态换回去 ──
+      // 从这里起有硬副作用：finally 必须把候选态换回去
       // 基线侧连跑 kNoise 次取噪声样本（A 包）：同一基线态、不额外换文件。
       // 第 1 次是正式基线（失败 ⇒ 整条拒测，与旧行为一致）；
       // 第 2 次起任一失败 ⇒ 噪声样本不齐 ⇒ baselineNoiseStd=null，测量照落（不编数也不毁测量）。

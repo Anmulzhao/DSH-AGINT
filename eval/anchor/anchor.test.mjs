@@ -32,7 +32,6 @@ function assertNoData(rate, reasonRe) {
   assert.match(rate.reason, reasonRe);
 }
 
-// ── 枚举单一真源 ───────────────────────────────────────────────────────────
 test('✅ 枚举复用 scenario-tier.mjs，外部权威是其子集', () => {
   assert.deepEqual([...LABEL_AUTHORITY_VALUES], ['UNSET', 'SILVER', 'GOLD', 'HELDOUT']);
   for (const a of EXTERNAL_LABEL_AUTHORITIES) assert.ok(LABEL_AUTHORITY_VALUES.includes(a));
@@ -47,7 +46,6 @@ test('✅ isExternalFrozen 只认 GOLD/HELDOUT + 合法 frozenLabel', () => {
   assert.equal(isExternalFrozen(null), false);
 });
 
-// ── 三态纪律 ───────────────────────────────────────────────────────────────
 test('⛔ 0 样本 ⇒ 一致率无数据，绝不返回 0', () => {
   const r = computeConsistency([]);
   assert.equal(r.verdict, 'NOT_EVALUATED');
@@ -85,7 +83,6 @@ test('⛔ labelAuthority 列缺失 ≠ 真 0；非法枚举不静默丢弃', () 
   assertNoData(r.rate, /NO_EXTERNAL_FROZEN_LABELS/);
 });
 
-// ── 一致率与误放/误杀 ──────────────────────────────────────────────────────
 test('✅ 全一致 ⇒ 一致率 1，无误放误杀', () => {
   const r = computeConsistency([
     s('a'), s('b'), s('c', { frozenLabel: 'REJECT', compositeScore: null }),
@@ -116,7 +113,6 @@ test('✅ decisionOf：0 是合法有限分数判 PASS，null/NaN 判 REJECT', (
   assert.equal(decisionOf({ compositeScore: Number.NaN }), 'REJECT');
 });
 
-// ── 分组 ───────────────────────────────────────────────────────────────────
 test('✅ groupByKind 把缺 kind 归 UNSPECIFIED，不丢样本', () => {
   const g = groupByKind([s('a'), { id: 'b' }, s('c', { kind: 'evolve' })]);
   assert.equal(g.curriculum.length, 1);
@@ -131,7 +127,6 @@ test('⛔ 分组样本不足 ⇒ 该组不出一致率（不许 1 条报 100%）
   assert.equal(r.byKind.curriculum.value, 1);
 });
 
-// ── 回归探测 ───────────────────────────────────────────────────────────────
 test('✅ 一致率下降超过 2% ⇒ 告警；恰好等于阈值不告警', () => {
   const rows = [s('a'), s('b', { frozenLabel: 'REJECT', compositeScore: 0.9 })]; // 0.5
   const r = computeConsistency(rows, { previousRate: 0.55 });

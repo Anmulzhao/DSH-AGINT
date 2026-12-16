@@ -20,8 +20,6 @@ import * as plugin from '../lib/index.js';
 import * as fitness from '../lib/fitness.js';
 import * as states from '../lib/states.js';
 
-// ── Case 1: FROZEN 11-stage enum ─────────────────────────────────────
-
 test('FROZEN 11-stage enum StageSchema', () => {
   const expected = [
     'PENDING_REVIEW', 'REJECTED', 'NEW', 'OBSERVING', 'PROMOTING',
@@ -46,8 +44,6 @@ test('FROZEN 11-stage enum StageSchema', () => {
   assert.equal(schema.isTerminalStage('PENDING_REVIEW'), false);
 });
 
-// ── Case 2: 4 张数据表 + LIMITS 守门（设计稿 §二.2） ────────────────────
-
 test('storage 4 tables + LIMITS 100/500/500/50', () => {
   assert.equal(storage.spec.name, 'agint_population');
   assert.equal(storage.spec.version, 1);
@@ -70,8 +66,6 @@ test('storage 4 tables + LIMITS 100/500/500/50', () => {
   const w4 = storage.checkLimit('generation_log', 51);
   assert.ok(w4 && w4.limit === 50);
 });
-
-// ── Case 3: FROZEN schema 校验（Variant / FitnessHistory / TrafficLog / GenerationLog） ──
 
 test('FROZEN schemas: Variant / FitnessHistory / TrafficLog / GenerationLog', () => {
   const baseVariant = {
@@ -136,8 +130,6 @@ test('FROZEN schemas: Variant / FitnessHistory / TrafficLog / GenerationLog', ()
   assert.equal(schema.GenerationLogSchema.safeParse(baseGen).success, true);
 });
 
-// ── Case 4: storage domain spec shape ─────────────────────────────────
-
 test('storage domain spec: 4 tables + version=1 + domain name', () => {
   assert.equal(storage.spec.name, 'agint_population');
   assert.equal(storage.spec.version, 1);
@@ -164,8 +156,6 @@ test('storage domain spec: 4 tables + version=1 + domain name', () => {
   const unpacked = storage.unpackVariant(v);
   assert.equal(unpacked.variant_id, 'v-test');
 });
-
-// ── Case 5: 模块 entry / inject / name 导出 + plugin 自洽 ─────────────
 
 test('plugin 模块 entry / inject / name + 依赖图自洽', () => {
   // 1. 模块入口

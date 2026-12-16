@@ -55,7 +55,6 @@ function apply(ctx) {
     return;
   }
 
-  // ── abtest_list_tests ────────────────────────────────────────────────────
   ctx.tools.register(defineTool({
     name: 'abtest_list_tests',
     description:
@@ -95,7 +94,6 @@ function apply(ctx) {
     },
   }));
 
-  // ── abtest_report ────────────────────────────────────────────────────────
   ctx.tools.register(defineTool({
     name: 'abtest_report',
     description:
@@ -131,7 +129,6 @@ function apply(ctx) {
     },
   }));
 
-  // ── abtest_start ─────────────────────────────────────────────────────────
   ctx.tools.register(defineTool({
     name: 'abtest_start',
     description:

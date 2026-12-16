@@ -28,8 +28,7 @@ import { ProviderRegistry } from '../lib/registry.js';
 import { MemoryManager, classifyErrorType, withTimeout, PrefetchTimeoutError, MAX_CHECKPOINT_FAILURES } from '../lib/manager.js';
 import { isTrivialPrompt } from '../lib/trivial.js';
 
-// ── 导出契约 ─────────────────────────────────────────────────────────────
-
+// 导出契约
 test('导出契约：name / inject / apply / ConfigSchema', () => {
   assert.equal(plugin.name, 'agint-memory-provider');
   // 硬依赖：自己的存储域 + agint.memory（封装为 builtin）+ tools（阶段 2 工具注册）；
@@ -62,8 +61,7 @@ test('§8.2 运行时可配置子集与设计稿一致', () => {
   ]);
 });
 
-// ── FROZEN schema / LIMITS（设计稿 §4）───────────────────────────────────
-
+// FROZEN schema / LIMITS（设计稿 §4）
 test('LIMITS：provider_config 20 / activation 1000 / fallback 5000 / checkpoint 500 / audit 1000', () => {
   assert.equal(storage.LIMITS.PROVIDER_CONFIG, 20);
   assert.equal(storage.LIMITS.ACTIVATION_LOG, 1000);
@@ -177,8 +175,7 @@ test('pack 拒绝非法枚举（FROZEN 生效）', () => {
   assert.throws(() => storage.packAudit({ actor: '', action: 'a', targetType: 't', targetId: 'i' }));
 });
 
-// ── ExternalProvider 契约（设计稿 §5.1）──────────────────────────────────
-
+// ExternalProvider 契约（设计稿 §5.1）
 test('ExternalProvider：未 override 的必须方法抛 not implemented', async () => {
   const bare = new ExternalProvider();
   assert.throws(() => bare.name, /not implemented/);
@@ -270,8 +267,7 @@ test('validateProvider：同一性比较能识破「继承 stub 却声称已实�
   assert.ok(r.missing.includes('getToolSchemas'));
 });
 
-// ── ProviderRegistry（设计稿 §3.1 [2]）───────────────────────────────────
-
+// ProviderRegistry（设计稿 §3.1 [2]）
 test('ProviderRegistry：注册 / 查询 / 列出，builtin 排首位', () => {
   const reg = new ProviderRegistry();
   const mock = new MockProvider();
@@ -327,8 +323,7 @@ test('ProviderRegistry.describe：isAvailable 抛错不污染整个列表（§9.
   assert.equal(d.find((x) => x.name === 'mock').available, true);
 });
 
-// ── 琐碎输入过滤（设计稿 §7 + §14.2 中文待验证项）────────────────────────
-
+// 琐碎输入过滤（设计稿 §7 + §14.2 中文待验证项）
 test('isTrivialPrompt：正例（中英文确认/问候/推进/致谢 + 斜杠命令 + 空）', () => {
   const positives = [
     // 设计稿 §7.2 原英文集合
@@ -384,8 +379,7 @@ test('isTrivialPrompt：非字符串输入不抛错', () => {
   assert.equal(isTrivialPrompt({}), false);
 });
 
-// ── BuiltinProvider（设计稿 §5.2 + 三处纠正）─────────────────────────────
-
+// BuiltinProvider（设计稿 §5.2 + 三处纠正）
 /** 最小 agint.memory 替身：只实现被 BuiltinProvider 用到的方法 */
 function fakeMemory(rows = []) {
   return {
@@ -534,8 +528,7 @@ test('formatMemories：`• [type/level] content` 形态（与 memory_search ren
   );
 });
 
-// ── MemoryManager（设计稿 §3.1）──────────────────────────────────────────
-
+// MemoryManager（设计稿 §3.1）
 function harness(opts = {}) {
   const reg = new ProviderRegistry();
   const mem = fakeMemory(sampleRows());
@@ -694,8 +687,7 @@ test('MemoryManager.deactivate：builtin 激活时调用是幂等的', async () 
   assert.equal(r.activeProvider, 'builtin');
 });
 
-// ── 召回阶段（§3.1 [5] / §7.3）───────────────────────────────────────────
-
+// 召回阶段（§3.1 [5] / §7.3）
 test('beginTurn：正常输入触发 prefetch 并返回召回指示器', async () => {
   const h = harness();
   await h.manager.start('s1', {});
@@ -839,8 +831,7 @@ test('getRecallStatus：返回最近一次召回状态（确定性指示器）',
   assert.equal(h.manager.getRecallStatus().count, 1);
 });
 
-// ── 同步阶段（§3.1 [5]）──────────────────────────────────────────────────
-
+// 同步阶段（§3.1 [5]）
 test('endTurn：调用 provider.syncTurn 并传 messages', async () => {
   const h = harness();
   await h.manager.activate('mock', { sessionId: 's1' });
@@ -873,8 +864,7 @@ test('endTurn：sync_turn_enabled=false 时跳过', async () => {
   assert.equal(h.mock.callsTo('syncTurn').length, 0);
 });
 
-// ── 会话边界（§3.1 [7] / §5.1）───────────────────────────────────────────
-
+// 会话边界（§3.1 [7] / §5.1）
 test('onSessionSwitch / onSessionEnd：转发到 provider 且轮次归零', async () => {
   const h = harness();
   await h.manager.activate('mock', { sessionId: 's1' });
@@ -922,8 +912,7 @@ test('shutdown：provider.shutdown 抛错不阻断关闭流程', async () => {
   assert.equal(h.manager.getActiveProviderName(), 'builtin');
 });
 
-// ── 阶段 2：运行时降级（§3.1 [6] / §12.2）────────────────────────────────
-
+// 阶段 2：运行时降级（§3.1 [6] / §12.2）
 test('阶段 2 编排：activate 外部 provider 成功后自动注册其工具（§3.3 [2]）', async () => {
   const h = harness();
   await h.manager.activate('mock', { sessionId: 's1' });
@@ -1089,8 +1078,7 @@ test('阶段 2 withTimeout：正常完成不受影响；超时拒绝并带 Prefe
   assert.equal(await noTimeout, 'raw');
 });
 
-// ── 阶段 2：pre_compress 检查点（§3.2 / §9.1 L5 fail-closed）─────────────
-
+// 阶段 2：pre_compress 检查点（§3.2 / §9.1 L5 fail-closed）
 test('阶段 2 检查点：apiVersion=2 失败 → fail-closed 中止压缩 + 记 failed 检查点', async () => {
   const h = harness({ mockConfig: { failPreCompress: true, apiVersion: 2 } });
   await h.manager.activate('mock', { sessionId: 's1' });
@@ -1151,8 +1139,7 @@ test('阶段 2 检查点：防死锁（§13.2）——连续失败达上限后�
   assert.equal(r.deadlockGuard, true);
 });
 
-// ── 阶段 2：provider 工具暴露（§3.3）────────────────────────────────────
-
+// 阶段 2：provider 工具暴露（§3.3）
 test('阶段 2 工具暴露：注册 + 前缀 + 路由 + JSON 解析（§3.3 全链路）', async () => {
   const h = harness();
   await h.manager.activate('mock', { sessionId: 's1' });
@@ -1232,8 +1219,7 @@ test('阶段 2 工具暴露：provider.handleToolCall 失败 → 记 fallback + 
     && x.business.operation === 'handle_tool_call'));
 });
 
-// ── 阶段 2：testConnection（§5.3，配置/凭证级，无网络探活）───────────────
-
+// 阶段 2：testConnection（§5.3，配置/凭证级，无网络探活）
 test('阶段 2 testConnection：未注册 / 不可用 / 可用三分支', async () => {
   const h = harness();
   // 未注册
@@ -1257,8 +1243,7 @@ test('阶段 2 testConnection：未注册 / 不可用 / 可用三分支', async 
   assert.match(r.reason, /未做网络探活/);
 });
 
-// ── MockProvider 自身（设计稿 §11.3）─────────────────────────────────────
-
+// MockProvider 自身（设计稿 §11.3）
 test('MockProvider：调用记录 + 故障开关 + apiVersion=2（fail-closed）', async () => {
   const m = new MockProvider();
   assert.equal(m.name, 'mock');
@@ -1324,8 +1309,7 @@ test('MockProvider：延迟注入 + apiVersion=1（best-effort）可配', async 
   assert.ok(Date.now() - t0 >= 25, '延迟应生效');
 });
 
-// ── §9.3 自我评估禁止 ────────────────────────────────────────────────────
-
+// §9.3 自我评估禁止
 test('§9.3 自我评估禁止：自动降级/恢复只改运行时激活态，从不改配置', async () => {
   const h = harness({ config: { max_consecutive_failures: 3 } });
   await h.manager.start('s1', {});
@@ -1351,8 +1335,7 @@ test('§9.3 自我评估禁止：自动降级/恢复只改运行时激活态，�
   assert.equal(JSON.stringify(h.cfg), cfgBefore, '恢复后配置仍不得被修改');
 });
 
-// ── 阶段 3：定期健康检查（§12.3）────────────────────────────────────────
-
+// 阶段 3：定期健康检查（§12.3）
 test('runHealthCheck：巡检全部已注册 provider，逐条落 health_checks', async () => {
   const h = harness();
   const r = await h.manager.runHealthCheck({ trigger: 'cron' });
@@ -1445,8 +1428,7 @@ test('runHealthCheck：只查指定 provider / 排除 builtin 时记 skipped', a
   assert.equal(r2.results[0].providerName, 'mock');
 });
 
-// ── 阶段 3：示例外部 provider（FileProvider）────────────────────────────
-
+// 阶段 3：示例外部 provider（FileProvider）
 test('示例 FileProvider：通过实现完整性校验，可注册/激活/召回/同步/探活', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agint-mp-file-'));
   try {

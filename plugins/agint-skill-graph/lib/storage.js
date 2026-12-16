@@ -15,8 +15,6 @@ import { z } from 'zod';
 
 import { DOMAIN_NAME, SCHEMA_VERSION, UsageStatsSchema, SkillEdgeSchema, GraphMetaSchema } from './schema.js';
 
-// ── storage entry schema（业务字段 + storage metadata）───────────────────
-
 export const usageStatsEntrySchema = UsageStatsSchema.extend({
   id: z.string().min(1),
   kind: z.literal('usage_stats'),
@@ -47,8 +45,6 @@ export const spec = defineDomain({
 
 export const META_ID = 'graph_meta';
 
-// ── 上限检查（超限 warn 不 prune）────────────────────────────────────────
-
 const TABLE_TO_LIMIT_KEY = {
   usage_stats: 'usage_stats',
   skill_edges: 'skill_edges',
@@ -63,8 +59,6 @@ export function checkLimit(table, count, limits) {
   return null;
 }
 
-// ── 工具函数 ─────────────────────────────────────────────────────────────
-
 export function nowIso() {
   return new Date().toISOString();
 }
@@ -78,8 +72,6 @@ export function isoWeek(date = new Date()) {
   const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
-
-// ── pack：业务字段 → storage record（补 metadata）────────────────────────
 
 export function packUsageStats(business, existing) {
   const now = nowIso();

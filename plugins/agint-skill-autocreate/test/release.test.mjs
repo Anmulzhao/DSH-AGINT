@@ -14,7 +14,7 @@ import { weekKey, matchSkillCall, humanApprovalActive, buildPolicyInput } from '
 import { packCandidate } from '../lib/storage.js';
 import { DEFAULT_CONFIG } from '../lib/schema.js';
 
-// ── 内存版 storage domain ─────────────────────────────────────────────────
+// 内存版 storage domain
 function fakeTable() {
   const m = new Map();
   return {
@@ -46,7 +46,7 @@ function mockCtx(services = {}) {
   };
 }
 
-// ── fixture ────────────────────────────────────────────────────────────────
+// fixture
 function skillDraft(name = 'batch-frontmatter') {
   return {
     name,
@@ -307,8 +307,7 @@ test('发布成功时：release 记录 + evolution.addSuccess + staging 清理',
   assert.equal(releases[0].status, 'OBSERVING');
 });
 
-// ── 观察期 observe 四分支 ─────────────────────────────────────────────────
-
+// 观察期 observe 四分支
 const DAY = 86400000;
 function daysAgoIso(n) { return new Date(Date.now() - n * DAY).toISOString(); }
 
@@ -401,8 +400,7 @@ test('observe：窗满不达标但有零星使用 → 展期一次', async () =>
   assert.ok(Date.parse(releases[0].observationEndAt) > Date.now(), 'observationEndAt 已展期到未来');
 });
 
-// ── B4 形状 A：skill-identity 修复提案（2026-10-03）────────────────────────
-
+// B4 形状 A：skill-identity 修复提案（2026-10-03）
 const BAD_NAME = 'pwsh-pwsh-pwsh-pwsh'; // rule 2 连续重复 token，必挂 identity 门
 
 test('observe：坏名无提案 → 写修复提案、不直接回滚；再跑一轮 = 宽限等待', async () => {
@@ -487,7 +485,7 @@ test('stats：含 releases 汇总 + sprint 17-llm-verdict', async () => {
   assert.equal(s.llmBudget.used, 0);
 });
 
-// ── B4（2026-09-13）：policy 门 veto 模式 + buildPolicyInput 适配器覆盖 ──────
+// B4（2026-09-13）：policy 门 veto 模式 + buildPolicyInput 适配器覆盖
 const policyPendingReview = { decide: async () => ({ kind: 'PENDING_REVIEW', score: 0.5, policyId: 'p1', reason: '需人工确认' }) };
 
 test('B4 门 3 veto 模式：PENDING_REVIEW 放行（闭环不再卡死）', async () => {
@@ -553,7 +551,7 @@ test('B4 buildPolicyInput：policyInput.dimensions 为空 → 仍走兜底', () 
   assert.ok(out[0].dimensions.length >= 4, '空 dimensions 应触发兜底合成');
 });
 
-// ── proposal 终态同步（2026-11-19，工作包②：僵尸账本根因修）─────────────
+// proposal 终态同步（2026-11-19，工作包②：僵尸账本根因修）
 // 候选进终态（REJECTED / ROLLED_BACK）时，proposals 表对应行必须同步终态，
 // 否则永久停在 QUEUED_FOR_RELEASE ⇒ 面板假积压（生产 124 条僵尸行的成因）。
 // 同步是旁路：失败只留审计，不改主结果（补线三纪律）。

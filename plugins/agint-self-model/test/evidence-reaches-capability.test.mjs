@@ -17,7 +17,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// ── 被测纯函数（真身，不是复刻）────────────────────────────────────────────
 import { classifyStatus, recomputeCapabilities, SUCCESS_THRESHOLD, FAILURE_THRESHOLD }
   from '../lib/capability.js';
 

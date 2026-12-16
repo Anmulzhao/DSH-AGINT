@@ -105,7 +105,7 @@ function apply(ctx, config) {
     return merged;
   };
 
-  // ── 事件发布（软依赖 event-bus，降级不抛）──────────────────────────────
+  // 事件发布（软依赖 event-bus，降级不抛）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -118,7 +118,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── agint-diagnosis 软依赖（[4] 轨道 A）────────────────────────────────
+  // agint-diagnosis 软依赖（[4] 轨道 A）
   //
   // 仅当 diagnosis 服务暴露 `classify(trajectory)` 时轨道 A 才可用。
   // 现状（agint-diagnosis v0.6.0）：只暴露 annotate/counterfactual，且都要求
@@ -132,7 +132,7 @@ function apply(ctx, config) {
     return { classify: (trajectory) => d.classify(trajectory) };
   }
 
-  // ── LLM 每日预算（2026-09-18 LLM 接入方案 §9）──────────────────────────
+  // LLM 每日预算（2026-09-18 LLM 接入方案 §9）
   // 计数落盘复用 audit_log 的 `llm_judge_called` 条数：进程重启后能从审计恢复
   // 当天已用量，不会因为重启把预算刷满。**不新增 storage 表**——该域有
   // schemaVersion，加表要面对存量记录兼容（09-18 刚在 invalidRecords 上踩过一次）。
@@ -145,7 +145,7 @@ function apply(ctx, config) {
     },
   });
 
-  // ── audit（唯一自动滚动清理的表：>1000 条删最旧）───────────────────────
+  // audit（唯一自动滚动清理的表：>1000 条删最旧）
   async function audit(entry) {
     const t = await table('audit_log');
     const record = packAudit(entry);
@@ -173,14 +173,14 @@ function apply(ctx, config) {
       : (key) => Promise.reject(new Error('audit_log prune: table API has no del'));
   }
 
-  // ── 读 tool-stats JSONL（设计稿 §10.1：读文件，不重复采集）─────────────
+  // 读 tool-stats JSONL（设计稿 §10.1：读文件，不重复采集）
   // Phase 1：实现下移到 lib/session-source.js（共享，防本文件与适配层漂移）。
   // 仍保留本闭包签名——release-manager 依赖注入用的就是这个零参函数。
   async function readToolStatsRecords() {
     return readToolStatsShared(effectiveConfig().jsonlPath);
   }
 
-  // ── pattern 回链对账（2026-10-18）───────────────────────────────────────
+  // pattern 回链对账（2026-10-18）
   //
   // 病：候选走到终态时没人清回链。候选生成守门是
   // `if (stored.linkedCandidateId) continue;`（见本文件候选生成段），而**只有
@@ -270,7 +270,7 @@ function apply(ctx, config) {
     return { scanned: tp.size, fixed: fixed.length, items: fixed };
   }
 
-  // ── 核心流程：检测 → 候选生成（§3.1 [2]-[5]）──────────────────────────
+  // 核心流程：检测 → 候选生成（§3.1 [2]-[5]）
   async function detect(args = {}) {
     const c = effectiveConfig();
     if (args.force !== true && paused) {
@@ -289,7 +289,7 @@ function apply(ctx, config) {
     }
 
     const windowHours = args.windowHours ?? c.aggregate_window_hours;
-    // ── Phase 1：数据源切换（2026-09-17 分治架构设计 §4 Pipe A）──────────
+    // Phase 1：数据源切换（2026-09-17 分治架构设计 §4 Pipe A）
     // 默认 'session' = 直读会话日志（含 turn/step/args），不再依赖 04:30 回填。
     // 可用 args.source 或运行时配置 session_source 回滚到 tool_stats。
     const sourceMode = args.source ?? c.session_source ?? 'session';
@@ -364,7 +364,7 @@ function apply(ctx, config) {
       }
     }
 
-    // ── 成功率门拦下的模式（2026-09-13）──────────────────────────────────
+    // 成功率门拦下的模式（2026-09-13）
     // 照常入库、照常留痕，但**不**发 pattern-detected、**不**生成候选。
     // 稳定失败的模式恰恰是最该被看见的（说明有工具或流程坏了），只是不该
     // 被固化成技能——所以走审计而不是静默丢弃，供周复盘/人工复核扫。
@@ -389,7 +389,7 @@ function apply(ctx, config) {
       });
     }
 
-    // ── A1 特异性门拦下的模式（2026-09-18）──────────────────────────────
+    // A1 特异性门拦下的模式（2026-09-18）
     // 与成功率门同构：照常入库、照常留痕，但不发 pattern-detected、不成候选。
     // 留痕的意义：能回答「今天有多少重复行为是纯脚手架」。这个数若长期很高，
     // 说明任务切分粒度太粗（该按语义边界切），而不是门太严。
@@ -413,7 +413,7 @@ function apply(ctx, config) {
       });
     }
 
-    // ── 信息量门拦下的模式（提案 2f5c70ce）──────────────────────────────
+    // 信息量门拦下的模式（提案 2f5c70ce）
     // 与特异性门同构：照常入库、照常留痕，但不发 pattern-detected、不成候选。
     // 留痕意义：能回答"过了 A1 却仍零信息的模式有多少"——这个数高说明
     // 检测层参数签名采集有缺口（工具调用没带参数），而非门太严。
@@ -484,7 +484,7 @@ function apply(ctx, config) {
     let standardizableReject = 0;
     let standardizableUncertain = 0;
     const candidateIds = [];
-    // ── Phase 2：本地语义窗口加载器（2026-09-17 分治架构设计 §5.2）─────────
+    // Phase 2：本地语义窗口加载器（2026-09-17 分治架构设计 §5.2）
     // 用 pattern 的 sampleAnchor 回查会话日志，抽「为什么 / 坑」喂给提案器。
     // 零 LLM：dream 的 Deep/LLM 通路至今 promoted=0，不押注未验证路径。
     // 带会话级缓存（同一会话的多个 pattern 只解压一次）。
@@ -497,7 +497,7 @@ function apply(ctx, config) {
       : null;
     let semanticFilled = 0;   // 本次有多少候选拿到了非空语义段
 
-    // ── LLM 接入（2026-09-18《LLM 接入 autocreate 方案》§1.3/§4/§5）───────
+    // LLM 接入（2026-09-18《LLM 接入 autocreate 方案》§1.3/§4/§5）
     // 两个接入点：判定闸门（轨道 C）+ 提案生成。
     // ⚠️ `c` 恒出自 ConfigSchema.parse（line 69），schema 默认即生效值
     // （judge=primary / authoring=on，出厂即开）——此处 `??` 是防御性兜底，
@@ -604,7 +604,7 @@ function apply(ctx, config) {
         modelScopeEnabled: c.model_scope_enabled !== false,
       });
 
-      // ── LLM 撰写被本地校验打回（方案 §5.2）──────────────────────────────
+      // LLM 撰写被本地校验打回（方案 §5.2）
       // **整条丢弃** LlmAuthoring（不是只丢名字、保留描述——半信半疑的混合产出
       // 更难解释），回落现行为，并留痕到人可读产物。
       if (reasonOut.llmAuthoringRejected) {
@@ -688,7 +688,7 @@ function apply(ctx, config) {
         });
       }
 
-      // ── 语义窗口加载上提（2026-09-18 方案 §1.3）────────────────────────
+      // 语义窗口加载上提（2026-09-18 方案 §1.3）
       // 原实现在提案侧（判定之后）才加载，判定侧拿不到语义证据。上提后两个
       // 接入点共享同一次读取，不会出现「判定说没价值、撰写却写得有模有样」。
       // 预判「这次要不要窗口」：LLM 判定需要它，或后续会走候选生成 —— 两者都
@@ -698,7 +698,7 @@ function apply(ctx, config) {
       const needWindow = judgeMode !== 'off' || needWindowForProposal;
       const winCtx = needWindow ? await loadWindowCtx(stored) : EMPTY_WINDOW_CTX;
 
-      // ── 轨道 C 的输入：LLM 判定（接入点 1，方案 §4）────────────────────
+      // 轨道 C 的输入：LLM 判定（接入点 1，方案 §4）
       // 只在**过了 5 条硬否决之后**才调 —— 那五条是结构性事实，零成本判得准，
       // 让 LLM 重判等于每条 pattern 白付一次调用（方案 §9「预算只花在过门槛的
       // 模式上」）。预筛判据与判定的硬否决**同源**（`hardVetoOf` 与 `hardVeto`
@@ -791,7 +791,7 @@ function apply(ctx, config) {
         }
       }
 
-      // ── [4] 可标准化判断（设计稿 §3.1；2026-09-09 补齐）────────────────
+      // [4] 可标准化判断（设计稿 §3.1；2026-09-09 补齐）
       // 判定结果**无论通过与否都回写 pattern**——周复盘/人工复核直接扫
       // task_patterns.standardizable 即可，不依赖审计日志。
       const verdict = judgeStandardizable(stored, {
@@ -802,7 +802,7 @@ function apply(ctx, config) {
         // 轨道 A 的输入：聚合层目前只落 successRate，不聚合 errorKind，
         // 因此恒为 null → 轨道 A 不激活（见 lib/standardizable.js 文件头）。
         failureEvidence: null,
-        // ── 轨道 C（2026-09-18）：LLM 判定结果 + 灰度档 ──
+        // 轨道 C（2026-09-18）：LLM 判定结果 + 灰度档
         llmVerdict: llmOutcome?.verdict ?? null,
         llmShadow: judgeMode === 'shadow',
         llmFailed: llmFailedReason,
@@ -858,12 +858,12 @@ function apply(ctx, config) {
         continue;
       }
 
-      // ── 候选生成守门（Sprint 14 只做：总开关 + 暂停 + 去重 + 自我指涉）──
+      // 候选生成守门（Sprint 14 只做：总开关 + 暂停 + 去重 + 自我指涉）
       if (!c.auto_create_enabled) continue;
       if (stored.linkedCandidateId) continue;      // 已有候选，不重复生成
       if (stored.status !== 'active') continue;    // dismissed 等状态不复活
 
-      // ── LLM 撰写（接入点 2，方案 §5）：独立开关，Phase C 才启用 ──────────
+      // LLM 撰写（接入点 2，方案 §5）：独立开关，Phase C 才启用
       // requires_judge=true（默认）时「判定说不要就不浪费一次撰写」；走到这里
       // verdict.standardizable 必为 true，故该条件恒成立——保留开关是为了将
       // 来允许「判定不确定但值得先写一版」的档位。
@@ -990,7 +990,7 @@ function apply(ctx, config) {
       candidateIds,
       // 回链对账结果（2026-10-18）：固定 0 与「这次真没必要修」要能分开看
       patternLinkReconcile: { scanned: linkReconcile.scanned, fixed: linkReconcile.fixed, error: linkReconcile.error ?? null },
-      // ── LLM 接入（2026-09-18）：可观测性必须够到「今天花了多少 / 挂在哪」──
+      // LLM 接入（2026-09-18）：可观测性必须够到「今天花了多少 / 挂在哪」
       // 静默失败是本行的头号杀手（K59 刚踩过），所以调用数、降级数、分歧样本数、
       // 被硬否决挡下的数、当日预算用量全部进返回值（人可读产物，不只在日志里）。
       llm: {
@@ -1004,7 +1004,7 @@ function apply(ctx, config) {
         ...(windowLoader ? windowLoader.stats() : {}),
       },
       limitWarn: limitWarn?._warn ?? null,
-      // ── 孤儿 tmp/failed 清理（2026-09-21）────────────────────────────
+      // 孤儿 tmp/failed 清理（2026-09-21）
       // 为什么挂在日聚合而不是发布流程里：发布失败是低频事件（实测 0.27~0.81%），
       // 挂在那儿可能几天不执行一次；日聚合每天必跑，是天然的兜底节拍。
       // 只清本插件自己造的（`.<name>.tmp-<ts>[.failed-<ts>]`），且带 1h TTL
@@ -1027,8 +1027,7 @@ function apply(ctx, config) {
     dismissPatternOf,
   });
 
-  // ── Service 出口（设计稿 §5.1）─────────────────────────────────────────
-
+  // Service 出口（设计稿 §5.1）
   async function listPatterns(args = {}) {
     const t = await table('task_patterns');
     let list = [...t.entries()].map(([, v]) => v);
@@ -1118,7 +1117,7 @@ function apply(ctx, config) {
     return updated;
   }
 
-  // ── T4/T5/T6/T7：评估层入口（设计稿 §5.2/§6）───────────────────────────
+  // T4/T5/T6/T7：评估层入口（设计稿 §5.2/§6）
   // 状态机：PENDING_EVAL → (Phase1) → PHASE1_PASS / REJECTED_STATIC
   //                    → (Phase2) → PHASE2_PASS / REJECTED_SANDBOX（skipped 不标 pass）
   //                    → (Phase3) → PHASE3_PASS / REJECTED_EVAL（可重试，超限转人工）
@@ -1202,7 +1201,7 @@ function apply(ctx, config) {
     const base = { ...candidate, evalResults: result.evalResults, evalAttempts: attempts + 1 };
     const reasonFor = (f) => f?.message ?? '';
 
-    // ── 状态机持久化 + 事件（§6.1/§6.2）────────────────────────────────
+    // 状态机持久化 + 事件（§6.1/§6.2）
     if (result.finalStatus === 'REJECTED_STATIC') {
       const updated = { ...base, status: 'REJECTED_STATIC', rejectionReason: reasonFor(result.blockers?.[0]) };
       await cd.put(id, updated);
@@ -1269,7 +1268,7 @@ function apply(ctx, config) {
       };
     }
 
-    // ── 评估通过：候选进入发布队列（§7.2）+ proposals 表写入 + TTL 清理兜底 ──
+    // 评估通过：候选进入发布队列（§7.2）+ proposals 表写入 + TTL 清理兜底
     // B 闭环第三断点修复（2026-09-13）：候选此前停在 PHASE3_PASS，但 releaseQueue /
     // releaseCandidate 只认 candidates 表的 QUEUED_FOR_RELEASE / BUDGET_WAIT（见
     // release-manager.js L348 守卫 / L464 过滤），PHASE3_PASS 是没人消费的死状态 →
@@ -1430,7 +1429,7 @@ function apply(ctx, config) {
         session_source: effectiveConfig().session_source,
         semantic_window_enabled: effectiveConfig().semantic_window_enabled,
         semantic_window_radius: effectiveConfig().semantic_window_radius,
-        // ── LLM 接入（2026-09-18）──────────────────────────────────────
+        // LLM 接入（2026-09-18）
         llm_judge_mode: effectiveConfig().llm_judge_mode,
         llm_authoring_mode: effectiveConfig().llm_authoring_mode,
         llm_provider: effectiveConfig().llm_provider,

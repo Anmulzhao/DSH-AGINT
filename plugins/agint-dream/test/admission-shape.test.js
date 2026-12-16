@@ -53,8 +53,6 @@ const CAND = (text, extra = {}) => ({
   ...extra,
 });
 
-// ── ① assistant 源：形态判据 ────────────────────────────────────────────
-
 test('assistant 正文里的主张句进候选（source=assistant，type 按判据定）', () => {
   const s = session({
     assistantTexts: [{ text: '所以以后修改配置前必须先跑一次 check-wiring，确认三副本一致。', time: 1 }],
@@ -106,8 +104,6 @@ test('候选来源统计：用户 / assistant / 工具错误分开计', () => {
   assert.equal(stats.sources.assistant, 1);
 });
 
-// ── ② 准入口径 ─────────────────────────────────────────────────────────
-
 test('admission=shape：单次出现的候选也能过门（复现次数不作准入）', () => {
   const scored = [CAND('所以以后改配置前必须先跑 check-wiring')];
   const gated = gateCandidates(scored, [], { admission: 'shape', maxGated: 20 });
@@ -147,8 +143,6 @@ test('去重仍然生效：与 existing 高度重合的候选不进门（形状�
   assert.equal(gated.length, 0, '与已有记忆完全同句的候选必须被去重吃掉');
 });
 
-// ── ③ 配置与回滚开关 ───────────────────────────────────────────────────
-
 test('Config 出厂默认：形态准入 + 上限 20（K51 出厂即开）', () => {
   const parsed = Config.parse({ root: '/tmp/dreams-test' });
   assert.equal(parsed.admissionMode, DEFAULTS.admissionMode);
@@ -161,8 +155,6 @@ test('回滚开关可运行时改（admissionMode 必须在 RUNTIME_CONFIG_KEYS 
   assert.ok(RUNTIME_CONFIG_KEYS.includes('admissionMode'),
     'admissionMode 不在 RUNTIME_CONFIG_KEYS ⇒ config() 改它会静默无效');
 });
-
-// ── ④ 日记可观测 ───────────────────────────────────────────────────────
 
 test('日记必须写出候选来源与准入口径（否则「候选 0 条」分不清原因）', () => {
   const md = renderDiary({

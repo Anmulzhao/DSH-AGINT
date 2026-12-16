@@ -77,8 +77,6 @@ function recorder() {
 
 const RULE = { id: 'r-test-1', tool: 'deploy', pattern: 'prod', action: 'deny', reason: '生产禁直连' };
 
-// ───────────────────────── 1. 发布侧 ─────────────────────────
-
 test('add() 发布 rules.changed，envelope 符合订阅方契约', async () => {
   const rec = recorder();
   const { rules } = makeRules(rec);
@@ -136,8 +134,6 @@ test('setEnabled() 对不存在的规则不发事件', async () => {
   assert.equal(rec.envelopes.length, 0);
 });
 
-// ───────────────────── 2. 直连红线（不得阻断业务） ─────────────────────
-
 test('红线：bus 完全缺席时，规则操作照常成功', async () => {
   const { rules } = makeRules(null);
   const rule = await rules.add(RULE);
@@ -156,8 +152,6 @@ test('红线：publish 抛错时，规则操作照常成功（只告警不冒泡
     'publish 失败必须留下告警，否则静默失败无人知晓（K64 教训）',
   );
 });
-
-// ───────────── 3. 探测形态（K63 回归防线） ─────────────
 
 test('伞键形态（agint.eventBus.publish 挂在对象上）也能发布', async () => {
   // agint-event-bus 用 spec.provides 注册的是三个**分服务名**，没有伞键；

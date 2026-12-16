@@ -53,8 +53,7 @@ export function sparkSvg(series, w, h, color) {
     + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="1.8" fill="' + color + '"/>';
 }
 
-/* ── SVG ─────────────────────────────────────────────────────────────── */
-
+// SVG
 function renderLayersSvg(model) {
   return model.layers.map((L, i) => {
     const nodes = L.nodes.map((id) => model.nodes.find((n) => n.id === id)).filter(Boolean);
@@ -162,8 +161,7 @@ export function renderSvg(model) {
     + '</svg>';
 }
 
-/* ── 视图片段 ─────────────────────────────────────────────────────────── */
-
+// 视图片段
 function renderKpis(model) {
   return model.kpis.map(([k, v, t]) => '<span class="kpi ' + (t || '') + '"><b>' + esc(String(v)) + '</b>' + esc(k) + '</span>').join('');
 }
@@ -256,8 +254,7 @@ export function renderArchFragments(model) {
   };
 }
 
-/* ── 完整页面（生成器用） ──────────────────────────────────────────────── */
-
+// 完整页面（生成器用）
 const CSS = `
 :root{--bg:#f6f8fb;--card:#fff;--line:#e3e8ef;--ink:#1c2733;--sub:#5b6879;--mute:#8a94a6;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--blue:#1d4ed8}
 *{box-sizing:border-box}

@@ -45,7 +45,7 @@ const target = argv.find((a) => !a.startsWith('--'));
 
 const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
-// ── JSON Schema 子集实现 ────────────────────────────────────────────────────
+// JSON Schema 子集实现
 /** 以 '_' 开头的键是注解（设计 §4.2.1 示例里的 _comment），不参与校验。 */
 const isAnnotation = (k) => k.startsWith('_');
 
@@ -166,7 +166,7 @@ export function computeHypothesisLock(contract) {
   });
 }
 
-// ── 设计专属语义规则（JSON Schema 表达不了的部分）────────────────────────────
+// 设计专属语义规则（JSON Schema 表达不了的部分）
 function semanticRules(contract, errors, warnings, opts = {}) {
   // R1：benchmarkSet 禁止 FROZEN（给出「为什么」，而不是干巴巴的枚举失败）
   if (contract?.evaluationPlan?.benchmarkSet === 'FROZEN') {
@@ -254,7 +254,7 @@ export function loadSchema(p = SCHEMA_PATH) {
   return JSON.parse(readFileSync(p, 'utf8'));
 }
 
-// ── 内置用例（--fixtures）───────────────────────────────────────────────────
+// 内置用例（--fixtures）
 function baseContract(overrides = {}) {
   const base = {
     contractVersion: '1.0',
@@ -430,7 +430,7 @@ function fixtures() {
       expectValid: false,
       expectRule: 'ENUM',
     },
-    // ── 防事后编造（设计 §4.2.4）：锁定值按公式重算比对 ──────────────────
+    // 防事后编造（设计 §4.2.4）：锁定值按公式重算比对
     {
       name: '19. ★ hypothesisLock 与 §4.2.4 公式一致 ⇒ 通过',
       contract: baseContract(),
@@ -498,7 +498,7 @@ function runFixtures() {
   process.exit(failures.length === 0 ? 0 : 1);
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
+// 主流程
 function main() {
   if (FIXTURES) return runFixtures();
 

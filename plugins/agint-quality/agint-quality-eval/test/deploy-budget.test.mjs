@@ -80,7 +80,6 @@ function deployEntry(offsetDays, kind = 'AUTO_DEPLOY') {
   };
 }
 
-// ─── 1) audit 形态识别 ───────────────────────────────────────────
 test('isAutoDeployEntry: recognizes all three policy audit shapes', () => {
   assert.equal(isAutoDeployEntry({ decision: 'AUTO_DEPLOY' }), true, 'decision field');
   assert.equal(isAutoDeployEntry({ scores: { policyKind: 'AUTO_DEPLOY' } }), true, 'scores.policyKind');
@@ -89,7 +88,6 @@ test('isAutoDeployEntry: recognizes all three policy audit shapes', () => {
   assert.equal(isAutoDeployEntry(null), false, 'null safe');
 });
 
-// ─── 2) 滚动窗口过滤 ─────────────────────────────────────────────
 test('countAutoDeploys: rolling 7d window excludes older deploys', async () => {
   const entries = [
     deployEntry(0), deployEntry(1), deployEntry(2), deployEntry(3), // 4 within window
@@ -106,7 +104,6 @@ test('countAutoDeploys: rolling 7d window excludes older deploys', async () => {
   assert.equal(r.degraded, null);
 });
 
-// ─── 3) 软降级 ───────────────────────────────────────────────────
 test('countAutoDeploys: degrades (not throws) when evolution unavailable', async () => {
   const r = await countAutoDeploys({ evolution: null, nowMs: NOW });
   assert.equal(r.count, 0);
@@ -122,7 +119,6 @@ test('countAutoDeploys: degrades when getLogRange throws', async () => {
   assert.match(r.degraded, /boom/);
 });
 
-// ─── 4) 未超预算 ─────────────────────────────────────────────────
 test('checkDeployBudget: under budget → forcedDecision null, no audit side effects', async () => {
   const { ctx, memoryWrites, failures } = makeCtx({
     entries: [deployEntry(1), deployEntry(2)],
@@ -139,7 +135,6 @@ test('checkDeployBudget: under budget → forcedDecision null, no audit side eff
   assert.doesNotMatch(r.reviewLine, /⚠️/);
 });
 
-// ─── 5) 超预算 ───────────────────────────────────────────────────
 test('checkDeployBudget: over budget → force PENDING_REVIEW + audit + failure_pattern', async () => {
   const { ctx, memoryWrites, failures } = makeCtx({
     entries: [deployEntry(0), deployEntry(1), deployEntry(2), deployEntry(3), deployEntry(4)],
@@ -157,7 +152,6 @@ test('checkDeployBudget: over budget → force PENDING_REVIEW + audit + failure_
   assert.match(r.reviewLine, /⚠️ 部署预算超支/);
 });
 
-// ─── 6) 幂等（R1 / T2-b 硬前置）──────────────────────────────────
 test('checkDeployBudget: idempotent — repeated calls do not accumulate count', async () => {
   const { ctx } = makeCtx({ entries: [deployEntry(1), deployEntry(2), deployEntry(3), deployEntry(4)] });
   const a = await checkDeployBudget({ ctx, nowMs: NOW });

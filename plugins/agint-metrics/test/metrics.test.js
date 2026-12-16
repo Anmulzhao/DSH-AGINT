@@ -159,7 +159,6 @@ test('computeMetrics handles sync and async source methods uniformly', async () 
   assert.equal(byKey.get('memory.avgConfidence').value, 0);
 });
 
-// ── cron 失效两维度（提案 cdf41d63，2026-11-08）──────────────────────────
 describe('cron 失效两维度', () => {
   test('两个维度分开采集，staleJobs 是并集（去重）', async () => {
     const cron = {

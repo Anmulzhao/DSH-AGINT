@@ -17,8 +17,6 @@
 
 import { z } from 'zod';
 
-// ── FROZEN enum ──────────────────────────────────────────────────────────
-
 /** 能力三态（FROZEN；D7 真实 > 讨好） */
 export const CapabilityStatusSchema = z.enum(['CAN', 'CANNOT', 'UNCERTAIN']);
 
@@ -39,8 +37,6 @@ export const UPDATE_TRIGGERS = Object.freeze([
   'weekly',
 ]);
 
-// ── FROZEN CapabilityEntry ───────────────────────────────────────────────
-
 export const CapabilityEntrySchema = z.object({
   domain: z.string().min(1),
   capability: z.string().min(1),
@@ -53,8 +49,6 @@ export const CapabilityEntrySchema = z.object({
   }),
   updatedAt: z.string(),
 });
-
-// ── FROZEN SelfModelSnapshot ─────────────────────────────────────────────
 
 export const ReasoningAspectSchema = z.enum([
   'strategy-preference',
@@ -93,8 +87,6 @@ export const SelfModelSnapshotSchema = z.object({
   }),
 });
 
-// ── FROZEN CalibrationResult ─────────────────────────────────────────────
-
 export const CalibrationResultSchema = z.object({
   domain: z.string().min(1),
   predicted: z.number(),
@@ -103,16 +95,12 @@ export const CalibrationResultSchema = z.object({
   samples: z.number().int().min(0),
 });
 
-// ── 上限常量（设计稿 §4.2：对齐 diagnosis 200/50/50 量级）─────────────────
-
 export const LIMITS = Object.freeze({
   CAPABILITY_MAP: 200,
   REASONING_PROFILE: 100,
   RESOURCE_BASELINE: 50,
   CALIBRATION_LOG: 100,
 });
-
-// ── 校准护栏常量（设计稿 §4.6）───────────────────────────────────────────
 
 /** 校准误差红线：任一域误差 > 10% → miscalibration 告警 */
 export const CALIBRATION_ERROR_THRESHOLD = 0.10;
@@ -122,8 +110,6 @@ export const COLD_START_SAMPLES = 10;
 
 /** 滚动窗口默认 28 天 */
 export const DEFAULT_CALIBRATION_WINDOW_DAYS = 28;
-
-// ── helpers（不修改 FROZEN 契约）────────────────────────────────────────
 
 /** 校验一个对象是否是合法 CapabilityEntry；返回 boolean 而非抛错。 */
 export function isCapabilityEntry(value) {

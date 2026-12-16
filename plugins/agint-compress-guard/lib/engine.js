@@ -92,8 +92,7 @@ export class GuardEngine {
     return { ...this.configFn(), ...this.runtimeOverrides };
   }
 
-  // ── counters（单例行，增量合并）────────────────────────────────────────
-
+  // counters（单例行，增量合并）
   async bumpCounters(delta) {
     const t = await this.table('counters');
     const existing = t.get('counters') ?? emptyCounters();
@@ -112,8 +111,7 @@ export class GuardEngine {
     return merged;
   }
 
-  // ── 恢复探测（不变量 8；Hermes 跳闸 → 冷却 → 探针 → 复位）──────────────
-
+  // 恢复探测（不变量 8；Hermes 跳闸 → 冷却 → 探针 → 复位）
   /**
    * 降级满 recoveryProbeMs 后，放行一次探针级检查点写。
    * @returns {Promise<boolean>} true = 本次是探针放行（调用方应尝试完整路径）
@@ -139,8 +137,7 @@ export class GuardEngine {
     if (!this.degradedSince) this.degradedSince = now;
   }
 
-  // ── [1] raw 检查点（硬门）───────────────────────────────────────────────
-
+  // [1] raw 检查点（硬门）
   /**
    * C 档 raw 快照：委托 P1-1 runPreCompressCheckpoint（既有 fail-closed 闸门）。
    * @returns {Promise<{ok: boolean, checkpointId: string|null, reason: string|null}>}
@@ -166,8 +163,7 @@ export class GuardEngine {
     }
   }
 
-  // ── 编排入口（FROZEN Service 1：checkpoint）─────────────────────────────
-
+  // 编排入口（FROZEN Service 1：checkpoint）
   /**
    * 压缩前编排（§3.2 状态机）。**永不 throw**（不变量 3 fail-open 对调用方）。
    *
@@ -209,7 +205,7 @@ export class GuardEngine {
     let refId = input.id ?? null;
 
     try {
-      // ── [1] raw 检查点（硬门）───────────────────────────────────────────
+      // [1] raw 检查点（硬门）
       if (kind === 'host-compaction') {
         // B 档：shadowedSeqs 天然已有（「什么被换掉」的凭据，§3.2 [1]）。
         // 无否决权（事件在提交后触发）→ 没有 abort 语义。
@@ -238,7 +234,7 @@ export class GuardEngine {
         }
       }
 
-      // ── [2] 洞察提取（软降级）───────────────────────────────────────────
+      // [2] 洞察提取（软降级）
       if (status !== 'BLOCKED_CHECKPOINT' && cfg.llmExtractEnabled === false) {
         const text = input.text ?? flattenMessages(input.messages);
         if (!text || !text.trim()) {
@@ -353,8 +349,7 @@ export class GuardEngine {
     return ok;
   }
 
-  // ── FROZEN Service 2：extract（离线补录用；必须带 checkpointRef）────────
-
+  // FROZEN Service 2：extract（离线补录用；必须带 checkpointRef）
   async extract(input = {}) {
     const cfg = this.cfg();
     if (!cfg.enabled) return [];
@@ -370,8 +365,7 @@ export class GuardEngine {
     return persisted;
   }
 
-  // ── FROZEN Service 3：search ────────────────────────────────────────────
-
+  // FROZEN Service 3：search
   async search(opts = {}) {
     const limit = Math.max(1, Math.min(Number(opts.limit) || 20, 50));
     const keyword = String(opts.keyword ?? opts.query ?? '').toLowerCase().trim();
@@ -394,8 +388,7 @@ export class GuardEngine {
     return out.slice(0, limit);
   }
 
-  // ── FROZEN Service 4：recall（高层恢复，全程只读）────────────────────────
-
+  // FROZEN Service 4：recall（高层恢复，全程只读）
   async recall(opts = {}) {
     const cfg = this.cfg();
     const hits = await this.search({ ...opts, limit: opts.limit ?? 20 });
@@ -471,8 +464,7 @@ export class GuardEngine {
     return refs;
   }
 
-  // ── FROZEN Service 5：stats（周报消费）──────────────────────────────────
-
+  // FROZEN Service 5：stats（周报消费）
   async stats() {
     const counters = await this.getCounters();
     const insightsT = await this.table('insights').catch(() => null);
@@ -532,8 +524,7 @@ export class GuardEngine {
     };
   }
 
-  // ── FROZEN Service 6：setEnabled（全局熔断）─────────────────────────────
-
+  // FROZEN Service 6：setEnabled（全局熔断）
   async setEnabled(enabled) {
     const v = enabled === true;
     const t = await this.table('config');

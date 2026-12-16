@@ -51,7 +51,6 @@ export const PromptRegressionTestSchema = z.object({
  * Prompt Manifest (FROZEN 主结构)
  */
 export const PromptManifestSchema = z.object({
-  // ── FROZEN 顶层 ─────────────────────────────────────────────────
   name: z.string().regex(/^[a-z][a-z0-9-]*$/, 'name must be kebab-case'),
   version: z.string().regex(/^\d+\.\d+\.\d+$/, 'version must be semver'),
   description: z.string().min(10),
@@ -59,19 +58,16 @@ export const PromptManifestSchema = z.object({
   kind: z.enum(['system', 'user', 'tool-result', 'mixed']),
   author: z.string().default('agint'),
 
-  // ── FROZEN 变量 + 测试 ──────────────────────────────────────────
   variables: z.array(PromptVariableSchema).default([]),
   /** 老板拍板: 必须 ≥ 5 条 (Phase 4 提示集) */
   regressionTests: z.array(PromptRegressionTestSchema).min(5, 'regression tests must be ≥ 5 per Phase 4 standard'),
   /** 指向 quality-contract 的 seam 名 (Phase 5 起注入 contract) */
   contractRef: z.enum(['QualityEvaluator', 'QualityPolicy', 'QualityReporter', 'QualityLifecycle']).default('QualityReporter'),
 
-  // ── ADJUSTABLE 运行时配置 ───────────────────────────────────────
   maxTokens: z.number().int().positive().default(2048),
   modelHint: z.string().default('default'),
   tags: z.array(z.string()).default([]),
 
-  // ── 模板路径 (生成器自动写入) ────────────────────────────────────
   templatePath: z.string().optional(),
 
 }).strict();

@@ -90,7 +90,7 @@ export function buildRuntimePlan(sources, opts = {}) {
   const s = sources && typeof sources === 'object' ? sources : {};
   const sw = switchOn === null ? (s.switch?.on ?? readSwitch(env)) : switchOn === true;
 
-  // ── 处方：真实分支产出「工程承诺型」可证伪预测（G4 的真实输入）────────
+  // 处方：真实分支产出「工程承诺型」可证伪预测（G4 的真实输入）
   // ⛔ 2026-11-07 第四批解耦：此前真实处方恒 null，G4 与 G2 在信封层被绑死，
   //    导致「缺外部真值」与「缺可证伪预测」混成一条。现在 G4 读真实预测、
   //    G2 读真实锚，互不代理；锚不合格时 B1 信封仍按 ANCHOR_NOT_EXTERNAL 拒收。
@@ -107,7 +107,7 @@ export function buildRuntimePlan(sources, opts = {}) {
       ? `REAL_FALSIFIABLE_PRESCRIPTION: ${predictionInspection.reason}`
       : (s.oracle?.prescriptionCandidates?.reason ?? 'ORACLE_DOMAIN_UNAVAILABLE: 无法构造真实预测'));
 
-  // ── 锚：真实读数 or 演练合成（⛔ 合成绝不写冻结集）────────────────────
+  // 锚：真实读数 or 演练合成（⛔ 合成绝不写冻结集）
   const anchor = synthetic
     ? { ...SYNTHETIC_ANCHOR }
     : {
@@ -118,7 +118,7 @@ export function buildRuntimePlan(sources, opts = {}) {
       synthetic: false,
     };
 
-  // ── B1：信封 + 五闸 ────────────────────────────────────────────────
+  // B1：信封 + 五闸
   const envelopeResult = prescription
     ? buildPrescriptionEnvelope(prescription, anchor)
     : { ok: false, reason: prescriptionReason, writes: 0 };
@@ -134,13 +134,13 @@ export function buildRuntimePlan(sources, opts = {}) {
     vetoWindowHours,
   }, { switchOn: sw });
 
-  // ── B2：真实周样本离线回放（不落参数）────────────────────────────────
+  // B2：真实周样本离线回放（不落参数）
   const replay = buildReplay({
     samples: s.annotations?.samples ?? [],
     candidateSpec: null,
   });
 
-  // ── C2：notes-only 通道就绪度（契约已接线，独立 preset 仍未建）────────
+  // C2：notes-only 通道就绪度（契约已接线，独立 preset 仍未建）
   const judge = evaluateJudgeChannel({
     frozenLabels: s.anchor?.frozenLabels?.value ?? null,
     d1d5Approved: false,
@@ -348,8 +348,7 @@ export async function runRehearsal(sources, { rehearsalRoot = null, target = 'pr
   };
 }
 
-// ── 生产投递（第四批：fail-closed 独立分支，默认恒拒）──────────────────────
-
+// 生产投递（第四批：fail-closed 独立分支，默认恒拒）
 /** 审计台账只落 DSH_HOME 旁的独立目录，⛔ 绝不进生产 storages 或仓库。 */
 export function defaultDeliveryAuditPath(env = process.env) {
   const home = env.DSH_HOME || env.AGINT_DATA_HOME;

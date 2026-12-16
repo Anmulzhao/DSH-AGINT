@@ -52,8 +52,6 @@ function cleanup(dir) {
 // [dangling-package] —— 那是给真实代码用的检查，不该被测试 fixture 触发。
 const DANGLING_DEP = ['@deepseek-ai', 'dsh-cordis'].join('/');
 
-// ---------- dependency-audit ----------
-
 test('dependency-audit: happy path → 0 findings', async () => {
   const dir = makePluginDir({
     'package.json': JSON.stringify({
@@ -119,8 +117,6 @@ test('dependency-audit: multiple unauthorized deps across blocks → 2 blockers'
   } finally { cleanup(dir); }
 });
 
-// ---------- storage-boundary ----------
-
 test('storage-boundary: happy path (no fs write) → 0 findings', async () => {
   const dir = makePluginDir({ 'lib/foo.js': 'export function f() { return 42; }\n' });
   try {
@@ -184,8 +180,6 @@ test('storage-boundary: skips lib/checkers/ and node_modules/ (self-scan guard)'
   } finally { cleanup(dir); }
 });
 
-// ---------- env-access ----------
-
 test('env-access: allowlisted var → 0 findings', async () => {
   const dir = makePluginDir({ 'lib/env.js': 'const h = process.env.DSH_HOME;\nexport default h;\n' });
   try {
@@ -222,8 +216,6 @@ test('env-access: root index.js is scanned too', async () => {
     assert.match(findings[0].location, /index\.js:1$/);
   } finally { cleanup(dir); }
 });
-
-// ---------- contract-reference ----------
 
 test('contract-reference: clean plugin → 0 findings', async () => {
   const dir = makePluginDir({ 'lib/clean.js': "import { z } from 'zod';\nexport default z;\n" });

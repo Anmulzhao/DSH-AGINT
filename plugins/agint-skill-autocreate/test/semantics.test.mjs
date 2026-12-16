@@ -34,8 +34,7 @@ const checkLegacy = (args = {}) => checkSkillSemantics({
   cfg: { semantics_quality_gate_enabled: false, ...(args.cfg ?? {}) },
 });
 
-// ── 基线 ────────────────────────────────────────────────────────────────
-
+// 基线
 test('干净草稿 + 正常类级名 → 零 finding（关 A3 段）', () => {
   const f = checkLegacy({
     draft: draft('先读取配置，再按类级步骤执行。\n\n完成。'),
@@ -45,8 +44,7 @@ test('干净草稿 + 正常类级名 → 零 finding（关 A3 段）', () => {
   assert.equal(f.length, 0);
 });
 
-// ── 规则 2：对工具能力的负面断言（blocker）──────────────────────────────
-
+// 规则 2：对工具能力的负面断言（blocker）
 test('规则2：无版本限定的负面断言 → blocker', () => {
   const f = checkLegacy({ draft: draft('浏览器工具不能用，改用 curl 抓取。') });
   assert.ok(has(f, 'tool-capability-negative-claim'));
@@ -68,8 +66,7 @@ test('规则2：带"暂时/当前"等条件限定 → 豁免', () => {
   assert.ok(!has(f, 'tool-capability-negative-claim'));
 });
 
-// ── 规则 1：环境依赖失败但无解法（warn）─────────────────────────────────
-
+// 规则 1：环境依赖失败但无解法（warn）
 test('规则1：环境失败 + 同段无修复 → warn', () => {
   const f = checkLegacy({ draft: draft('执行时提示 command not found。') });
   assert.ok(has(f, 'env-failure-without-fix'));
@@ -81,8 +78,7 @@ test('规则1：同段给出安装步骤 → 不报（这是"踩坑+解法"，�
   assert.ok(!has(f, 'env-failure-without-fix'));
 });
 
-// ── 规则 3：瞬时错误但无应对（warn）─────────────────────────────────────
-
+// 规则 3：瞬时错误但无应对（warn）
 test('规则3：错误码 + 同段无应对 → warn', () => {
   const f = checkLegacy({ draft: draft('调用失败：Error: ENOENT\n\n流程结束。') });
   assert.ok(has(f, 'transient-error-without-handling'));
@@ -94,8 +90,7 @@ test('规则3：同段有重试 → 不报', () => {
   assert.ok(!has(f, 'transient-error-without-handling'));
 });
 
-// ── 规则 4：把失败包装成推荐流程（blocker）──────────────────────────────
-
+// 规则 4：把失败包装成推荐流程（blocker）
 test('规则4：声称最佳实践 + 成功率低于门槛 → blocker', () => {
   const f = checkLegacy({
     draft: draft('推荐做法：先清理缓存再重试。'),
@@ -124,8 +119,7 @@ test('规则4：成功率缺失 → 不报（缺数据不猜）', () => {
   assert.ok(!has(f, 'failure-dressed-as-best-practice'));
 });
 
-// ── 建议 C：候选命名类级约束（blocker，family: skill-format）────────────
-
+// 建议 C：候选命名类级约束（blocker，family: skill-format）
 test('建议C：fix- 前缀 → blocker（会话产物名）', () => {
   const f = checkLegacy({ draft: draft('正文。', 'fix-webhook-timeout') });
   const hit = byCode(f, 'skill-name-session-artifact');
@@ -152,8 +146,7 @@ test('建议C：类级名 → 通过', () => {
   assert.equal(f.filter((x) => x.family === 'skill-format').length, 0);
 });
 
-// ── 总开关 ──────────────────────────────────────────────────────────────
-
+// 总开关
 test('semantics_check_enabled:false → 全部关闭（退回旧行为）', () => {
   const f = checkSkillSemantics({
     draft: draft('浏览器工具不能用。', 'fix-something'),
@@ -168,8 +161,7 @@ test('默认（不传 cfg）→ 开启', () => {
   assert.ok(f.length > 0);
 });
 
-// ── blockersOf ──────────────────────────────────────────────────────────
-
+// blockersOf
 test('blockersOf：只取 blocker，warn 不计入', () => {
   const f = checkLegacy({
     draft: draft('浏览器工具不能用。\n\n执行时提示 command not found。'),

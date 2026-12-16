@@ -19,8 +19,7 @@ import assert from 'node:assert/strict';
 
 import { simulate, MODIFIED_STRATEGIES, COLD_START_MIN } from '../lib/counterfactual-simulator.js';
 
-// ── 构造 mock evolution + memory + 5 条 fixture 用的 failure_pattern ─────
-
+// 构造 mock evolution + memory + 5 条 fixture 用的 failure_pattern
 function makeMocks({ failures = {}, memoryHits = [] } = {}) {
   const all = Object.values(failures);
   const evolution = {
@@ -90,8 +89,7 @@ function makeTenSeedFailures() {
   return out;
 }
 
-// ── Case 1: skip-tool 正向 ──────────────────────────────────────────────
-
+// Case 1: skip-tool 正向
 test('simulate: skip-tool + TOOL_GAP → 扰动命中 successRate=1/3', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])), ...FIXTURES },
@@ -108,8 +106,7 @@ test('simulate: skip-tool + TOOL_GAP → 扰动命中 successRate=1/3', async ()
   assert.ok(r.divergentSteps.some((s) => /skip-tool/.test(s)));
 });
 
-// ── Case 2: skip-tool 反向 / UNCERTAIN 兜底 ─────────────────────────────
-
+// Case 2: skip-tool 反向 / UNCERTAIN 兜底
 test('simulate: skip-tool + UNCERTAIN 兜底走 0.3（fixture-5）', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])), ...FIXTURES },
@@ -124,8 +121,7 @@ test('simulate: skip-tool + UNCERTAIN 兜底走 0.3（fixture-5）', async () =>
   assert.ok(r.divergentSteps.some((s) => /UNCERTAIN/.test(s)));
 });
 
-// ── Case 3: use-prev-prompt 正向（PROMPT_DEFICIENCY） ────────────────────
-
+// Case 3: use-prev-prompt 正向（PROMPT_DEFICIENCY）
 test('simulate: use-prev-prompt + multi-step PROMPT trajectory → 扰动命中 successRate=1/3', async () => {
   const multiStepPromptTraj = [
     { pattern: '旧 prompt 段落 A' },
@@ -150,8 +146,7 @@ test('simulate: use-prev-prompt + multi-step PROMPT trajectory → 扰动命中 
   assert.ok(r.divergentSteps.some((s) => /originalRootCause=PROMPT_DEFICIENCY/.test(s)));
 });
 
-// ── Case 4: use-prev-prompt 反向（TOOL_GAP + 与 prompt 无关） ────────────
-
+// Case 4: use-prev-prompt 反向（TOOL_GAP + 与 prompt 无关）
 test('simulate: use-prev-prompt + TOOL_GAP → 扰动未命中 successRate=0', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])), ...FIXTURES },
@@ -167,8 +162,7 @@ test('simulate: use-prev-prompt + TOOL_GAP → 扰动未命中 successRate=0', a
   assert.ok(r.divergentSteps.some((s) => /未命中|no prev-prompt/.test(s)));
 });
 
-// ── Case 5: reorder-subtasks 正向（PLANNING_FAILURE 单步代理） ────────────
-
+// Case 5: reorder-subtasks 正向（PLANNING_FAILURE 单步代理）
 test('simulate: reorder-subtasks + PLANNING_FAILURE trajectory → 行为合理', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])), ...FIXTURES },
@@ -183,8 +177,7 @@ test('simulate: reorder-subtasks + PLANNING_FAILURE trajectory → 行为合理'
   assert.ok(r.divergentSteps.some((s) => /reorder-subtasks/.test(s)));
 });
 
-// ── Case 6: reorder-subtasks 反向（非 planning trajectory） ──────────────
-
+// Case 6: reorder-subtasks 反向（非 planning trajectory）
 test('simulate: reorder-subtasks + 非 planning trajectory → successRate=0', async () => {
   const traj = [
     { pattern: 'tool not found: x' },
@@ -204,8 +197,7 @@ test('simulate: reorder-subtasks + 非 planning trajectory → successRate=0', a
   assert.ok(r.divergentSteps.some((s) => /未命中/.test(s)));
 });
 
-// ── Case 7: cold-start 抛错 ─────────────────────────────────────────────
-
+// Case 7: cold-start 抛错
 test('simulate: cold-start throws when failure_pattern < 10', async () => {
   const { evolution, memory } = makeMocks({
     failures: { 'fix-1-toolgap': FIXTURES['fix-1-toolgap'] },
@@ -221,8 +213,7 @@ test('simulate: cold-start throws when failure_pattern < 10', async () => {
   );
 });
 
-// ── Case 8: failureId 不存在抛错 ────────────────────────────────────────
-
+// Case 8: failureId 不存在抛错
 test('simulate: failureId not found in failure_pattern throws', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])) },
@@ -238,8 +229,7 @@ test('simulate: failureId not found in failure_pattern throws', async () => {
   );
 });
 
-// ── Case 9: successRate 范围校验 ────────────────────────────────────────
-
+// Case 9: successRate 范围校验
 test('simulate: successRate ∈ [0, 1] for all 5 fixture combinations', async () => {
   for (const fix of Object.keys(FIXTURES)) {
     for (const strategy of MODIFIED_STRATEGIES) {
@@ -252,8 +242,7 @@ test('simulate: successRate ∈ [0, 1] for all 5 fixture combinations', async ()
   }
 });
 
-// ── Case 10: divergentSteps 非空 ─────────────────────────────────────────
-
+// Case 10: divergentSteps 非空
 test('simulate: divergentSteps 非空且 ≥1 元素', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])), ...FIXTURES },
@@ -266,8 +255,7 @@ test('simulate: divergentSteps 非空且 ≥1 元素', async () => {
   }
 });
 
-// ── Case 11: modifiedStrategy 非法抛错 ──────────────────────────────────
-
+// Case 11: modifiedStrategy 非法抛错
 test('simulate: modifiedStrategy not in enum throws', async () => {
   const { evolution, memory } = makeMocks({
     failures: { ...Object.fromEntries(makeTenSeedFailures().map((r) => [r.id, r])) },
@@ -278,8 +266,7 @@ test('simulate: modifiedStrategy not in enum throws', async () => {
   );
 });
 
-// ── Case 12: evolution service 缺失抛错 ─────────────────────────────────
-
+// Case 12: evolution service 缺失抛错
 test('simulate: evolution service 缺失 throws', async () => {
   await assert.rejects(
     () => simulate({ failureId: 'x', modifiedStrategy: 'skip-tool', evolution: null }),
@@ -287,8 +274,7 @@ test('simulate: evolution service 缺失 throws', async () => {
   );
 });
 
-// ── Case 13: service 层 counterfactual 已注册 ────────────────────────────
-
+// Case 13: service 层 counterfactual 已注册
 import * as plugin from '../lib/index.js';
 
 test('service counterfactual: 已注册 + 走通算法路径', async () => {
@@ -328,8 +314,7 @@ test('service counterfactual: 已注册 + 走通算法路径', async () => {
   assert.ok(result.successRate > 0, `TOOL_GAP + skip-tool 应命中，得 successRate=${result.successRate}`);
 });
 
-// ── Case 14: service 层 cold-start 抛错 ─────────────────────────────────
-
+// Case 14: service 层 cold-start 抛错
 test('service counterfactual: cold-start throws when failure_pattern < 10', async () => {
   const services = {};
   const fakeCtx = {
@@ -356,8 +341,7 @@ test('service counterfactual: cold-start throws when failure_pattern < 10', asyn
   );
 });
 
-// ── Case 15: service 层 failureId not found ──────────────────────────────
-
+// Case 15: service 层 failureId not found
 test('service counterfactual: failureId not found throws', async () => {
   const services = {};
   const fakeCtx = {
@@ -384,8 +368,7 @@ test('service counterfactual: failureId not found throws', async () => {
   );
 });
 
-// ── Case 16: 5 条 fixture 自测 successRate 矩阵 ─────────────────────────
-
+// Case 16: 5 条 fixture 自测 successRate 矩阵
 test('5 条 fixture 自测 successRate 矩阵（任务描述自测段）', async () => {
   const expected = [
     { fix: 'fix-1-toolgap', strategy: 'skip-tool', note: '期望高（扰动命中）' },

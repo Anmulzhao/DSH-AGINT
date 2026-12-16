@@ -62,7 +62,6 @@ class MockProvider extends ExternalProvider {
     return this._apiVersion;
   }
 
-  // ── 故障注入开关（测试用）──────────────────────────────────────────────
   setAvailability(v) { this._available = Boolean(v); return this; }
   setFailInitialize(v) { this._failInitialize = Boolean(v); return this; }
   setFailPrefetch(v) { this._failPrefetch = Boolean(v); return this; }
@@ -76,8 +75,6 @@ class MockProvider extends ExternalProvider {
 
   /** 按方法名筛选调用记录 */
   callsTo(method) { return this.calls.filter((c) => c[0] === method); }
-
-  // ── 接口实现 ───────────────────────────────────────────────────────────
 
   isAvailable() {
     this.calls.push(['isAvailable']);
@@ -157,8 +154,6 @@ class MockProvider extends ExternalProvider {
     this.shutdownCount += 1;
     this.initialized = false;
   }
-
-  // ── hooks ──────────────────────────────────────────────────────────────
 
   async onTurnStart(turnNumber, message, kwargs) {
     this.calls.push(['onTurnStart', turnNumber]);

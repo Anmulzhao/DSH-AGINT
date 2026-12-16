@@ -20,7 +20,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// ── 用真插件 apply()，不复刻逻辑 ─────────────────────────────────────────
 async function buildEnv({ attempts = [], failures = [], templates = [], boot } = {}) {
   const mod = await import('../lib/index.js');
 
@@ -170,8 +169,6 @@ test('软降级：curriculum 服务不可用时不得抛错', async () => {
   const r = await update({ trigger: 'dream-completed' });
   assert.ok(r && r.ok === true, 'curriculum 缺失时应软降级成功');
 });
-
-// ── 提案 409d571f：失效 attempt 必须排除，不伪装成能力不足 ──────────────────
 
 test('pull：invalidated=true 的 fail 被排除，integration 不被误判 CANNOT', async () => {
   // 10 条失效 fail（判定基础设施故障）+ 6 条真 pass ⇒ 应判 CAN

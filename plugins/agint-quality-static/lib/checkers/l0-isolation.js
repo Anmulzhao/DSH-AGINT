@@ -47,9 +47,7 @@ export const SUBCHECKS = Object.freeze({
   dependencyWhitelist: 'dependencyWhitelist',
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 外层入口：checkL0Isolation
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * l0-isolation 族总入口。扫描 pluginDir 下的 manifest.json + 源码，
@@ -90,9 +88,7 @@ export async function checkL0Isolation({ pluginDir, profile }) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ①：签名兼容 signatureCompatibility
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 签名兼容检查（设计稿 §4.4 第一项）。
@@ -204,9 +200,7 @@ export function checkSignatureCompatibility({ manifest, profile, manifestPath })
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ②：域隔离 domainIsolation
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 域隔离检查（设计稿 §4.4 第二项）。
@@ -254,9 +248,7 @@ export function checkDomainIsolation({ manifest, profile, manifestPath }) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ③：依赖白名单 dependencyWhitelist
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 依赖白名单检查（设计稿 §4.4 第三项）。
@@ -319,9 +311,7 @@ export function checkDependencyWhitelist({ pluginDir, profile }) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 工具函数
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 读取并解析 pluginDir/manifest.json；解析失败返回 null（让调用方报告 blocker）。

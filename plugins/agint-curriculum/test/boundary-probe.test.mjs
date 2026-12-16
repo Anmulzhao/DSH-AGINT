@@ -120,8 +120,6 @@ test('coolingDomains：无 lastGeneratedAt 或空列表 → 不冷却', () => {
 });
 
 
-// ── v0.1.2（2026-09-29）：CANNOT 明确能力缺口纳入待练 ───────────────────
-
 test('CANNOT 域必练（v0.1.2 激活上游：明确能力缺口）', () => {
   const snap = makeSnapshot([
     makeCapability('codegen', 'CANNOT', { lastVerifiedAt: '2026-09-07T00:00:00Z' }),
@@ -151,8 +149,6 @@ test('CANNOT 但不在模板域内 → 诚实留白进 unverifiable（C1/Q5 不�
   assert.equal(unverifiable.length, 1);
   assert.equal(unverifiable[0].domain, 'some-non-template-domain');
 });
-
-// ── v0.2.4（提案 2cac5f70 横向）：域毕业让位 ──────────────────────────────
 
 test('毕业域降权：已封顶 CANNOT 域让位给未毕业 UNCERTAIN 域', () => {
   const snap = makeSnapshot([

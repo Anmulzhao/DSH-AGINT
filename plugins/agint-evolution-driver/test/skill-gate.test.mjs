@@ -30,8 +30,7 @@ const boss = (o) => ({ addedBy: GATE_APPROVER, approvedAt: STAMP, ...o });
 const agent = (o) => ({ addedBy: 'agent', approvedAt: null, ...o });
 const yes = () => true;
 
-// ── 1. 已签核才算数 ───────────────────────────────────────────────────────
-
+// 1. 已签核才算数
 test('G1: 只有 boss 签核（addedBy + UTC 毫秒 approvedAt 两栏都对）的 case 进分母', () => {
   const doc = { cases: [
     boss({ id: 'a', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'x' }),
@@ -69,8 +68,7 @@ test('G2: 全未签核 ⇒ passRate null（上层据此记 NO_EVIDENCE，不写�
   assert.equal(out.proposedCount, 1, '待签核条数要报出来 —— 它是"槽是空的"这句话的证据');
 });
 
-// ── 2. 五类 kind 的判法 ──────────────────────────────────────────────────
-
+// 2. 五类 kind 的判法
 test('G3: body 三类（含正则），命中的方向不许反', () => {
   const text = '用 ASD 写。C:/x 不能出现。';
   const run = (c) => evalCase({ c, skillText: text, parsed: null, repoRoot: REPO, exists: yes });
@@ -108,8 +106,7 @@ test('G5: reference/path-exists 只看反引号里的仓内路径，且全部存
   assert.equal(run('`/etc/passwd` 不算'), true, '⛔ 只认 docs|wiki|eval|bin|plugins|presets 前缀，别把绝对路径喂给 fs');
 });
 
-// ── 3. 仪器故障与技能不合格分开 ──────────────────────────────────────────
-
+// 3. 仪器故障与技能不合格分开
 test('G6: case 形状不合法 ⇒ ok:false + SKILL_GATE_INVALID 前缀（不是判技能失败）', () => {
   const bad = [
     { id: null, kind: 'body/must-include', expect: 'x' },              // 缺 id
@@ -149,8 +146,7 @@ test('G7: 已签核 case 混合 ⇒ passed/failed/total 与 details 一一对应
   assert.deepEqual(out.details.map((d) => d.id), ['ok1', 'no1', 'ok2']);
 });
 
-// ── 4. runner 契约 ───────────────────────────────────────────────────────
-
+// 4. runner 契约
 test('G8: runner 认 [SKILL.md, *.cases.json] 这一对，配不成对就是仪器故障', async () => {
   const read = async (p) => {
     if (p.endsWith('.cases.json')) return JSON.stringify({ cases: [boss({ id: 'a', kind: GATE_KINDS.BODY_MUST_INCLUDE, expect: 'hit' })] });
@@ -188,8 +184,7 @@ test('G9: 读不到文件 / case JSON 不合法 ⇒ 都是仪器故障，各有�
   assert.match(r2.error, /^SKILL_GATE_CASE_UNPARSEABLE/);
 });
 
-// ── 5. frontmatter 解析器与既有 checker 等价 ────────────────────────────
-
+// 5. frontmatter 解析器与既有 checker 等价
 test('G10: 对全仓 32 个真技能，本文件的解析器与 skill-format checker 对"必填齐不齐"同判', async () => {
   const names = readdirSync(SKILL_DIR).filter((n) => existsSync(join(SKILL_DIR, n, 'SKILL.md')));
   let checked = 0;
@@ -209,8 +204,7 @@ test('G10: 对全仓 32 个真技能，本文件的解析器与 skill-format che
   assert.ok(checked >= 9, `至少该核到 agint preset 的 9 个技能（实到 ${checked}）`);
 });
 
-// ── 6. 候选槽的形状（老板签核的接口） ───────────────────────────────────
-
+// 6. 候选槽的形状（老板签核的接口）
 test('G11: 槽形状 —— 老板签的子集（四条 must-not-*）算数，其余只报数', () => {
   const dir = join(REPO, 'eval', 'skills', 'agint');
   const files = readdirSync(dir).filter((f) => f.endsWith('.cases.json'));
@@ -266,8 +260,7 @@ test('G11: 槽形状 —— 老板签的子集（四条 must-not-*）算数，�
     `至少 ${SIGNED_SLOTS_FLOOR} 个槽带着老板签的四条（实到 ${signedSlots}）—— 少于这个数说明签名被删过`);
 });
 
-// ── 7. 假阳性锁（2026-10-03 首版清单核出来的两处）─────────────────────────
-
+// 7. 假阳性锁（2026-10-03 首版清单核出来的两处）
 test('G12: 盘符类判据不把 URL 与端口读成违例（正则住在槽文件里，故按数据核）', () => {
   const dir = join(REPO, 'eval', 'skills', 'agint');
   const doc = JSON.parse(readFileSync(join(dir, 'github-push.cases.json'), 'utf8'));

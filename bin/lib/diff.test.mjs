@@ -52,8 +52,7 @@ function roundTrip(before, after) {
   return true;
 }
 
-// ── 基础形状 ────────────────────────────────────────────────────────────────
-
+// 基础形状
 test('完全相同 ⇒ 返回空串（不是「一个都没有的 hunk」）', () => {
   assert.equal(unifiedDiff('a\nb\n', 'a\nb\n', 'a/x', 'b/x'), '');
 });
@@ -99,8 +98,7 @@ test('CRLF 输入按行比对，不因 \\r 产生假差异', () => {
   assert.equal(p, '', '只有行尾符差异（\\r）不应算作内容变化');
 });
 
-// ── 往返自证（重心）────────────────────────────────────────────────────────
-
+// 往返自证（重心）
 test('往返：单行改', () => roundTrip('a\nb\nc\n', 'a\nB\nc\n'));
 test('往返：中间插入两行', () => roundTrip('a\nb\nc\n', 'a\nx\ny\nb\nc\n'));
 test('往返：中间删除两行', () => roundTrip('a\nx\ny\nb\nc\n', 'a\nb\nc\n'));
@@ -137,8 +135,7 @@ test('往返：中文与 Emoji（多字节，测按字节/按字符切分是否�
   roundTrip('中文第一行\n中文第二行\n😀😀😀\n', '中文第一行\n中文改行\n😀😀😀\n');
 });
 
-// ── 与系统工具交叉验证 ─────────────────────────────────────────────────────
-
+// 与系统工具交叉验证
 test('⛔ 与 GNU diff 交叉：生成的 diff 能被系统 diff 认可为「有变化」', () => {
   const r = spawnSync('diff', ['--version'], { encoding: 'utf8' });
   if (r.status !== 0) return; // 无 diff 命令则跳过（不假装通过）
@@ -324,8 +321,7 @@ test('⛔⭐⭐ git apply 交叉：两侧都无末尾换行 + 末行内容相同
   }
 });
 
-// ── ⛔ 校验器必须能抓到错 ──────────────────────────────────────────────────
-
+// ⛔ 校验器必须能抓到错
 test('⛔ applyReverse 对上下文不匹配的 patch 必须返回 null（不能瞎猜）', () => {
   const patch = unifiedDiff('a\nb\nc\n', 'a\nB\nc\n', 'a/x', 'b/x');
   // 喂一个与 patch 毫无关系的目标文件

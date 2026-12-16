@@ -17,7 +17,6 @@ import * as plugin from '../lib/index.js';
 import { packCandidate } from '../lib/storage.js';
 import { classifySpecificity, SCAFFOLD_TOOLS } from '../lib/detector.js';
 
-// ── mock ──────────────────────────────────────────────────────────────────
 function fakeTable() {
   const m = new Map();
   return {
@@ -106,8 +105,6 @@ async function rowOf(ctx, id) {
   return hit ? hit[1] : null;
 }
 
-// ── 门 5 行为 ──────────────────────────────────────────────────────────────
-
 test('门 5：纯脚手架候选被拒发，且落终态 REJECTED（不是 BUDGET_WAIT）', async () => {
   const h = setup();
   const cand = candidateWithTools('pwsh-pwsh-pwsh-pwsh', ['pwsh', 'read', 'edit', 'glob']);
@@ -170,8 +167,6 @@ test('门 5：release_specificity_gate_enabled=false 退回旧行为（kill-swit
   const r = await h.svc.release({ id: cand.id, manual: false });
   assert.equal(r.released, true, '关掉开关后应恢复「不做特异性复检」的旧行为');
 });
-
-// ── 回归：2026-09-18 生产里实际逃过门的序列 ────────────────────────────────
 
 test('回归：2026-09-18 实际生成的候选序列，扩黑名单后不再放行', () => {
   // 这条序列当天真的生成了候选 sc_20260918_bc0a06 并进入评估队列。

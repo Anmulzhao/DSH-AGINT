@@ -318,8 +318,7 @@ export class BudgetStore {
     return { root: this.root, readable, counts, total, status: !readable ? 'UNREADABLE' : total === 0 ? 'EMPTY' : 'OK' };
   }
 
-  // ── 人工覆盖（设计 §11：人工优先级高于自动学习）──
-
+  // 人工覆盖（设计 §11：人工优先级高于自动学习）
   async readOverrides() {
     const raw = await this.jsonOrNull(this.overridesPath);
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};

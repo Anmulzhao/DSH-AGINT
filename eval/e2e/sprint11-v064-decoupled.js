@@ -60,7 +60,6 @@ function makeV064Ctx() {
   });
 }
 
-// ─── #7 EvolutionLogBuffer ──────────────────────────────────────────
 async function step7_logBuffer(ctx) {
   const mod = await import('../../plugins/agint-evolution-memory/lib/log-buffer.js');
   const mem = { write: async () => ({ ok: true }) };
@@ -82,7 +81,6 @@ async function step7_logBuffer(ctx) {
   counts(true);
 }
 
-// ─── #9 abtest 插件 Service 契约 ────────────────────────────────────
 async function step9_abtestService(ctx) {
   abtest.apply(ctx, {});
   const ab = ctx.get('agint.abtest');
@@ -101,7 +99,6 @@ async function step9_abtestService(ctx) {
   counts(true);
 }
 
-// ─── #10 policy abtest 加权综合分 ────────────────────────────────────
 async function step10_abtestWeighted(ctx) {
   // 通过 plugin apply 取 ctx.provide('agint.qualityPolicy', { decide })
   policy.apply(ctx, {});

@@ -274,7 +274,7 @@ assert.equal(
 );
 assert.equal(gonePayload.unmappedIds.length, 2, '两个已下线 id 落未归类，不冒充活插件');
 
-// ── 15. v2 路由（0.2.0）────────────────────────────────────────────
+// 15. v2 路由（0.2.0）
 {
   const { makeStorages } = await import('./fixtures/make-storages.mjs');
   process.env.DSH_HOME = join(here, 'fixtures', 'v2-home');

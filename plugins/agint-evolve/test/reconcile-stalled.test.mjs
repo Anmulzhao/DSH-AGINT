@@ -103,7 +103,6 @@ async function withEvolve(fn, { seeds = [], jobs = [] } = {}) {
   }
 }
 
-// ── R1 该补的补上 ────────────────────────────────────────────────────
 test('R1 已批准 + immediate + 队列空 ⇒ 补排一行执行并把提案转 queued', async () => {
   await withEvolve(async ({ evolve }) => {
     const out = await evolve.reconcileStalledQueue({ limit: 3, minAgeMs: 120_000 });
@@ -115,7 +114,6 @@ test('R1 已批准 + immediate + 队列空 ⇒ 补排一行执行并把提案转
   }, { seeds: [row()] });
 });
 
-// ── R2 年龄闸：批准路径此刻可能正在入队 ──────────────────────────────
 test('R2 updatedAt 太新 ⇒ 不碰（批准路径正在入队，抢排会排出两条）', async () => {
   const now = Date.now();
   await withEvolve(async ({ evolve }) => {
@@ -126,7 +124,6 @@ test('R2 updatedAt 太新 ⇒ 不碰（批准路径正在入队，抢排会排�
   }, { seeds: [row({ updatedAt: new Date(now - 5_000).toISOString() })] });
 });
 
-// ── R3 不该补的一条都不许补 ──────────────────────────────────────────
 test('R3 manual / 有 blocker / 已有活跃 job ⇒ 全部跳过', async () => {
   const seeds = [
     row({ id: 'p-manual', execMode: 'manual' }),
@@ -148,7 +145,6 @@ test('R3 manual / 有 blocker / 已有活跃 job ⇒ 全部跳过', async () => 
   }, { seeds, jobs });
 });
 
-// ── R4 限流 ──────────────────────────────────────────────────────────
 test('R4 limit=1 ⇒ 一轮只补一条，剩下的留在下一轮', async () => {
   const seeds = [row({ id: 'p-a' }), row({ id: 'p-b' }), row({ id: 'p-c' })];
   await withEvolve(async ({ evolve }) => {

@@ -54,8 +54,7 @@ import { createHash } from 'node:crypto';
 // 同插件内 lib/ 互相 import 不构成跨插件耦合（不违反插件边界纪律）。
 import { tauFor as tauForMetric } from './prediction-scoring.js';
 
-// ── 预测来源枚举（设计 §2.4.1）─────────────────────────────────────────
-
+// 预测来源枚举（设计 §2.4.1）
 export const PREDICTION_SOURCES = Object.freeze({
   KNOWLEDGE_BASE: 'KNOWLEDGE_BASE',
   ANALOGY: 'ANALOGY',
@@ -117,8 +116,7 @@ export const DEFAULT_RULE_TABLE = Object.freeze({
   }),
 });
 
-// ── §2.4.2 预测锁定：canonical 序列化 + sha256 ──────────────────────────
-
+// §2.4.2 预测锁定：canonical 序列化 + sha256
 /** 锁摘要的算法前缀标识。 */
 export const LOCK_ALGORITHM = 'sha256';
 
@@ -260,8 +258,7 @@ export function verifyHypothesisLock({ storedLock, hypothesis, contractId, creat
   };
 }
 
-// ── §2.4.1 三级预测生成 ────────────────────────────────────────────────
-
+// §2.4.1 三级预测生成
 /**
  * L3：知识库先验。
  *

@@ -17,13 +17,11 @@ import { makeMockCtx } from '../scenarios/driver.js';
 // 仓库根目录从本文件位置推导（原先写死首台开发机的绝对路径，换机即失效）
 const AGINT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-// ── 所有 plugin imports ─────────────────────────────────────────────
 import * as qualityContract from '../../plugins/agint-quality/agint-quality-contract/lib/index.js';
 import * as qualityEval      from '../../plugins/agint-quality/agint-quality-eval/lib/index.js';
 import * as qualityPolicy    from '../../plugins/agint-quality/agint-quality-policy/lib/index.js';
 import * as qualityReport    from '../../plugins/agint-quality/agint-quality-report/lib/index.js';
 
-// ── helper: make richer mock ctx for e2e ────────────────────────────
 function makeE2ECtx() {
   const ctx = makeMockCtx();
 
@@ -79,7 +77,6 @@ function makeE2ECtx() {
   return ctx;
 }
 
-// ── main pipeline ──────────────────────────────────────────────
 async function runPipeline() {
   console.log('Sprint 4.5 端到端闭环: cron → dream → memory → metrics → evolve → eval → policy → report\n');
   const ctx = makeE2ECtx();

@@ -28,7 +28,6 @@ const hit = (r, key) => r.hits.filter((h) => h[3] === key);
 const codeHits = (r, key) => hit(r, key).filter((h) => h[4] === 'code');
 const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
 
-// ── 1. codeRoots：身份口径的纯函数级单测 ───────────────────────────
 // 判据拆成能单独验证的纯函数，才能做「故意破坏 ⇒ 变红」的对照：
 // 直接对 codeRoots 断言身份(id)与层级(top)，错误发生在哪一层一眼可见。
 {
@@ -70,7 +69,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.deepEqual(codeRoots(join(FIX, 'no-such-dir')), [], '目录不存在 ⇒ 空数组');
 }
 
-// ── 2. 嵌套子目录 lib 被扫到 ──────────────────────────────────────
 {
   const r = scanPlugins(P('nested'));
   assert.deepEqual(r.familyDirs, ['agint-mono'], 'familyDirs 只记顶层插件目录');
@@ -81,7 +79,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.deepEqual(r.errors, [], '嵌套扫描无错误');
 }
 
-// ── 3. 身份注册顺序：顶层优先，同名只留先到的 ─────────────────────
 {
   const r = scanPlugins(P('order'));
   // 顶层真身胜出
@@ -103,7 +100,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.equal(codeHits(r, 'agint.shell.svc').length, 1, '嵌套真身的边在');
 }
 
-// ── 4. 键前缀放开：可选链 + 宿主服务键 ────────────────────────────
 {
   const r = scanPlugins(P('keys'));
   assert.equal(codeHits(r, 'agint.optional.svc').length, 1, "ctx?.get?.(…) 可选链写法命中 code");
@@ -122,7 +118,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.deepEqual(r.errors, []);
 }
 
-// ── 5. 间接取服务：形参直传的薄包装 ───────────────────────────────
 {
   const r = scanPlugins(P('indirect'));
   // dep 的形参 n 直传到 ctx.get(n) ⇒ 认定为包装 ⇒ dep('agint.indirect.svc') 计 code 边。
@@ -132,7 +127,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.equal(hit(r, 'agint.indirect.svc')[0][0], 'agint-indirect', '归属正确身份');
 }
 
-// ── 6. 反向用例（K133 自证）：非包装函数的事件名不得成为服务键 ──────
 {
   const r = scanPlugins(P('eventbus'));
   // publishEvent 的形参没直传，ctx.get 取的是字面量 ⇒ 不是包装。
@@ -147,7 +141,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.equal(r.hits[0][4], 'code', '真服务键计 code 边');
 }
 
-// ── 7. 形参名不匹配的包装不算包装 ───────────────────────────────
 {
   const r = scanPlugins(P('tricky'));
   // dep 形参是 n，但 ctx.get 的实参是**字面量**，形参没直传 ⇒ dep 不是包装。
@@ -172,7 +165,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.deepEqual(r.errors, [], 'k133 夹具无错误');
 }
 
-// ── 8. 浏览器半排除：按 basename精确到文件 ───────────────────────
 {
   const r = scanPlugins(P('browser'));
   // client.js 里的 ctx 来自组件 props，取的是宿主 GUI 壳层布局服务 ⇒ 整文件skip。
@@ -185,7 +177,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.deepEqual(r.errors, []);
 }
 
-// ── 9. 注释态：kind=comment，不建 code 边 ─────────────────────────
 {
   const r = scanPlugins(P('keys'));
   const cmt = hit(r, 'agint.cmt.svc');
@@ -194,7 +185,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.equal(codeHits(r, 'agint.cmt.svc').length, 0, '注释态不建 code 边（沿用 commentMask 语义）');
 }
 
-// ── 10. 错误降级：目录不存在 ────────────────────────────────────
 {
   const r = scanPlugins(join(FIX, 'no-such-dir'));
   assert.deepEqual(r.hits, [], '命中为空');
@@ -204,7 +194,6 @@ const hasKey = (r, key) => r.hits.some((h) => h[3] === key);
   assert.ok(!('units' in r), '降级路径不返回 units（面板侧 D.scan.units??[] 已容错）');
 }
 
-// ── 11. relFile 路径规范（面板证据列直接渲染这个串） ─────────────
 {
   // 收集本文件所有夹具的命中，统一校验分隔符：绝不能出现反斜杠。
   const all = ['nested', 'order', 'fillin', 'keys', 'indirect', 'eventbus', 'tricky', 'k133', 'browser', 'skipdirs']

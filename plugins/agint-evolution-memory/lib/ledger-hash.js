@@ -90,8 +90,7 @@ export function computeEntryHash(entry) {
   return canonicalHash(prepareHashInput(projected));
 }
 
-// ── §4.3.3 批内 Merkle 树 ────────────────────────────────────────────────
-
+// §4.3.3 批内 Merkle 树
 /**
  * 校验一个摘要串的形状。
  *
@@ -176,8 +175,7 @@ export function batchOf(seq) {
   };
 }
 
-// ── §4.3.3 / §4.5 Merkle proof（Phase 1 实装项：生成 + 自校验）──────────
-
+// §4.3.3 / §4.5 Merkle proof（Phase 1 实装项：生成 + 自校验）
 /**
  * 造批内兄弟路径。
  *

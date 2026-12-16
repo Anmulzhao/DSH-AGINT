@@ -31,23 +31,8 @@ function apply(ctx) {
   }));
 
   // [2026-12-13 上下文瘦身] 摘除 population_evaluate（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'population_evaluate',
-    // description:
       // 'Run the population fitness evaluator against a candidate spec. **ASK-gated**. ' +
       // 'Full tournament scheduling is not available (deferred to Batch 2).',
-    // parameters: {
-      // spec: { type: 'object', required: true, additionalProperties: true,
-        // description: 'Candidate spec: { id, kind, payload }' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
-    // },
-    // execute(args) {
-      // return evaluate(args.spec);
-    // },
-  // }));
 }
 
 export { apply, inject, name };

@@ -40,8 +40,6 @@ async function makeRoot(spec) {
 const fmtOf = (logs, sid) => logs.find((l) => l.sessionId === sid)?.format ?? null;
 const pathOf = (logs, sid) => logs.find((l) => l.sessionId === sid)?.path ?? null;
 
-// ── 1. 发现层 ──────────────────────────────────────────────────────────────
-
 test('v4 单独存在时必须被发现，format=v4', async () => {
   const { root, warn } = await makeRoot({
     ws1: [{ sid: 'sessA', files: ['session.v4.jsonl.zstd'] }],
@@ -94,8 +92,6 @@ test('派生杂项名不压过正主（.dec.jsonl.zstd rank 低于 session.jsonl
   assert.equal(fmtOf(logs, 'sessF'), 'jsonl');
 });
 
-// ── 2. 出声（这次能拖 12 天就是因为不出声）────────────────────────────────
-
 test('会话目录里没有日志 ⇒ 返回 [] 且 warn 一条', async () => {
   const { root, warns, warn } = await makeRoot({
     ws1: [{ sid: 'sessG', files: ['notes.txt'] }],
@@ -130,8 +126,6 @@ test('不传 warn 时默认走 process.emitWarning（宿主日志能收到）', 
     process.off('warning', onWarning);
   }
 });
-
-// ── 3. 配对层（v4 的形状变化）─────────────────────────────────────────────
 
 /** v3 形状：id/isError 在 content 的 tool-result 块上 */
 const v3Events = [
@@ -176,8 +170,6 @@ test('v3 事件形状配对行为零变化（回归钉）', async () => {
   assert.equal(recs[0].latencyMs, 200);
 });
 
-// ── 4. 文本层（提案「为什么/避坑」的取数）──────────────────────────────────
-
 test('eventToText 读得出 v4 结果体文本', async () => {
   const txt = eventToText(v4Events[1]);
   assert.ok(txt, 'v4 结果体是 {type:"text"}，必须可见');
@@ -192,8 +184,6 @@ test('eventToText 对 v3 结果体仍取 tool-result 文本（回归钉）', asy
 test('eventToText 对无文本的 tool/result 如实返回 null', async () => {
   assert.equal(eventToText({ type: 'tool/result', data: { message: { content: [] } } }), null);
 });
-
-// ── 5. 纯函数表驱动 ────────────────────────────────────────────────────────
 
 test('sessionLogRank：数字版本优先，杂项殿后', () => {
   assert.ok(sessionLogRank('session.v4.jsonl.zstd') > sessionLogRank('session.v3.jsonl.zstd'));

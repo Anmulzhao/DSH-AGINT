@@ -20,8 +20,6 @@ import {
   FORMULA_VERSION, scaleHash, SCALE_SPEC, computeAestheticScore,
 } from '../lib/scoring.js';
 
-// ── 夹具 ───────────────────────────────────────────────────────────────────
-
 const NOW = new Date('2026-11-07T09:00:00+08:00');
 
 const evaluation = {
@@ -53,8 +51,6 @@ const fullCap = {
   succeeded: 0, proposals: 7,
   unavailable: [],
 };
-
-// ── ① 三态纪律 ────────────────────────────────────────────────────────────
 
 test('全有值：三态 + 课程 + 闭环计数都出现在同一行', () => {
   const s = formatCapabilityVector(fullCap);
@@ -97,8 +93,6 @@ test('null / 非对象 ⇒ 返回 null（调用方不渲染该栏）', () => {
   assert.equal(formatCapabilityVector('x'), null);
 });
 
-// ── ② AC-2 不破 ───────────────────────────────────────────────────────────
-
 test('⛔ AC-2：daily 加能力向量仍是 5 行、≤2KB（同行追加，不新增行）', () => {
   const plain = renderReport('daily', baseCtx);
   const withCap = renderReport('daily', { ...baseCtx, capability: fullCap });
@@ -131,8 +125,6 @@ test('daily 全缺席也只多加同行文本，不增行且仍 ≤2KB', () => {
   assert.ok(r.bytes <= MAX_BYTES);
   assert.match(r.text, /未采集：self-model\/curriculum\/loop/);
 });
-
-// ── ③ 硬判据：评分指纹不变 ────────────────────────────────────────────────
 
 test('⛔ 硬判据：FORMULA_VERSION=r4 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动', () => {
   assert.equal(FORMULA_VERSION, 'r4');
@@ -173,8 +165,6 @@ test('⛔ 分数文本不因能力向量而改变（加栏前后分数段逐字�
   assert.ok(b.startsWith(a), '同行追加只能追加在末尾，不能改写原有分数段');
   assert.equal(b.slice(0, a.length), a);
 });
-
-// ── ④ weekly / monthly ────────────────────────────────────────────────────
 
 test('weekly / monthly 能力向量单独成行，且在总分行之后', () => {
   for (const kind of ['weekly', 'monthly']) {

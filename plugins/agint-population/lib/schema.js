@@ -29,8 +29,6 @@
 
 import { z } from 'zod';
 
-// ── FROZEN enums ─────────────────────────────────────────────────────────
-
 /**
  * StageSchema（FROZEN，11 值枚举 — 设计稿 §六 状态机）。
  *   终态：REJECTED / FIXED / CULLED / ROLLED_BACK
@@ -86,8 +84,6 @@ export const POLICY_DECISIONS = Object.freeze(['AUTO_DEPLOY', 'PENDING_REVIEW', 
 export const TrafficReasonSchema = z.enum(['INGEST', 'PROMOTE', 'DEMOTE', 'ROLLBACK', 'FIXATE', 'CULL', 'FREEZE']);
 export const TRAFFIC_REASONS = Object.freeze(['INGEST', 'PROMOTE', 'DEMOTE', 'ROLLBACK', 'FIXATE', 'CULL', 'FREEZE']);
 
-// ── FROZEN 嵌套 schema ─────────────────────────────────────────────────────────
-
 /** ExpectedEffectSchema — Ingest 前置校验非空（含 metric + direction + window）。 */
 export const ExpectedEffectSchema = z.object({
   metric: z.string().min(1),       // 例: 'success_rate' / 'error_rate'
@@ -136,8 +132,6 @@ export const FitnessDimensionsSchema = z.object({
     M: z.number().min(0).max(1),
   }),
 });
-
-// ── FROZEN 主表 schemas（设计稿 §二.2） ─────────────────────────────────────────
 
 /**
  * VariantSchema（FROZEN）— variants 主表。
@@ -209,16 +203,12 @@ export const GenerationLogSchema = z.object({
   created_at: z.string(),
 });
 
-// ── 上限常量（设计稿 §二.2） ─────────────────────────────────────────────────────────
-
 export const LIMITS = Object.freeze({
   VARIANTS: 100,
   FITNESS_HISTORY: 500,
   TRAFFIC_LOG: 500,
   GENERATION_LOG: 50,
 });
-
-// ── helpers ─────────────────────────────────────────────────────────
 
 /** 默认配置（设计稿 §十，13 项；起步 N=3 阶段）。 */
 export const DEFAULT_CONFIG = Object.freeze({

@@ -239,7 +239,6 @@ function grepImplementation(probe, excludeDir) {
   }
 }
 
-// ── 主流程 ──
 const mdFiles = [
   pjoin(pluginDir, 'README.md'),
   pjoin(pluginDir, 'CHANGELOG.md'),

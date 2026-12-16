@@ -224,7 +224,7 @@ export function checkPlugin(pluginDir, dirName, opts = {}) {
   }
   const m = mr.value;
 
-  // ── ERROR 级：身份错误（挂载会挂到错的 id / 找不到入口）──────────────
+  // ERROR 级：身份错误（挂载会挂到错的 id / 找不到入口）
   if (typeof m.name === 'string' && m.name !== dirBase) {
     errors.push({
       plugin: dirName,
@@ -277,7 +277,7 @@ export function checkPlugin(pluginDir, dirName, opts = {}) {
     }
   }
 
-  // ── WARN 级：声明了却不存在的文件 ────────────────────────────────────
+  // WARN 级：声明了却不存在的文件
   const spec = m.spec || {};
   for (const [label, get] of DECLARED_PATH_FIELDS) {
     const rel = get(m);

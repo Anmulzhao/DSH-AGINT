@@ -85,7 +85,7 @@ function apply(ctx, config) {
     return merged;
   };
 
-  // ── W3（2026-11-03）：目标变更 → 课程重排 ───────────────────────────────
+  // W3（2026-11-03）：目标变更 → 课程重排
   //
   // WHY：课程此前是**自推**的 —— 由 boundary-probe 从 self-model 的能力缺口里挑，
   // 与老板真正在追什么目标没有任何关系。宿主的 `goal/changed` /
@@ -145,7 +145,7 @@ function apply(ctx, config) {
 
   void ready.then(() => attachGoalAlignment()).catch(() => {});
 
-  // ── 事件发布（软依赖 event-bus，降级不抛）──────────────────────────────
+  // 事件发布（软依赖 event-bus，降级不抛）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -158,7 +158,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── audit（唯一自动滚动清理的表）───────────────────────────────────────
+  // audit（唯一自动滚动清理的表）
   async function audit(entry) {
     const t = await table('audit_log');
     const record = packAudit(entry);
@@ -178,7 +178,7 @@ function apply(ctx, config) {
     return record;
   }
 
-  // ── self-model 访问（软降级：不可用 → null，probe 返回 skipped）─────────
+  // self-model 访问（软降级：不可用 → null，probe 返回 skipped）
   //
   // ⚠️ 2026-09-09 挂载前修复：agint-self-model 实际只 provide **全名子键**
   // （agint.selfModel.snapshot / .update / .calibrate / .stats / .inspectSummary），
@@ -207,7 +207,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 读取/写入难度状态 ──────────────────────────────────────────────────
+  // 读取/写入难度状态
   async function readDifficulty(domainName) {
     const t = await table('difficulty_state');
     const id = `df_${domainName}`;
@@ -251,7 +251,7 @@ function apply(ctx, config) {
       .map((d) => d.domain);
   }
 
-  // ── Service: probe（§4.3 [1]）──────────────────────────────────────────
+  // Service: probe（§4.3 [1]）
   async function probe(args = {}) {
     const c = effectiveConfig();
     if (args.force !== true && paused) {
@@ -297,7 +297,7 @@ function apply(ctx, config) {
     return { received: true, eventsSeen: goalEventsSeen, ...goalAlignment };
   }
 
-  // ── Service: generate（§4.3 [2] + 7.1 冷却/上限）────────────────────────
+  // Service: generate（§4.3 [2] + 7.1 冷却/上限）
   async function generate(args = {}) {
     const c = effectiveConfig();
     const domainName = args.domain;
@@ -334,7 +334,7 @@ function apply(ctx, config) {
 
     const ct = await table('challenges');
 
-    // ── 生成期去重 + 题目池选variant（v0.1.4 / v0.1.5）──────────────────────
+    // 生成期去重 + 题目池选variant（v0.1.4 / v0.1.5）
     // challenge-gen 是 (domain, level, variant) 的确定性纯函数，没有去重就会
     // 每周产出逐字相同的题面（2026-10-08 / 10-15 两批生产数据实测同题）。
     //
@@ -486,7 +486,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── Service: nextChallenge（§4.5：出队/分发，不自动执行）────────────────
+  // Service: nextChallenge（§4.5：出队/分发，不自动执行）
   async function nextChallenge(args = {}) {
     const ct = await table('challenges');
     const all = [...ct.entries()].map(([, v]) => v);
@@ -523,7 +523,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── Service: submit（§4.4 判定 + §4.9 回写）─────────────────────────────
+  // Service: submit（§4.4 判定 + §4.9 回写）
   async function submit(args = {}) {
     const c = effectiveConfig();
     const { challengeId, evidence } = args;
@@ -539,7 +539,7 @@ function apply(ctx, config) {
 
     const verdict = judge(challenge, evidence, { requireEvidence: c.require_evidence !== false });
 
-    // ── 防复读检测（提案 10d2d87f）──────────────────────────────────────
+    // 防复读检测（提案 10d2d87f）
     // 只对 pass 判定；fail 本来就不计能力成功，无需复读检测。
     // 历史 pass 从 attempts 表 join challenges 表组装（不新增存储，提案要求）。
     // 存量 attempt 无 replay 字段视为非复读（default null），历史含义零改变。
@@ -576,7 +576,7 @@ function apply(ctx, config) {
         },
       });
 
-      // ── 方案 3：LLM 语义判据（选项 2 拍板默认启用，明知违反纲领 §9.5）────
+      // 方案 3：LLM 语义判据（选项 2 拍板默认启用，明知违反纲领 §9.5）
       // 只在确定性护栏未命中时对 pass 补判「换说法复读」；已命中则跳过省调用。
       // LLM 不可用 / 超时 / 异常一律降级（judgeReplayWithLlm 永不抛），
       // 保持确定性结论，绝不阻塞 submit。
@@ -769,7 +769,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── Service: list（B-8 curriculum_list 的支撑）─────────────────────────
+  // Service: list（B-8 curriculum_list 的支撑）
   async function list(filter = {}) {
     const t = await table('challenges');
     let list = [...t.entries()].map(([, v]) => v);
@@ -780,7 +780,7 @@ function apply(ctx, config) {
     return list;
   }
 
-  // ── Service: listAttempts（2026-10-21 补，供 self-model pull 近期成绩）──
+  // Service: listAttempts（2026-10-21 补，供 self-model pull 近期成绩）
   // 为什么需要这个只读出口：capability_map 的能力判定要看到「近期练过什么、结果如何」。
   // 此前 self-model 只能被动等 curriculum 调 update({evidence}) 推过来，而 evidence
   // 不落库 ⇒ 别的触发器（如 dream）一跑就把该域重算成 UNCERTAIN，读数振荡。
@@ -797,7 +797,7 @@ function apply(ctx, config) {
     return rows;
   }
 
-  // ── Service: stats ─────────────────────────────────────────────────────
+  // Service: stats
   async function stats() {
     const [ct, at, dt, al] = await Promise.all([
       table('challenges'), table('attempts'), table('difficulty_state'), table('audit_log'),
@@ -853,7 +853,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── Service: difficulty ────────────────────────────────────────────────
+  // Service: difficulty
   async function difficulty({ domain: domainName } = {}) {
     if (!domainName) {
       const t = await table('difficulty_state');

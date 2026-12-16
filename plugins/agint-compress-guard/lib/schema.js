@@ -25,8 +25,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 
-// ── 枚举（FROZEN v0.1.0）─────────────────────────────────────────────────
-
 /** 洞察三类型（设计稿 §1.3；Q1：规则版起步，LLM 默认关） */
 export const INSIGHT_TYPES = Object.freeze(['decision', 'fact', 'preference']);
 
@@ -48,8 +46,6 @@ export const GUARD_STATUSES = Object.freeze([
 /** 提取器版本（§3.1；v0.1 恒 rule-v1） */
 export const EXTRACTOR_VERSIONS = Object.freeze(['rule-v1', 'llm-v1']);
 
-// ── 事件 topic（发布 / 订阅，全部已 grep 核实）───────────────────────────
-
 /** 本插件发布（§5.2）。blocked 是告警级事件，周报必现。 */
 export const TOPICS_PUBLISHED = Object.freeze([
   'compress-guard.blocked',
@@ -66,8 +62,6 @@ export const TOPICS_SUBSCRIBED = Object.freeze([
 export const SESSION_COMPACTION_EVENTS = Object.freeze([
   'compaction/start', 'compaction/summary', 'compaction/end', 'compaction/prune',
 ]);
-
-// ── 上限（§3.1 / storage 滚动清理）────────────────────────────────────────
 
 export const LIMITS = Object.freeze({
   /** 洞察条数上限（只增不改 + supersededBy，超限仅 warn 不自动删） */
@@ -88,8 +82,6 @@ export const RECOVERY_PROBE_MS_DEFAULT = 300_000;
 export const EXTRACT_TIMEOUT_MS_DEFAULT = 3_000;
 /** 兜底防重复 LRU 容量（§6.2 单次不回写） */
 export const FALLBACK_LRU_SIZE = 100;
-
-// ── 记录 schema ──────────────────────────────────────────────────────────
 
 /** 洞察来源引用（§3.1 source）。checkpointRef 必填；id 在 linkPending 期间可为 null。 */
 export const CheckpointRefSchema = z.object({
@@ -153,8 +145,6 @@ export const ConfigRecordSchema = z.object({
   fallbackEnabled: z.boolean(),
 });
 
-// ── 插件配置（manifest config 经 ConfigSchema.parse）────────────────────
-
 export const ConfigSchema = z.object({
   /** 全局熔断（默认 true） */
   enabled: z.boolean().default(true),
@@ -175,8 +165,6 @@ export const ConfigSchema = z.object({
   }),
   debug_mode: z.boolean().default(false),
 });
-
-// ── 小工具 ───────────────────────────────────────────────────────────────
 
 export function nowIso() {
   return new Date().toISOString();

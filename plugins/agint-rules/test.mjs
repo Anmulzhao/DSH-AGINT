@@ -69,7 +69,6 @@ function classify(tool, args) {
 }
 
 const cases = [
-  // --- bash-rm-rf-root (deny) ---
   ['bash', { command: 'rm -rf /' }, ['bash-rm-rf-root']],
   ['bash', { command: 'rm -rf ~' }, ['bash-rm-rf-root']],
   ['bash', { command: 'rm -rf $HOME' }, ['bash-rm-rf-root']],
@@ -79,7 +78,6 @@ const cases = [
   ['bash', { command: 'rm -rf /tmp/build' }, []], // specific path
   ['bash', { command: 'rm -r build dist' }, []], // specific paths
 
-  // --- bash-git-push-force-main (ask) ---
   ['bash', { command: 'git push --force origin main' }, ['bash-git-push-force-main']],
   ['bash', { command: 'git push -f origin main' }, ['bash-git-push-force-main']],
   ['bash', { command: 'git push --force origin master' }, ['bash-git-push-force-main']],
@@ -87,18 +85,15 @@ const cases = [
   ['bash', { command: 'git push --force origin feature/x' }, []], // not main
   ['bash', { command: 'git push --force-with-lease origin main' }, ['bash-git-push-force-main']], // -with-lease still hits
 
-  // --- bash-npm-publish (advisory) ---
   ['bash', { command: 'npm publish' }, ['bash-npm-publish']],
   ['bash', { command: 'pnpm publish --tag next' }, ['bash-npm-publish']],
   ['bash', { command: 'yarn publish' }, ['bash-npm-publish']],
   ['bash', { command: 'npm install foo' }, []], // not publish
   ['bash', { command: 'npm run build' }, []],
 
-  // --- Tool filter (only bash rules) ---
   ['web', { command: 'rm -rf /' }, []], // bash rules don't fire on web tool
   ['subagent', { task: 'npm publish something' }, []],
 
-  // --- argText fallbacks ---
   ['bash', 'rm -rf /', ['bash-rm-rf-root']], // string args
 ];
 
@@ -119,7 +114,6 @@ for (const [tool, args, expected] of cases) {
   }
 }
 
-// ---- Regression: buildAdvisoryMessage must emit a *valid* UserMessage ----
 // 2026-09-16: this plugin used to inject a bare { source, content } object
 // (no `id`, no `role`). dsh's write path tolerated it, but the resume/replay
 // validator (assertMessageEventShape) rejects `user/message` events without a

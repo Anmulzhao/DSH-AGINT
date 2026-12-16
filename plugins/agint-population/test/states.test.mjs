@@ -8,8 +8,6 @@ import * as schema from '../lib/schema.js';
 
 const CFG = { ...schema.DEFAULT_CONFIG };
 
-// ── canTransition ──────────────────────────────────────────────────────
-
 test('canTransition: 阶梯晋升 NEW→OBSERVING→PROMOTING→EXPANDING→FULL', () => {
   assert.equal(states.canTransition('NEW', 'OBSERVING'), true);
   assert.equal(states.canTransition('OBSERVING', 'PROMOTING'), true);
@@ -35,8 +33,6 @@ test('canTransition: 终态不可流转（除 FIXED → FROZEN_OBSERVE）', () =
   assert.equal(states.canTransition('FIXED', 'NEW'), false);
 });
 
-// ── nextLadderStage / ladderForStage / trafficForStage ──────────────────
-
 test('nextLadderStage: NEW→OBSERVING / FULL→null', () => {
   assert.equal(states.nextLadderStage('NEW').stage, 'OBSERVING');
   assert.equal(states.nextLadderStage('OBSERVING').stage, 'PROMOTING');
@@ -56,8 +52,6 @@ test('ladderForStage / trafficForStage: 5 阶梯流量 1/5/20/50/100', () => {
   assert.equal(states.trafficForStage('FIXED'), 0);
   assert.equal(states.trafficForStage('CULLED'), 0);
 });
-
-// ── checkPromote ──────────────────────────────────────────────────────
 
 test('checkPromote: fitness ≥ 阈值 + consec ≥ 要求 → 可晋升', () => {
   const v = { stage: 'NEW', fitness_score: 0.6, consecutive_pass: 1, safety_violations_total: 0 };
@@ -103,8 +97,6 @@ test('checkPromote: PENDING_REVIEW / FROZEN_OBSERVE 不在晋升路径', () => {
   assert.match(states.checkPromote(v2, CFG).reason, /frozen observe/);
 });
 
-// ── enterFROZEN_OBSERVE ───────────────────────────────────────────────
-
 test('enterFROZEN_OBSERVE: 修改 stage + frozen_at，其余字段保留', () => {
   const v = { variant_id: 'v-1', stage: 'PROMOTING', traffic_pct: 20, fitness_score: 0.7, atomic_scope: 'prompt' };
   const f = states.enterFROZEN_OBSERVE(v, '2026-08-26T10:00:00Z');
@@ -115,8 +107,6 @@ test('enterFROZEN_OBSERVE: 修改 stage + frozen_at，其余字段保留', () =>
   assert.equal(f.atomic_scope, 'prompt');
   assert.equal(f.traffic_pct, 20, 'FROZEN_OBSERVE 不直接修改 traffic_pct');
 });
-
-// ── decideFrozenOutcome ───────────────────────────────────────────────
 
 test('decideFrozenOutcome: fitness ≥ 0.9×fixate → reingest', () => {
   const d = states.decideFrozenOutcome({ stage: 'FROZEN_OBSERVE', fitness_score: 0.95 }, 1.0, CFG);
@@ -133,8 +123,6 @@ test('decideFrozenOutcome: 非 FROZEN_OBSERVE 阶段 → noop', () => {
   const d = states.decideFrozenOutcome({ stage: 'PROMOTING', fitness_score: 0.5 }, 1.0, CFG);
   assert.equal(d.action, 'noop');
 });
-
-// ── shouldCull / shouldEmergencyRollback / shouldGlobalRollback ────────
 
 test('shouldCull: fitness < cull_threshold(0.3) → true', () => {
   assert.equal(states.shouldCull({ stage: 'OBSERVING', fitness_score: 0.25 }, CFG), true);
@@ -156,8 +144,6 @@ test('shouldEmergencyRollback: safety_violation>0 或全局 avg<0.5 → true', (
   // 终态不触发
   assert.equal(states.shouldEmergencyRollback({ stage: 'CULLED', safety_violations_total: 1 }, 0.4, CFG), false);
 });
-
-// ── findSameScopeCompeting ────────────────────────────────────────────
 
 test('findSameScopeCompeting: 仅返回同 scope 且非终态的变体', () => {
   const all = [

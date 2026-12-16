@@ -21,7 +21,6 @@ import {
   collectProposals,
 } from '../lib/v2-proposals.js';
 
-// ── 1. 分节解析 ────────────────────────────────────────────
 test('分节解析：五节齐全时逐节取出，标题不进正文', () => {
   const body = [
     '## 现状问题',
@@ -59,7 +58,6 @@ test('分节解析：三级标题与同义标题都认（实测 95 条里有 46 
   assert.ok(sections.plan.includes('两步'));
 });
 
-// ── 2. 引用提取 ────────────────────────────────────────────
 test('引用提取：路径识别正确，`package.json` 不会被截成 `package.js`', () => {
   const { paths } = extractRefs('改 `plugins/agint-evolve/lib/index.js` 与 `package.json` 两处。');
   const raws = paths.map((p) => p.raw);
@@ -87,14 +85,12 @@ test('引用提取：通用词不收（status / note / VERSION 全仓都命中�
   assert.deepEqual(symbols, []);
 });
 
-// ── 3. 路径归一化 ──────────────────────────────────────────
 test('路径归一化：三种历史写法都收敛到仓库相对路径', () => {
   assert.equal(normalizeRefPath('project\\DSH-AGINT\\README.md:85').rel, 'README.md');
   assert.equal(normalizeRefPath('D:\\DSH\\project源码\\DSH-AGINT\\AGENTS.md').rel, 'AGENTS.md');
   assert.equal(normalizeRefPath('plugins/agint-evolve/lib/index.js').rel, 'plugins/agint-evolve/lib/index.js');
 });
 
-// ── 4. 证据核对 ────────────────────────────────────────────
 test('证据核对：只核对仓库内路径，缺失即 false；同名不同写法的路径只算一次', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'agint-prop-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -135,7 +131,6 @@ test('证据核对：仓库位不可得 → state=unavailable，证据留 null �
   assert.ok(ev.hint.text.includes('仓库位不可得'));
 });
 
-// ── 5. 统计 ────────────────────────────────────────────────
 test('统计：队列口径只算 proposed，年龄分桶合计等于队列数', () => {
   const now = Date.parse('2026-10-23T00:00:00Z');
   const mk = (status, days, cat = 'plugin') => ({
@@ -152,8 +147,6 @@ test('统计：队列口径只算 proposed，年龄分桶合计等于队列数',
   assert.equal(c.byStatus.approved, 1);
 });
 
-// ── 6. 取数降级 ────────────────────────────────────────────
-// ── 6b. 成立条件字段（提案 567dabed）───────────────────────
 test('取数：带出 formulaVersion / staleSince / conflictsWith', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agint-prop-prov-'));
   try {
@@ -225,7 +218,6 @@ test('取数：存储面兜底可用，服务面抛错不吞原因', async () =>
   }
 });
 
-// ── 2026-10-27：blocker 必须带到前端 ────────────────────────────────────
 //
 // 面板标签要区分「等入队」与「被前置挡住」—— 只看 execState 的话两者都是 idle，
 // 标签只能瞎猜。实机 a85ef850：待办写「已批准·阻塞中（等前置）」，

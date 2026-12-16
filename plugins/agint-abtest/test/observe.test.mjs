@@ -99,8 +99,6 @@ const baseDeps = (over = {}) => ({
   ...over,
 });
 
-// ── gating ─────────────────────────────────────────────────────────────
-
 test('abtest 未挂载 → skipped', async () => {
   const { runObserve } = await import(OBSERVE_PATH);
   const r = await runObserve(baseDeps({ abtest: null, population: fakePopulation([]) }));
@@ -133,8 +131,6 @@ test('候选对存在但无语料 → skipped（不硬开实验）', async () =>
   const { tests } = await ab.listTests();
   assert.equal(tests.length, 0);
 });
-
-// ── 全流水线 ───────────────────────────────────────────────────────────
 
 test('全流水线：plugin-preflight 10 任务 ×2 变体 → 20 样本 + report 恰一次', async () => {
   const { runObserve } = await import(OBSERVE_PATH);
@@ -193,8 +189,6 @@ test('执行器失败 → 样本 skipped，不伪造分数', async () => {
   assert.ok(r.injected < 20);
 });
 
-// ── 生命周期 ───────────────────────────────────────────────────────────
-
 test('续跑：已有 running 实验 → 不新开，补齐样本后 report', async () => {
   const { runObserve } = await import(OBSERVE_PATH);
   const { ab, ctx } = await realAbtest();
@@ -237,8 +231,6 @@ test('24h 未齐 → abort，不新开', async () => {
   assert.equal(tests[0].status, 'aborted');
   assert.equal(state.calls, 0, 'abort  tick 不跑任务');
 });
-
-// ── 执行器 prompt（2026-11-18 首轮实跑根因修）─────────────────────────
 
 test('buildExecutorPrompt: 指示直接作答不探索（防 full preset 把答题当干活）', async () => {
   const { buildExecutorPrompt } = await import(OBSERVE_PATH);

@@ -220,7 +220,6 @@ export function mountCtxFor({ input, override = {} } = {}) {
   return makeMountCtx({ upstream, realCheckPlugin: override.realCheckPlugin ?? null });
 }
 
-// ── 工厂自检（仅本文件作为 main 运行时触发）──────────────────
 async function happyPathSelfTest() {
   const { ctx } = makeMountCtx({});
   const keys = ['agint.qualityStatic','agint.qualitySandbox','agint.population',

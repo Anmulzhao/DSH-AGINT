@@ -18,8 +18,6 @@ import {
   LIMITS,
 } from './schema.js';
 
-// ── storage entry schema（业务字段 + storage metadata）──────────────────
-
 const taskPatternEntrySchema = TaskPatternSchema.extend({
   id: z.string().min(1),
   kind: z.literal('task_pattern'),
@@ -68,7 +66,6 @@ const proposalEntrySchema = z.object({
   candidateId: z.string(),
   skillDraft: z.record(z.any()),
   evalResults: z.record(z.any()).default({}),
-  // ── Sprint 15 §7.2（P0-1 输出 → P0-2 策展人排序消费）──
   rankingScore: z.number().nullable().default(null),
   evidenceLevel: z.enum(['E0', 'E1']).nullable().default(null),
   provisional: z.boolean().default(true),
@@ -85,8 +82,6 @@ const auditLogEntrySchema = AuditLogSchema.extend({
   id: z.string().min(1),
   kind: z.literal('audit_log'),
 });
-
-// ── domain spec ──────────────────────────────────────────────────────────
 
 const name = 'agint-skill-autocreate';
 
@@ -108,8 +103,6 @@ const spec = defineDomain({
   invalidRecords: 'backup-and-skip',
 });
 
-// ── 上限检查（§4：超限 warn，不自动 prune；audit_log 例外滚动清理）────────
-
 const TABLE_TO_LIMIT_KEY = {
   task_patterns: 'TASK_PATTERNS',
   candidates: 'CANDIDATES',
@@ -126,8 +119,6 @@ function checkLimit(table, count) {
   }
   return null;
 }
-
-// ── 工具函数 ─────────────────────────────────────────────────────────────
 
 function randomId(prefix) {
   const c = globalThis.crypto;
@@ -148,8 +139,6 @@ function datedId(prefix) {
     : Math.random().toString(36).slice(2, 8);
   return `${prefix}_${day}_${rand}`;
 }
-
-// ── pack：业务字段 → storage record（补 metadata）────────────────────────
 
 function packTaskPattern(business, existing) {
   const now = nowIso();

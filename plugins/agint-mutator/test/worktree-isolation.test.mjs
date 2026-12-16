@@ -30,7 +30,7 @@ const FIX_PROMPT = {
   promptPayload: { promptId: 'sys-prompt', oldText: 'OLD', newText: 'NEW POSTIMAGE', diffStrategy: 'unified_diff' },
 };
 
-// ── git 仓库夹具 ────────────────────────────────────────────────────
+// git 仓库夹具
 function makeGitRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'agint-wt-'));
   const g = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
@@ -50,8 +50,7 @@ function makeGitRepo() {
   return { dir, g, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-// ── A. runIsolatedWrite 纯单元 ──────────────────────────────────────
-
+// A. runIsolatedWrite 纯单元
 /**
  * 假 ctx：worktrees.create 只把 branch 名和 from 记下来，真的建目录（用 fs 直接拷文件），
  * 并像真服务一样**调 workingDirectory.set**（这是必须被测到的副作用）。
@@ -260,8 +259,7 @@ test('A5 resolveInside 挡路径逃逸（targetPath 是拼出来的，不假设�
   assert.throws(() => resolveInside('/repo', '../repo-evil/x'), /越出 worktree 根/);
 });
 
-// ── B. commit() 集成：阴性对照 + 降级 ───────────────────────────────
-
+// B. commit() 集成：阴性对照 + 降级
 function makeEnv({ worktreeIsolation, worktrees = null, sandboxOk = true, policyDecision = 'AUTO_DEPLOY', inspectDuringVerify } = {}) {
   const repo = makeGitRepo();
   const tables = { proposals: new Map(), commits: new Map(), findings: new Map(), metrics_log: new Map() };

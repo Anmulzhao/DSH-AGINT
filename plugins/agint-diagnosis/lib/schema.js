@@ -21,8 +21,6 @@
 
 import { z } from 'zod';
 
-// ── FROZEN enum ──────────────────────────────────────────────────────────
-
 /**
  * RootCauseKindSchema（FROZEN，7 类枚举）。
  * - 6 类根因 + UNCERTAIN 兜底
@@ -54,8 +52,6 @@ export function isConfidentRootCause(kind) {
   return kind !== 'UNCERTAIN';
 }
 
-// ── FROZEN AnnotationSchema（设计稿 §2.1 入参 / 出参契约）───────────────
-
 /**
  * AnnotationSchema（FROZEN）。
  * 字段对齐设计稿原文（§2.1 + §2.2 输出侧）：
@@ -71,8 +67,6 @@ export const AnnotationSchema = z.object({
   evidence: z.string(),
 });
 
-// ── FROZEN ClusterSchema（设计稿 §2.1 + §2.5）───────────────────────────
-
 /**
  * ClusterSchema（FROZEN）。
  * 字段对齐设计稿原文：
@@ -85,8 +79,6 @@ export const ClusterSchema = z.object({
   count: z.number().int().min(1),
   sampleFailureIds: z.array(z.string().min(1)),
 });
-
-// ── FROZEN DiagnosisReportSchema（设计稿 §2.1 + §验收）──────────────────
 
 /**
  * DiagnosisReportSchema（FROZEN）。
@@ -110,15 +102,11 @@ export const DiagnosisReportSchema = z.object({
   rootCauseDistribution: RootCauseDistributionSchema,
 });
 
-// ── 上限常量（设计稿 §2.2 + 验收 §三）───────────────────────────────────
-
 export const LIMITS = Object.freeze({
   ANNOTATIONS: 200,
   CLUSTERS: 50,
   REPORTS: 50,
 });
-
-// ── helpers（不修改 FROZEN 契约）────────────────────────────────────────
 
 /** 校验一个对象是否是合法 Annotation；返回 boolean 而非抛错。 */
 export function isAnnotation(value) {

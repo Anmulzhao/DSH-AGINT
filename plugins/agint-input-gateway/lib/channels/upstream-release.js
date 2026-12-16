@@ -178,12 +178,10 @@ export const upstreamReleaseChannel = {
     const seen = new Set(prev.seenTags);
     const firstRun = seen.size === 0;
 
-    // ── 源 1：GitHub Releases ────────────────────────────────────────────
     const rel = await httpJson(
       `https://api.github.com/repos/${UPSTREAM_REPO}/releases?per_page=${RELEASES_PER_PAGE}`,
     );
 
-    // ── 源 2：npm dist-tags ──────────────────────────────────────────────
     // 失败只降级本字段：GitHub 成功就还能报「有什么新版本」，
     // 只是不知道「现在装得到哪个」。⛔ 不因此整体失败。
     const npm = await httpJson(

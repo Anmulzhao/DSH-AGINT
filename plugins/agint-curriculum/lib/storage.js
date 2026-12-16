@@ -18,8 +18,6 @@ import {
   LIMITS,
 } from './schema.js';
 
-// ── storage entry schema（业务字段 + storage metadata）───────────────────
-
 const challengeEntrySchema = ChallengeSchema.extend({
   id: z.string().min(1),
   kind: z.literal('challenge'),
@@ -42,8 +40,6 @@ const auditLogEntrySchema = AuditLogSchema.extend({
   kind: z.literal('audit_log'),
 });
 
-// ── domain spec ──────────────────────────────────────────────────────────
-
 const name = 'agint-curriculum';
 
 const spec = defineDomain({
@@ -56,8 +52,6 @@ const spec = defineDomain({
     audit_log: { valueSchema: auditLogEntrySchema },
   },
 });
-
-// ── 上限检查 ─────────────────────────────────────────────────────────────
 
 const TABLE_TO_LIMIT_KEY = {
   challenges: 'CHALLENGES',
@@ -74,8 +68,6 @@ function checkLimit(table, count) {
   }
   return null;
 }
-
-// ── 工具函数 ─────────────────────────────────────────────────────────────
 
 function nowIso() {
   return new Date().toISOString();
@@ -95,8 +87,6 @@ function datedId(prefix) {
 function challengeSessionId(challengeId) {
   return `curriculum-${challengeId}`;
 }
-
-// ── pack：业务字段 → storage record（补 metadata）────────────────────────
 
 function packChallenge(business, existing) {
   const now = nowIso();

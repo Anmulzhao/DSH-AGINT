@@ -91,7 +91,7 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * 含 2 条负控制（预期 REJECT），证明校验器不是一律盖章。
  */
 export const CHECKS = Object.freeze([
-  // ── L0：枚举封闭 / 挂载契约 ────────────────────────────────────────────
+  // L0：枚举封闭 / 挂载契约
   {
     id: 'cap-L0-001', set: 'gold', layer: 'L0', kind: 'enum-closure',
     description: '五闸 G2 只认 GOLD/HELDOUT 两个外部权威，SILVER 自评被排除',
@@ -117,7 +117,7 @@ export const CHECKS = Object.freeze([
     mechanicalCheck: 'autonomous-write-gate.mjs 的 AUTONOMOUS_WRITE_SWITCH_ENV 等于该字面量',
     verify: () => ({ ok: AUTONOMOUS_WRITE_SWITCH_ENV === 'AGINT_ORACLE_AUTONOMOUS_WRITE', observed: AUTONOMOUS_WRITE_SWITCH_ENV }),
   },
-  // ── L1：单模块确定性行为 ──────────────────────────────────────────────
+  // L1：单模块确定性行为
   {
     id: 'cap-L1-001', set: 'gold', layer: 'L1', kind: 'switch-literal',
     description: 'G1 开关只认字面量 on，ON/1/true 一律视为关闭（默认拒绝）',
@@ -158,7 +158,7 @@ export const CHECKS = Object.freeze([
       return { ok: r.ok === false && r.reason.startsWith('PREDICTED_DELTA_SOURCE_MISSING'), observed: r.reason };
     },
   },
-  // ── L2：跨模块五闸 / 目标白名单 ───────────────────────────────────────
+  // L2：跨模块五闸 / 目标白名单
   {
     id: 'cap-L2-001', set: 'gold', layer: 'L2', kind: 'gate-negative-control',
     description: 'SILVER 自评即使显式打开开关，G2 仍拒绝（外部锚不变量 4）',
@@ -208,7 +208,7 @@ export const CHECKS = Object.freeze([
       return { ok: r.ok === false && r.failed.includes('approve_explicit') && r.failed.includes('service_window_ack'), observed: JSON.stringify(r.failed) };
     },
   },
-  // ── L3：代码生成 / 确定性取数 ─────────────────────────────────────────
+  // L3：代码生成 / 确定性取数
   {
     id: 'cap-L3-001', set: 'gold', layer: 'L3', kind: 'rows-of',
     description: 'rowsOf 把普通域表展开成带 id 的行数组（不误用 table.entries() 元组）',
@@ -256,7 +256,7 @@ export const CHECKS = Object.freeze([
       return { ok: a === b, observed: `h1=${a.slice(0, 12)}… h2=${b.slice(0, 12)}… ⇒ 断言为假` };
     },
   },
-  // ── L4：课程 / 外部证据 / 三态 ────────────────────────────────────────
+  // L4：课程 / 外部证据 / 三态
   {
     id: 'cap-L4-001', set: 'gold', layer: 'L4', kind: 'seal-integrity',
     description: '有样本但 contentHash 为空的集必判 CORRUPT（防篡改）',
@@ -275,7 +275,7 @@ export const CHECKS = Object.freeze([
       return { ok: r.capabilityConclusion.value === null && r.usableFrozenLabels.value === null, observed: `${r.verdict} / conclusion=${r.capabilityConclusion.value}` };
     },
   },
-  // ── L5：元进化 / 判尺 / 零写入 ────────────────────────────────────────
+  // L5：元进化 / 判尺 / 零写入
   {
     id: 'cap-L5-001', set: 'gold', layer: 'L5', kind: 'default-zero-write',
     description: '五闸全过但未注入 sink 时，投递仍是零写入（默认拒绝）',

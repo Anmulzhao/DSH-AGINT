@@ -26,7 +26,6 @@ const { validateContract, loadSchema, computeHypothesisLock } = await import(
 );
 const schema = loadSchema();
 
-// ── 内置用例接入统一测试入口 ────────────────────────────────────────────────
 test('--fixtures 全部通过且用例数 ≥12（设计 §7.1 的量化要求）', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--fixtures', '--json'], {
     cwd: REPO_ROOT,
@@ -38,7 +37,6 @@ test('--fixtures 全部通过且用例数 ≥12（设计 §7.1 的量化要求�
   assert.equal(j.pass, j.total);
 });
 
-// ── schema 文件本身 ─────────────────────────────────────────────────────────
 test('schema 是合法 JSON 且声明了必需顶层字段', () => {
   assert.equal(schema.type, 'object');
   for (const k of ['contractVersion', 'identity', 'hypothesis', 'evaluationPlan', 'budget', 'audit']) {
@@ -61,7 +59,6 @@ test('benchmarkSet 枚举不得包含 FROZEN（设计 §4.2.1 修正表）', () 
   assert.deepEqual(set, ['EVOLUTION', 'VALIDATION']);
 });
 
-// ── 语义规则（JSON Schema 表达不了的那三条）─────────────────────────────────
 test('★ NO_EVIDENCE 纪律：有数值却无取数来源必须被拦', () => {
   const c = {
     contractVersion: '1.0',
@@ -122,7 +119,6 @@ test('★ 锁定值不在 Contract 本体内（设计 §4.2.6 把它放在 contr
   );
 });
 
-// ── 注解键处理 ──────────────────────────────────────────────────────────────
 test('_ 开头的注解键不受 additionalProperties 限制（设计示例自带 _comment）', () => {
   const raw = readFileSync(SCHEMA_PATH, 'utf8');
   assert.ok(raw.includes('_comment') || raw.includes('_annotationKeys'));

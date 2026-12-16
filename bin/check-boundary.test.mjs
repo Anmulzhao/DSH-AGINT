@@ -22,8 +22,6 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cats = (fs) => fs.map((f) => f.category);
 const has = (fs, c) => fs.some((f) => f.category === c);
 
-// ── 负例：不该报 ────────────────────────────────────────────────────────────
-
 test('B1: 注释行里的本机路径不报', () => {
   const src = [
     '// 事故记录：当时 cwd 是 C:\\Users\\Administrator\\Desktop',
@@ -59,8 +57,6 @@ test('B2: 注释里的会话日志名不报', () => {
   assert.equal(has(fs, 'session-log-name-table'), false);
 });
 
-// ── 正例：该报 ──────────────────────────────────────────────────────────────
-
 test('B1: 代码里字符串中的本机路径要报', () => {
   const src = "const p = 'D:/Tools/zstd/zstd.exe';";
   const fs = findViolations(src, 't.js');
@@ -86,8 +82,6 @@ test('B2: token 计量字段名要报', () => {
   assert.equal(has(fs, 'token-metering-selfbuild'), true);
 });
 
-// ── 红绿自证：对真实仓库文件必须能命中已知欠账 ────────────────────────────
-
 test('对真实仓库文件：能命中已登记的机器私有路径欠账', () => {
   const p = join(REPO_ROOT, 'plugins/agint-input-gateway/lib/channels/self-observation.js');
   assert.ok(existsSync(p), '被测文件必须存在，否则测试是空转');
@@ -108,8 +102,6 @@ test('对真实仓库文件：能命中已登记的 zstd 自解压欠账', () =>
   const fs = findViolations(readFileSync(p, 'utf8'), 'plugins/agint-session-extract/index.js');
   assert.equal(has(fs, 'zstd-self-decompress'), true, '真实文件里的 zstd 解压必须被抓到');
 });
-
-// ── 工具函数契约 ────────────────────────────────────────────────────────────
 
 test('codeLineMask: 块注释区间整段为 false', () => {
   const src = ['const a = 1;', '/*', 'const b = 2;', '*/', 'const c = 3;'].join('\n');

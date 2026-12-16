@@ -23,8 +23,6 @@
 
 import { loadSession, extractTextWindows, findSessionLog } from '../../agint-session-extract/index.js';
 
-// ── 纯函数层 ────────────────────────────────────────────────────────────
-
 /** 人类意图句特征（WHY 的候选来源：用户在说「要做什么/为什么」） */
 export const INTENT_RE = /(帮我|请你?|麻烦|需要|要|想要|检查|确认|核实|修|改|加|去掉|为什么|目的|目标|为了|先.{0,24}(?:再|然后)|然后|接下来|注意|务必|必须|别|不要|please|need to|should|want to|why|goal|make sure|instead of)/i;
 
@@ -126,7 +124,6 @@ export function extractSemanticEvidence(win, opts = {}) {
     arr.push(t);
   };
 
-  // ── WHY：优先真人类消息的意图句 ──
   for (const e of entries) {
     if (why.length >= maxWhy) break;
     if (!isHumanUtterance(e, entryText(e))) continue;
@@ -138,7 +135,6 @@ export function extractSemanticEvidence(win, opts = {}) {
     if (hit) push(why, hit);
   }
 
-  // ── WHY 次选：助手侧解释「为什么这么做」的句子 ──
   if (why.length < maxWhy) {
     for (const e of entries) {
       if (why.length >= maxWhy) break;
@@ -149,7 +145,6 @@ export function extractSemanticEvidence(win, opts = {}) {
     }
   }
 
-  // ── 坑：工具结果里的错误行 ──
   for (const e of entries) {
     if (pitfalls.length >= maxPitfalls) break;
     if (entryRole(e) !== 'tool') continue;
@@ -181,8 +176,6 @@ export function renderSemanticSections(evidence) {
   }
   return out.join('\n');
 }
-
-// ── I/O 层 ──────────────────────────────────────────────────────────────
 
 /**
  * 单次窗口加载（无缓存）。返回

@@ -60,8 +60,6 @@ function fakeCtx(selection = null) {
   return { ctx: { get: (k) => services[k] ?? null }, created, started };
 }
 
-// ── ① 优先级 ──────────────────────────────────────────────────────────────
-
 test('resolveLlmSelection：宿主当前选择是运行时真源', () => {
   const { ctx } = fakeCtx(HOST);
   assert.deepEqual(resolveLlmSelection(ctx, {}), { ...HOST, source: 'host' });
@@ -89,8 +87,6 @@ test('resolveLlmSelection：宿主取值抛错也按缺席处理', () => {
   const ctx = { get: () => ({ currentSelection: () => { throw new Error('service gone'); } }) };
   assert.equal(resolveLlmSelection(ctx, {}).source, 'fallback');
 });
-
-// ── ③ 端到端：真正交给宿主的 agentOptions ─────────────────────────────────
 
 test('judgeViaLLM：生产路径用宿主模型，不是 DEFAULT_* 死常量', async () => {
   const { ctx, created, started } = fakeCtx(HOST);

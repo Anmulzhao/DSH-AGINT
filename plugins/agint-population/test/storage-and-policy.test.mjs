@@ -8,8 +8,6 @@ import { makeCtx } from './mock-ctx.mjs';
 import * as schema from '../lib/schema.js';
 import * as storage from '../lib/storage.js';
 
-// ── Storage: pack/unpack round-trip 4 表 ──────────────────────────────
-
 test('storage: packVariant round-trip 保留所有 FROZEN 字段', () => {
   const e = storage.packVariant({
     variant_id: 'v-rt', commit_id: 'c-rt', parent_variant_id: 'p-rt',
@@ -64,8 +62,6 @@ test('storage: packTrafficLog / packGenerationLog round-trip', () => {
   assert.equal(t2.kind, 'generation_log');
 });
 
-// ── Schema: enum 边界 + parse 拒绝非法值 ──────────────────────────────
-
 test('schema: MutationKindSchema 拒绝 PIPELINE_REORDER / ARCHITECTURE_PATCH（被否决的方案）', () => {
   assert.equal(schema.MutationKindSchema.safeParse('PIPELINE_REORDER').success, false);
   assert.equal(schema.MutationKindSchema.safeParse('ARCHITECTURE_PATCH').success, false);
@@ -84,8 +80,6 @@ test('schema: TrafficReasonSchema 接受全部 7 值', () => {
   }
 });
 
-// ── Lifecycle: dispose 走 ctx.effect ─────────────────────────────────
-
 test('lifecycle: ctx.effect 注册了至少 1 个 disposer（graceful shutdown 前提）', async () => {
   const ctx = makeCtx({});
   apply(ctx);
@@ -95,8 +89,6 @@ test('lifecycle: ctx.effect 注册了至少 1 个 disposer（graceful shutdown �
     assert.equal(typeof dispose, 'function', 'disposer 必须是函数');
   }
 });
-
-// ── Config: updateConfig + 提供 config ────────────────────────────────
 
 test('config: updateConfig 修改后影响后续判断', async () => {
   const ctx = makeCtx({});
@@ -116,8 +108,6 @@ test('config: 提供 LIMITS 硬编码 100/500/500/50', async () => {
   assert.equal(limits.traffic_log, 500);
   assert.equal(limits.generation_log, 50);
 });
-
-// ── Plugin entry: name / inject ──────────────────────────────────────
 
 test('plugin entry: name=agint-population + inject=[storageDomain]', async () => {
   const m = await import('../lib/index.js');

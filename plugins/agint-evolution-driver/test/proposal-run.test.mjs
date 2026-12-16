@@ -30,7 +30,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   scope: { unitsApplied: 1, unitsTotal, remainingUnits: remaining, requiresNewAsset: false, complete },
 });
 
-// ── ① 3 个目标，一次执行全改完 ────────────────────────────────────────
 {
   const calls = [];
   const runOnce = scriptedRunOnce([
@@ -49,7 +48,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   assert.equal(out.skipped, false);
 }
 
-// ── ② 中途失败 ⇒ 停手，已落地的不回滚也不掩盖 ─────────────────────────
 {
   const calls = [];
   const runOnce = scriptedRunOnce([
@@ -65,7 +63,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   assert.ok(out.failures.some((f) => /oldText not found/.test(f)), '失败原因不许丢');
 }
 
-// ── ③ 第一个目标就失败 ⇒ 原样交回（不伪造 success）────────────────────
 {
   const calls = [];
   const runOnce = scriptedRunOnce([
@@ -79,7 +76,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   assert.deepEqual(out.failures, ['p1: no target asset resolved']);
 }
 
-// ── ④ maxUnits 是成本闸 ───────────────────────────────────────────────
 {
   const calls = [];
   const steps = Array.from({ length: 5 }, (_, i) => okOut(`f${i}.js`, { remaining: [`f${i + 1}.js`] }));
@@ -90,7 +86,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   assert.ok(out.scope.remainingUnits.length > 0);
 }
 
-// ── ⑤ 已落地目标必须透传给下一轮 ──────────────────────────────────────
 {
   const calls = [];
   const runOnce = scriptedRunOnce([
@@ -103,7 +98,6 @@ const okOut = (path, { complete = false, remaining = [], unitsTotal = 3 } = {}) 
   assert.equal(calls[1].proposalId, 'p1');
 }
 
-// ── ⑥ 提前 complete ⇒ 不再多起一次 LLM ────────────────────────────────
 {
   const calls = [];
   const runOnce = scriptedRunOnce([okOut('only.js', { complete: true })], calls);

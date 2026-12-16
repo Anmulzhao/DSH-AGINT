@@ -15,8 +15,6 @@ import {
 
 const T = (kind, targetId = 't1') => ({ kind, targetId });
 
-// ---- mapDecisionToApproval：四分支映射 ----
-
 test('map: AUTO_DEPLOY → skip（无需人工）', () => {
   assert.deepEqual(mapDecisionToApproval(T('AUTO_DEPLOY')), {
     action: 'skip', reason: 'auto-deploy: no human needed', kind: 'AUTO_DEPLOY',
@@ -45,8 +43,6 @@ test('map: 未知 kind → skip + 提示', () => {
   assert.equal(r.action, 'skip');
   assert.match(r.reason, /unknown kind/);
 });
-
-// ---- applyHumanOutcome：被拒→人工可继续状态机 ----
 
 test('apply: REJECT + allowed-once → 升级 PENDING_REVIEW，可继续（humanOverride）', () => {
   const r = applyHumanOutcome(T('REJECT'), GRANT_OUTCOME, { actor: 'boss' });
@@ -87,8 +83,6 @@ test('apply: AUTO_DEPLOY + allowed-once → 可继续（不变）', () => {
   assert.equal(r.kind, 'AUTO_DEPLOY');
   assert.equal(r.continueAllowed, true);
 });
-
-// ---- askHuman：三通道 ----
 
 test('ask: AUTO_DEPLOY → skip 通道（不发审批）', async () => {
   let called = false;
@@ -146,8 +140,6 @@ test('ask: request 返回未知值 → 归一化为 unavailable', async () => {
   assert.equal(r.channel, 'approval');
   assert.equal(r.outcome, 'unavailable');
 });
-
-// ---- decideWithHumanFallback：组合 ----
 
 test('decideWithHumanFallback: REJECT + 宿主批准 → 决策升级 PENDING_REVIEW', async () => {
   const r = await decideWithHumanFallback({

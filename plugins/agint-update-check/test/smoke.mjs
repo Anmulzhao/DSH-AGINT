@@ -35,7 +35,6 @@ function check(name, fn) {
   }
 }
 
-// ── 纯函数层 ────────────────────────────────────────────────────────
 check('parseRepoVersion 取矩阵表首行', () => {
   const text = [
     '| AGINT | dsh minimum | dsh tested | notes |',
@@ -108,7 +107,6 @@ check('buildBlockers 脏工作区 + 分叉', () => {
   assert.ok(b.some((x) => x.includes('未提交改动')));
   assert.ok(b.some((x) => x.includes('分叉')));
 });
-// ── 仓库根解析 + 路径安全 + 插件挂载 ───────────────────────────────
 const tmpRoot = mkdtempSync(join(tmpdir(), 'agint-update-check-'));
 
 async function checkAsync(name, fn) {
@@ -168,7 +166,6 @@ check('planApply 通过时给出部署步骤', () => {
   assert.ok(plan.steps.some((s) => s.id === 'deploy'));
 });
 
-// ── 插件挂载（假 ctx）────────────────────────────────────────────
 const registered = [];
 const fakeCtx = {
   tools: { register: (def) => registered.push(def) },
@@ -189,7 +186,6 @@ check('apply 在假 ctx 上挂载不抛、注册 3 个工具', () => {
   assert.deepEqual(names, ['agint_update_apply', 'agint_update_check', 'agint_update_status']);
 });
 
-// ── 真宿主 gate 回归（2026-10-31 事故）──────────────────────────────
 // 上面的 fakeCtx 是个普通对象：**任何属性都读得到**，所以 `ctx.setInterval`
 // （cordis-plugin-timer 的糖，内部转 ctx.timer）在测试里永远绿，到真宿主里却抛
 // `cannot get property "timer" without inject` —— 整个插件条目 did not activate，

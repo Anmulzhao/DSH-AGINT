@@ -79,9 +79,7 @@ const AGINT_ROOT = resolve(__dirname, '../..');
 // the quality-static suite fix (v0.7.1), applied to the eval driver itself.
 const AGINT_URL = pathToFileURL(AGINT_ROOT).href;
 
-// ─────────────────────────────────────────────────────────────
 // Mock ctx — 最小 Cordis ctx，足够 5 个核心 plugin 启动
-// ─────────────────────────────────────────────────────────────
 
 export function makeMockCtx(extraProvides = {}) {
   const provides = new Map();
@@ -188,9 +186,7 @@ export function makeMockStorageDomain() {
   };
 }
 
-// ─────────────────────────────────────────────────────────────
 // Scenario runner
-// ─────────────────────────────────────────────────────────────
 
 const results = [];
 
@@ -217,9 +213,9 @@ export function deepEqualSubset(actual, expected) {
 // Plugin-specific scenario dispatchers.
 // Each takes (scenario, mockCtx) → { ok, detail }
 
-// ── Sprint 12 A1：shadow publish evolution.proposed 分支 helper ─────
+// Sprint 12 A1：shadow publish evolution.proposed 分支 helper
 async function shadowPublishEvolutionProposedBranch(input, ctx) {
-  // ── 1. 用 mountCtxFor 工厂注入 eventBus mock + 9 service ──
+  // 1. 用 mountCtxFor 工厂注入 eventBus mock + 9 service
   // 关键：upstream.eventBus='available' 触发 eventBusMock 完整版（publish/subscribe/inspect）
   // 默认 'absent' 走纯直调；scenario 显式开 'available' 才能测影子通路
   const { ctx: mountCtx, mocks } = mountCtxFor({
@@ -240,11 +236,11 @@ async function shadowPublishEvolutionProposedBranch(input, ctx) {
     if (v) ctx.provide(k, v);
   }
 
-  // ── 2. 加载 agint-population（含 publishProposed 方法） ──
+  // 2. 加载 agint-population（含 publishProposed 方法）
   const popMod = await import(`${AGINT_URL}/plugins/agint-population/lib/index.js`);
   popMod.apply(ctx, {});
 
-  // ── 3. 加载 agint-quality-eval（含影子订阅：收到 evolution.proposed 写 shadowProposals ring） ──
+  // 3. 加载 agint-quality-eval（含影子订阅：收到 evolution.proposed 写 shadowProposals ring）
   // 注意：不加载 agint-evolution-memory 真 plugin —— 它的 EvolutionLogBuffer 走自己
   //   storageDomain（local makeMockStorageDomain），与 mount mocks 的 evoStore 隔离。
   //   本 dispatcher 用 **手挂订阅 + mount mock evolution** 等价验证"事件能传到订阅方
@@ -256,7 +252,7 @@ async function shadowPublishEvolutionProposedBranch(input, ctx) {
     // scheduler 不可用时 apply 内部已 try/catch；影子订阅不影响
   }
 
-  // ── 4. 手挂"evolution-memory 等价"订阅：bus → mock evolution.logPhase4Buffered ──
+  // 4. 手挂"evolution-memory 等价"订阅：bus → mock evolution.logPhase4Buffered
   //   与真 evolution-memory plugin 的影子 handler 逻辑等价（设计稿 §A1.4）：
   //     targetId=proposalId, targetKind='evolution.proposed:<kind>', decision='PROPOSED',
   //     tags=['event-bus','shadow-ingest','origin:<origin>']
@@ -283,20 +279,20 @@ async function shadowPublishEvolutionProposedBranch(input, ctx) {
     );
   }
 
-  // ── 5. 直连路径保留：populationMock.register 模拟上游 mutator.propose 直调 ──
+  // 5. 直连路径保留：populationMock.register 模拟上游 mutator.propose 直调
   await mocks.populationMock.register({ origin: 'shadow-test', proposalId: input.proposal.id });
 
-  // ── 6. shadow publish：population.publishProposed(proposal) ──
+  // 6. shadow publish：population.publishProposed(proposal)
   const publishProposed = ctx.get('agint.population.publishProposed');
   if (!publishProposed) {
     return { ok: false, detail: 'missing agint.population.publishProposed service' };
   }
   const publishResult = await publishProposed(input.proposal);
 
-  // ── 7. 等 microtask 让 handler fire-and-forget 入栈 ──
+  // 7. 等 microtask 让 handler fire-and-forget 入栈
   await new Promise((r) => setTimeout(r, 30));
 
-  // ── 8. 校验 ──
+  // 8. 校验
   const checks = {
     eventBusReceived: mocks.eventBusCalls.published >= 1,
     deliveredTo: mocks.eventBusCalls.envelopes[0]?.topic === 'evolution.proposed',
@@ -311,7 +307,7 @@ async function shadowPublishEvolutionProposedBranch(input, ctx) {
   return { ok: allOk, detail: JSON.stringify({ checks, publishResult, published_count: mocks.eventBusCalls.published, subscribers_count: (mocks.eventBusCalls.subscribers.get('evolution.proposed') ?? []).length }) };
 }
 
-// ── Sprint 12 A4：mount.succeeded 由 agint-mount publish，population + evo-memory 订阅 ──
+// Sprint 12 A4：mount.succeeded 由 agint-mount publish，population + evo-memory 订阅
 async function mountSucceededViaBusBranch(input, ctx) {
   try {
     const busMod = await import(`${AGINT_URL}/plugins/agint-event-bus/lib/bus.js`);
@@ -407,7 +403,7 @@ async function mountSucceededViaBusBranch(input, ctx) {
   return { ok, detail: JSON.stringify({ checks, mountSucceededEnvelopesCount: mountSucceededEnvelopes.length, popShadowMountCalls, evoLogMountEntriesCount: evoLogMountEntries.length, firstSource: mountSucceededEnvelopes[0]?.source }) };
 }
 
-// ── Sprint 12 A4：mount.failed 由 agint-mount publish，diagnosis + evo-memory 订阅 ──
+// Sprint 12 A4：mount.failed 由 agint-mount publish，diagnosis + evo-memory 订阅
 async function mountFailedViaBusBranch(input, ctx) {
   try {
     const busMod = await import(`${AGINT_URL}/plugins/agint-event-bus/lib/bus.js`);
@@ -495,7 +491,7 @@ async function mountFailedViaBusBranch(input, ctx) {
   return { ok, detail: JSON.stringify({ checks, mountFailedEnvelopesCount: mountFailedEnvelopes.length, diagnosisTriggerCalls: diagnosisMock.triggerCalls, evoLogMountEntriesCount: evoLogMountEntries.length, firstSource: mountFailedEnvelopes[0]?.source }) };
 }
 
-// ── Sprint 12 A3：sandbox.passed / sandbox.failed 双 topic 事件化 e2e ──────
+// Sprint 12 A3：sandbox.passed / sandbox.failed 双 topic 事件化 e2e
 // 嵌套 sandbox publish + 嵌套 policy audit-only 订阅 + 直连 runSmoke return 完整保留。
 async function sandboxPassedFailedViaBusBranch(input, ctx) {
   try {
@@ -503,7 +499,7 @@ async function sandboxPassedFailedViaBusBranch(input, ctx) {
     busMod.disposeBus();
   } catch { /* ignore */ }
 
-  // ── mock 上游 services ──
+  // mock 上游 services
   const evoStore = { evolution_log: new Map(), failure_pattern: new Map() };
   ctx.provide('agint.evolution', {
     logPhase4: async (entry) => { evoStore.evolution_log.set(entry.targetId ?? 'x', entry); return { ...entry }; },
@@ -535,7 +531,7 @@ async function sandboxPassedFailedViaBusBranch(input, ctx) {
     open: () => ({ table: () => ({ get: async () => null, put: async () => true, delete: async () => true, entries: () => [] }), close: () => {} }),
   });
 
-  // ── 关键：先挂 event-bus，再挂 policy（订阅 sandbox.*），再挂嵌套 sandbox ──
+  // 关键：先挂 event-bus，再挂 policy（订阅 sandbox.*），再挂嵌套 sandbox
   const eventBusMod = await import(`${AGINT_URL}/plugins/agint-event-bus/lib/index.js`);
   eventBusMod.apply(ctx, {});
 
@@ -553,7 +549,7 @@ async function sandboxPassedFailedViaBusBranch(input, ctx) {
     return { ok: false, detail: `missing services: sb=${!!sb} subscribe=${!!subscribe} inspect=${!!inspect}` };
   }
 
-  // ── 计数 bus.subscribe 的 async 订阅（policy 已订阅 sandbox.passed/failed）──
+  // 计数 bus.subscribe 的 async 订阅（policy 已订阅 sandbox.passed/failed）
   // 用 publish 进 envelopes + inspect 查 envelopes 来反查 async 订阅情况：
   // 不能直接拿 policy 内部订阅计数（私有），改用"直连 publish → 是否 handler 触发"判定。
   const asyncSubscriptions = { passed: 0, failed: 0 };
@@ -563,19 +559,19 @@ async function sandboxPassedFailedViaBusBranch(input, ctx) {
     async (envelope) => { directEnvelopeCapture.push(envelope); },
   );
 
-  // ── Happy path：直连 sandbox.runSmoke 真实存在的 plugin ──
+  // Happy path：直连 sandbox.runSmoke 真实存在的 plugin
   const happyResult = await sb.runSmoke({ target: input.happyTarget });
 
-  // ── Failing path：直连 sandbox.runSmoke 不存在的 plugin ──
+  // Failing path：直连 sandbox.runSmoke 不存在的 plugin
   const failingResult = await sb.runSmoke({ target: input.failingTarget });
 
-  // ── 等 microtask 让 async handler fire-and-forget 入栈 ──
+  // 等 microtask 让 async handler fire-and-forget 入栈
   await new Promise((r) => setTimeout(r, 80));
 
   const sandboxPassedEnvelopes = inspect({ topic: 'sandbox.passed' });
   const sandboxFailedEnvelopes = inspect({ topic: 'sandbox.failed' });
 
-  // ── 验证 audit log：policy recordSandboxObservation 写 memory[type=decision] ──
+  // 验证 audit log：policy recordSandboxObservation 写 memory[type=decision]
   const policyAuditLogEntries = policyAuditLog.filter((rec) =>
     rec.type === 'decision' && String(rec.content ?? '').includes('[agint.qualityPolicy.observe] sandbox.')
   );
@@ -625,12 +621,12 @@ const dispatchers = {
     const read = await memory.read(written.id);
     const match = read && read.content === input.content && read.type === input.type;
 
-    // ── 原有唯一分支：write→read 回环 ──
+    // 原有唯一分支：write→read 回环
     if (!exp.kind || exp.kind === 'write-read-roundtrip') {
       return { ok: !!match, detail: `id=${written.id} content_match=${!!match}` };
     }
 
-    // ── NEW-03（2026-10-09，Frozen 新编单元）──────────────────────────
+    // NEW-03（2026-10-09，Frozen 新编单元）
     // recall 是记忆「活性」的唯一计量入口：recalls 计数与 lastRecall 时间戳
     // 是 decay 与 search 排序（effectiveConfidence）的输入。现有唯一单元只测
     // write→read，而 **read 不得推进计数、recall 必须推进、remove 必须幂等**
@@ -662,7 +658,7 @@ const dispatchers = {
       };
     }
 
-    // ── NEW-04（2026-10-09，Frozen 新编单元）──────────────────────────
+    // NEW-04（2026-10-09，Frozen 新编单元）
     // 同 id 二次写入必须是 **upsert**（更新同一条），不是新增。这是 memory
     // 表「不膨胀」的根基：dream/沉淀通道按 id 重写候选时（生产事故 7fee880
     // 修的就是重复写入），若 write 退化成 always-insert ⇒ 每晚翻倍。
@@ -709,7 +705,7 @@ const dispatchers = {
       const ok = check.deny.length === 0;
       return { ok, detail: `deny.length=${check.deny.length} (must=0)` };
     }
-    // ── A4 槽位 1（2026-10-04）：ask / advisory 两档此前零断言 ──────────
+    // A4 槽位 1（2026-10-04）：ask / advisory 两档此前零断言
     //
     // 缺口背景：rules 域原有 5 条只测 deny(3) + no-deny(1)，
     // `ask` 档**一条都没有**。而 ask 是三档里唯一「不阻断但要问用户」的档 ——
@@ -792,7 +788,7 @@ const dispatchers = {
       const ok = want.every((k) => cronKeys.includes(k));
       return { ok, detail: `cron_keys=${cronKeys.join(',')}` };
     }
-    // ── NEW-02（2026-10-09，Frozen 新编单元）────────────────────────────
+    // NEW-02（2026-10-09，Frozen 新编单元）
     // 模块文档头的承诺（metrics.js:3-5）："every computation is defensive so a
     // missing/unhealthy source skips its metrics instead of failing the run"。
     // 现有两个单元只验了空 sources 和 cron 正常路径，这条防御性**零覆盖**——
@@ -846,7 +842,7 @@ const dispatchers = {
       const ok = JSON.stringify(ids) === JSON.stringify(exp.expectedIds.sort());
       return { ok, detail: `ids=${ids.join(',')}` };
     }
-    // ── NEW-01（2026-10-09，Frozen 新编单元）────────────────────────────
+    // NEW-01（2026-10-09，Frozen 新编单元）
     // 断言三件事，全是**现有两个 cron 单元没覆盖**的：
     //   ① 每个默认 job 的 schedule 都能被解析（不抛错）
     //   ② nextFire 得到的时刻严格晚于 from（单调性，抓「表达式解析成过去时刻」）
@@ -924,7 +920,7 @@ const dispatchers = {
       }
     }
 
-    // ── NEW-05（2026-10-09，Frozen 新编单元）────────────────────────────
+    // NEW-05（2026-10-09，Frozen 新编单元）
     // 本域原有 6 个单元全是 grep 标记检查 —— 「包含标记」≠「脚本能解析」。
     // 一次坏编辑可以保留全部标记但语法已坏，而 install 是所有护栏里最早跑的
     // （B2 实跑是唯一能抓到它的既有手段，但那是手动低频操作）。bash -n 是
@@ -1103,7 +1099,7 @@ const dispatchers = {
     return { ok: false, detail: `unsupported expected.kind ${exp.kind}` };
   },
 
-  // ── Sprint 7: diagnosis 归因引擎（classify 纯函数 + annotate service）────
+  // Sprint 7: diagnosis 归因引擎（classify 纯函数 + annotate service）
   // 断言逻辑与 run-diagnosis-eval.mjs 保持同构（该 runner 仍可独立跑同一场景文件）
   'agint-diagnosis': async (scenario, ctx) => {
     const { classify } = await import(`${AGINT_URL}/plugins/agint-diagnosis/lib/root-cause-classifier.js`);
@@ -1178,7 +1174,7 @@ const dispatchers = {
       };
     };
 
-    // ── 路径 A：纯函数 classify ──
+    // 路径 A：纯函数 classify
     if (input.action === 'classify') {
       const result = classify(args.trajectory ?? []);
       if (exp.kind === 'rootCause') {
@@ -1199,7 +1195,7 @@ const dispatchers = {
       return { ok: false, detail: `unsupported expected.kind ${exp.kind} for classify path` };
     }
 
-    // ── 路径 B：真 service annotate（mock ctx） ──
+    // 路径 B：真 service annotate（mock ctx）
     if (input.action === 'serviceCall') {
       const { ctx: fakeCtx, services } = makeFakeCtx({
         failurePatternCount: args.failurePatternCount ?? 0,
@@ -1221,7 +1217,7 @@ const dispatchers = {
     return { ok: false, detail: `unsupported action=${input.action}` };
   },
 
-  // ── Sprint 13 §4.6: self-model 只读观察者（能力图谱 + 校准 + A11 发布）────
+  // Sprint 13 §4.6: self-model 只读观察者（能力图谱 + 校准 + A11 发布）
   'agint-self-model': async (scenario, ctx) => {
     const schema = await import(`${AGINT_URL}/plugins/agint-self-model/lib/schema.js`);
     const selfModel = await import(`${AGINT_URL}/plugins/agint-self-model/lib/index.js`);
@@ -1379,7 +1375,7 @@ const dispatchers = {
       return { ok, detail: `count=${BASELINE_TARGETS.length} ids=[${ids.slice(0, 5).join(',')}...]` };
     }
 
-    // ── NEW-06（2026-10-09，Frozen 新编单元）────────────────────────────
+    // NEW-06（2026-10-09，Frozen 新编单元）
     // evaluateAll 的**输出结构合同**此前零覆盖：8 个维度键集合、score 取值域
     //（0..1 或 null）、veto 派生规则（null ⇒ veto；safety < 阈值 ⇒ veto）。
     // 这是 compositeScore 的一票否决、policy-decide、weekly regression、
@@ -1431,7 +1427,7 @@ const dispatchers = {
       return { ok, detail };
     }
 
-    // ── Sprint 3.1: sandbox gate Service 测试 ──────────────────────────
+    // Sprint 3.1: sandbox gate Service 测试
     if (exp.kind === 'sandbox-gate-passes'
       || exp.kind === 'sandbox-gate-rejects'
       || exp.kind === 'sandbox-gate-skipped') {
@@ -1469,7 +1465,7 @@ const dispatchers = {
       return { ok, detail: `composite=${composite}` };
     }
 
-    // ── Sprint 3.2: weekly hook Service 测试 ──────────────────────────
+    // Sprint 3.2: weekly hook Service 测试
     if (exp.kind === 'weekly-writes-evolution-log'
       || exp.kind === 'weekly-runs-baseline'
       || exp.kind === 'weekly-stagnation-initial'
@@ -1573,7 +1569,7 @@ const dispatchers = {
       }
     }
 
-    // ── Sprint 13 §3.3: deploy budget guard（weekly ≤3 次自动部署护栏）────
+    // Sprint 13 §3.3: deploy budget guard（weekly ≤3 次自动部署护栏）
     if (exp.kind === 'auto-deploy-detect' || exp.kind === 'count-rolling'
       || exp.kind === 'within-budget' || exp.kind === 'over-budget') {
       const db = await import(`${AGINT_URL}/plugins/agint-quality/agint-quality-eval/lib/deployBudget.js`);
@@ -1780,7 +1776,7 @@ const dispatchers = {
       return { ok, detail: `memoryStore.size=${memoryStore.length} hasAudit=${!!auditEntry}` };
     }
 
-    // ── Sprint 4.2: 反和谐检测器 evals ─────────────────────────────────
+    // Sprint 4.2: 反和谐检测器 evals
     if (input.service === 'falseHarmonyDetector' && input.action === 'detectRejectionUniformity') {
       const { detectRejectionUniformity } = await import(`${AGINT_URL}/plugins/agint-quality/agint-quality-policy/lib/falseHarmonyDetector.js`);
       const r = detectRejectionUniformity({ history: input.history, k: input.k });
@@ -1827,7 +1823,7 @@ const dispatchers = {
       return { ok: false, detail: `unsupported expected.kind ${exp.kind}` };
     }
 
-    // ── Sprint 4.3: 元评估委员会 evals ─────────────────────────────
+    // Sprint 4.3: 元评估委员会 evals
     if (input.service === 'qualityPolicy' && input.action === 'committee.runShadowPolicy') {
       const candidateId = input.candidateId;
       const prodDecide = (args) => policy.decide({ results: args.results });
@@ -1904,7 +1900,7 @@ const dispatchers = {
       return { ok: false, detail: `unsupported expected.kind ${exp.kind}` };
     }
 
-    // ── Sprint 4.4: HARM 报告生成 evals ────────────────────────────
+    // Sprint 4.4: HARM 报告生成 evals
     if (exp.kind === 'evo-received-addFailure') {
       await policy.decide({ results: input.results });
       const patterns = [...evoStore.failure_pattern.values()];
@@ -1930,19 +1926,19 @@ const dispatchers = {
     return { ok: false, detail: `unsupported action ${input.action} for qualityPolicy` };
   },
 
-  // ── Sprint 12 / A2: agint-event-bus 边事件 e2e ─────────────────
+  // Sprint 12 / A2: agint-event-bus 边事件 e2e
   // T1 影子期 sync 门禁边：eval 评分 → publish evolution.evaluated
   // → policy 收到 sync 边事件 + 直连路径保留 + sync 计数器 == 1。
   'agint-event-bus': async (scenario, ctx) => {
     const input = scenario.input[0];
 
-    // ── 重置 bus 模块级状态（s12-01 留下的订阅不影响 s12-02 sync counter）──
+    // 重置 bus 模块级状态（s12-01 留下的订阅不影响 s12-02 sync counter）
     try {
       const busMod = await import(`${AGINT_URL}/plugins/agint-event-bus/lib/bus.js`);
       busMod.disposeBus();
     } catch { /* ignore */ }
 
-    // ── mock 上游 services（policy + eval 都需要）──
+    // mock 上游 services（policy + eval 都需要）
     const evoStore = { evolution_log: new Map(), failure_pattern: new Map() };
     ctx.provide('agint.evolution', {
       logPhase4: async (entry) => { evoStore.evolution_log.set(entry.targetId ?? 'x', entry); return { ...entry }; },
@@ -1981,7 +1977,7 @@ const dispatchers = {
       open: () => ({ table: () => ({ get: async () => null, put: async () => true, delete: async () => true, entries: () => [] }), close: () => {} }),
     });
 
-    // ── 关键：先挂 event-bus，再挂 policy，再挂 eval（mock 时序绕开 mountOrder）──
+    // 关键：先挂 event-bus，再挂 policy，再挂 eval（mock 时序绕开 mountOrder）
     const eventBusMod = await import(`${AGINT_URL}/plugins/agint-event-bus/lib/index.js`);
     eventBusMod.apply(ctx, {});
 
@@ -2000,8 +1996,8 @@ const dispatchers = {
       return { ok: false, detail: `missing services: evaluator=${!!evaluator} policy=${!!policy} subscribe=${!!subscribe} inspect=${!!inspect}` };
     }
 
-    // ── Step 1: 跑一次 eval score → 触发 publish evolution.evaluated ──
-    // ── Sprint 12 A1：shadow-publish-evolution-proposed 分支 ─────
+    // Step 1: 跑一次 eval score → 触发 publish evolution.evaluated
+    // Sprint 12 A1：shadow-publish-evolution-proposed 分支
     // scenario.input[0]._scenario_kind === 'event-bus-shadow-publish' 时走此分支
     if (input._scenario_kind === 'event-bus-shadow-publish') {
       return shadowPublishEvolutionProposedBranch(input, ctx);
@@ -2011,22 +2007,22 @@ const dispatchers = {
     //    它测的 agint.mutator/agint.population 的 publishMountRequest 是零调用点空壳服务。
     //    场景与断言同步删除，不是 fail —— 见 docs/wiring-exemptions.json 与路线图「T2 空壳清理」。
 
-    // ── Sprint 12 A4：mount.succeeded via bus ────────────────────
+    // Sprint 12 A4：mount.succeeded via bus
     if (input._scenario_kind === 'event-bus-mount-succeeded-shadow') {
       return mountSucceededViaBusBranch(input, ctx);
     }
 
-    // ── Sprint 12 A4：mount.failed via bus ───────────────────────
+    // Sprint 12 A4：mount.failed via bus
     if (input._scenario_kind === 'event-bus-mount-failed-shadow') {
       return mountFailedViaBusBranch(input, ctx);
     }
 
-    // ── Sprint 12 A3：sandbox.passed / sandbox.failed via bus ─────────
+    // Sprint 12 A3：sandbox.passed / sandbox.failed via bus
     if (input._scenario_kind === 'event-bus-sandbox-passed-failed-shadow') {
       return sandboxPassedFailedViaBusBranch(input, ctx);
     }
 
-    // ── Sprint 12 A5：policy.deployed / policy.rolledback via bus ─────
+    // Sprint 12 A5：policy.deployed / policy.rolledback via bus
     // 独立分支文件：agint-event-bus-s12-05-policy.branch.mjs（保持 driver.js ≤ 合理行数）
     if (input._scenario_kind === 'event-bus-policy-deployed-rolledback-shadow') {
       const branchMod = await import('./agint-event-bus-s12-05-policy.branch.mjs');
@@ -2035,7 +2031,7 @@ const dispatchers = {
 
     const composite = await evaluator.score(input.evalResultFixture);
 
-    // ── Step 2: 校验 publish 已落 inspect 日志 + delivery status ──
+    // Step 2: 校验 publish 已落 inspect 日志 + delivery status
     const events = inspect({ topic: 'evolution.evaluated' });
     const event0 = events[0] ?? null;
     const payload = event0?.payloadPreview ?? null;
@@ -2047,7 +2043,7 @@ const dispatchers = {
       && payload?.decision === 'SCORED'
       && typeof payload?.scores?.composite === 'number';
 
-    // ── Step 3: 校验 sync 订阅计数 == 1（policy 已注册 1 个 sync）──
+    // Step 3: 校验 sync 订阅计数 == 1（policy 已注册 1 个 sync）
     // 用 probe 法：再注册一次 sync，如果当前计数 == 1，新计数 == 2 < 3 成功；
     // 如果当前计数 == 2，新计数 == 3 仍成功；如果当前计数 == 3，新计数 == 4 > 3 抛错
     // 失败模式不可区分"==1" 和 "==2"，所以用 inspectSnapshot 更精确。
@@ -2061,7 +2057,7 @@ const dispatchers = {
       syncCountIsOne = false;
     }
 
-    // ── Step 4: 校验 policy 直连路径保留（decide() 仍可调）──
+    // Step 4: 校验 policy 直连路径保留（decide() 仍可调）
     let directCallOk = false;
     try {
       const decision = await policy.decide({ results: input.policyDecideResults });
@@ -2203,7 +2199,7 @@ const dispatchers = {
       return { ok: allPass === exp.allPassed, detail: `n=${results.length} statuses=${results.map(r=>r.status).join(',')}` };
     }
 
-    // ── Sprint 6.1: batch static check across manifestsRoot ─────────
+    // Sprint 6.1: batch static check across manifestsRoot
     if (exp.kind === 'batch-static-check-clean') {
       // manifestsRoot goes to fs.readdir — needs a real path, not a file:// URL
       const root = `${AGINT_ROOT}/plugins/agint-quality-sdk/examples`;
@@ -2298,7 +2294,7 @@ const dispatchers = {
     return { ok: false, detail: `unsupported expected.kind ${exp.kind}` };
   },
 
-  // ── Sprint 11: agint-mount 编排 e2e ─────────────────────────────
+  // Sprint 11: agint-mount 编排 e2e
   // Sprint 11 codex-A 产出真实 agint-quality-static plugin（含 l0-isolation 5 族 checker，
   // 6/6 smoke PASS）+ fixtures/mount/{echo-tool,bad-deps}（人工白名单夹具）。Sprint 11 集成
   // 对接（codex-E）目标 = dispatcher 把 contractCheck 来源切到真 qualityStatic.checkPlugin()。
@@ -2318,10 +2314,10 @@ const dispatchers = {
     const input = scenario.input[0];
     const exp = scenario.expected[0];
 
-    // ── 构造上游服务 mock（scenario 内显式声明期望返回值）────────
+    // 构造上游服务 mock（scenario 内显式声明期望返回值）
     const upstream = input.upstream ?? {};
 
-    // ── 真实 agint-quality-static plugin 加载（失败 → 全 inline fallback）──
+    // 真实 agint-quality-static plugin 加载（失败 → 全 inline fallback）
     let realQualityStatic = null;
     let realPluginLoadError = null;
     try {
@@ -2333,7 +2329,7 @@ const dispatchers = {
       // fallback 路径：保留原 inline 行为
     }
 
-    // ── helper：把 scenario 内 inline fixture 字段合成临时 pluginDir ──
+    // helper：把 scenario 内 inline fixture 字段合成临时 pluginDir
     // 真 l0-isolation checker 期望 manifest.json 顶层 cordis.provides + storage.domains；
     // scenario 内 fixture.manifest 是 {name, version, provides:[{service}], storageDomain,
     // dependencies} 形态 —— 需要桥接层。dispatcher 在 /tmp 下写临时 pluginDir，跑完即清。
@@ -2374,7 +2370,7 @@ const dispatchers = {
       return dir;
     }
 
-    // ── 真插件 contractCheck 聚合器 ──
+    // 真插件 contractCheck 聚合器
     async function realCheckPlugin(inlineFixture) {
       if (!realQualityStatic?.checkPlugin) return null;
       const pluginDir = await synthPluginDir(inlineFixture);
@@ -2392,7 +2388,7 @@ const dispatchers = {
       return { ok: r.ok !== false || (cc.signatureDiff && cc.domainIsolation && cc.dependencyWhitelist), contractCheck: cc, _realFindings: r.findings };
     }
 
-    // ── 9 槽位 mock 下沉到工厂（mountCtxFor），dispatcher 只保留真插件路径 ──
+    // 9 槽位 mock 下沉到工厂（mountCtxFor），dispatcher 只保留真插件路径
     const { ctx: mountCtx, mocks: mountMocks } = mountCtxFor({
       input,
       override: { realCheckPlugin },
@@ -2410,7 +2406,7 @@ const dispatchers = {
     const { staticCalls, sandboxCalls, populationCalls, populationMock,
       evoStore, wikiReceipts, probeCalls, stagingState } = mountMocks;
 
-    // ── 真实编排逻辑（与设计稿 §3 / §4.3 完全对齐）────────────────
+    // 真实编排逻辑（与设计稿 §3 / §4.3 完全对齐）
     // 当 codex-A 真插件产出后，把这一段替换为：
     //   const mod = await import(`${AGINT_URL}/plugins/agint-mount/lib/index.js`);
     //   mod.apply(ctx, {});
@@ -2430,7 +2426,7 @@ const dispatchers = {
 
       const ticketId = ticketHint ?? 'tkt-' + Math.random().toString(36).slice(2, 10);
 
-      // ── Step 0：沙箱后端健康检查（S11-06 拦截点）────────────────
+      // Step 0：沙箱后端健康检查（S11-06 拦截点）
       const sandboxHealth = await ctx.get('agint.qualitySandbox').backendHealth();
       const sandboxUsable = sandboxHealth.ctxSandboxAvailable || sandboxHealth.inProcessFallbackEnabled;
       if (!sandboxUsable) {
@@ -2452,7 +2448,7 @@ const dispatchers = {
         };
       }
 
-      // ── Step 1：静态门禁（l0-isolation）─────────────────────────
+      // Step 1：静态门禁（l0-isolation）
       const staticVerdict = await ctx.get('agint.qualityStatic').check(fixture);
       if (!staticVerdict.ok) {
         await ctx.get('agint.evolution').logPhase4({
@@ -2492,10 +2488,10 @@ const dispatchers = {
         };
       }
 
-      // ── Step 2：PREPARE staging ───────────────────────────────
+      // Step 2：PREPARE staging
       const { stagingId } = await ctx.get('agint.mountFs').prepare(fixture);
 
-      // ── Step 3：沙箱 SMOKE 探针 ───────────────────────────────
+      // Step 3：沙箱 SMOKE 探针
       const smoke = await ctx.get('agint.qualitySandbox').runSmoke({ target: fixture, stagingId });
       if (!smoke.ok) {
         // 三段式回滚：PREPARE → SMOKE → ROLLBACK
@@ -2520,10 +2516,10 @@ const dispatchers = {
         };
       }
 
-      // ── Step 4：ACTIVATE（原子 rename 模拟）────────────────────
+      // Step 4：ACTIVATE（原子 rename 模拟）
       await ctx.get('agint.mountFs').activate(stagingId);
 
-      // ── Step 5：健康探针（≥2 次连续失败 → DISABLE）────────────
+      // Step 5：健康探针（≥2 次连续失败 → DISABLE）
       const PROBE_THRESHOLD = 2;
       let consecutiveFail = 0;
       let probeResult = null;
@@ -2624,7 +2620,7 @@ const dispatchers = {
       return result;
     }
 
-    // ── 8 个 expected.kind 分支处理 ───────────────────────────────
+    // 8 个 expected.kind 分支处理
     if (exp.kind === 'happy-path-healthy') {
       const r1 = await mountOrchestrate(input.proposal, { fixture: input.fixture });
       // S11-01 核心断言
@@ -2746,9 +2742,7 @@ const dispatchers = {
   },
 };
 
-// ─────────────────────────────────────────────────────────────
 // Loader + main
-// ─────────────────────────────────────────────────────────────
 
 /**
  * 三层 sidecar 的位置。标签不写进场景文件（会推翻 contentHash），故独立存放。
@@ -2786,7 +2780,7 @@ async function loadScenarios(filterFile, tier = 'EVOLUTION') {
     for (const item of items) out.push({ file: f, scenario: substituteRoot(item) });
   }
 
-  // ── 三层读端门 ──────────────────────────────────────────────────────────
+  // 三层读端门
   // 加载完再按层过滤：**没被加载 = 跑不到 = 结果里不会有一行**。
   // 这比「跑了但把结果藏起来」可靠 —— 后者要靠调用方自觉不读。
   if (tier === 'ALL') return out;

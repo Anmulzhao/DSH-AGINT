@@ -21,8 +21,6 @@ import {
 import { resolveTargetMetric, METRIC_SOURCE } from '../lib/metric-resolver.js';
 import { apply as applyMutator } from '../../agint-mutator/lib/index.js';
 
-// ── A. 映射 ─────────────────────────────────────────────────────────────
-
 test('按目标类型分声明：skill 与 repo 各一句，不复用', () => {
   assert.equal(expectedEffectForTarget({ targetType: 'repo' }), EXPECTED_EFFECT_CODE);
   assert.equal(expectedEffectForTarget({ targetType: 'skill' }), EXPECTED_EFFECT_SKILL);
@@ -36,8 +34,6 @@ test('代码类的期望串点名了仪器（场景集），不是裸写"通过�
   assert.ok(EXPECTED_EFFECT_CODE.includes('场景集'),
     '不点名仪器的"通过率"与改动前那句谎话没有区别');
 });
-
-// ── B. 解析后果：这才是谎报真正的代价 ───────────────────────────────────
 
 test('代码类 ⇒ 解析成 SUCCESS_RATE（有 R1 仪器，可以锁）', () => {
   const r = resolveTargetMetric({
@@ -57,8 +53,6 @@ test('⛔ 技能类 ⇒ 解析不出指标（METRIC_UNSTATED）⇒ 不落锁，�
   assert.equal(r.reason, 'METRIC_UNSTATED');
   assert.deepEqual(r.matched, []);
 });
-
-// ── C. 真 mutator 的 FROZEN 可证伪校验 ──────────────────────────────────
 
 /** 复刻 mutator 测试的内存 ctx（`plugins/agint-mutator/test/smoke.mjs:112-119` 同型，补 get/has）。 */
 function makeMutatorServices() {

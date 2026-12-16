@@ -55,9 +55,7 @@ function manifestStr(fields) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ① signatureCompatibility
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('signatureCompatibility: clean manifest → 0 findings', () => {
   const m = JSON.parse(manifestStr({}));
@@ -125,9 +123,7 @@ test('signatureCompatibility: non-array provides → warn (mount will reject dow
   assert.match(findings[0].message, /provides is missing or not array/);
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ② domainIsolation
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('domainIsolation: clean synth domain → 0 findings', () => {
   const m = JSON.parse(manifestStr({
@@ -176,9 +172,7 @@ test('domainIsolation: empty domains array → blocker', () => {
   assert.match(findings[0].message, /missing or empty/);
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ③ dependencyWhitelist
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('dependencyWhitelist: clean sources (only allowed hosts) → 0 findings', async () => {
   const dir = makePluginDir({
@@ -280,9 +274,7 @@ test('dependencyWhitelist: skips lib/checkers/ and node_modules/ (self-scan guar
   } finally { cleanup(dir); }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 外层 checkL0Isolation 集成
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('checkL0Isolation: clean synth artifact → 0 findings', async () => {
   const dir = makePluginDir({

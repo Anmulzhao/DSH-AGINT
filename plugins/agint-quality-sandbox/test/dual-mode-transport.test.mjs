@@ -48,7 +48,6 @@ function makeMockCtx() {
   };
 }
 
-// ── Case 1: runVerify 透传 sandboxProfile 形状 ───────────────────────────────
 test('runVerify: passes sandboxProfile with platform-correct format to ctx.sandbox.confine', async () => {
   const mod = await import(PLUGIN_PATH);
   const ctx = makeMockCtx();
@@ -68,7 +67,6 @@ test('runVerify: passes sandboxProfile with platform-correct format to ctx.sandb
   assert.equal(profile.mode, 'verify');
 });
 
-// ── Case 2: runExplore 透传 sandboxProfile 含 SCMP_ACT_KILL_PROCESS ──────────
 test('runExplore: sandboxProfile.content contains platform-default-action marker', async () => {
   const mod = await import(PLUGIN_PATH);
   const ctx = makeMockCtx();
@@ -90,7 +88,6 @@ test('runExplore: sandboxProfile.content contains platform-default-action marker
   }
 });
 
-// ── Case 3: runVerify 在 confine 抛错时返 sandbox-confine-failed 形状 ──────────
 test('runVerify: confine throws → {ok:false, reason:sandbox-confine-failed, safety:0.0, policyDecision:REJECT}', async () => {
   const mod = await import(PLUGIN_PATH);
   const ctx = makeMockCtx();

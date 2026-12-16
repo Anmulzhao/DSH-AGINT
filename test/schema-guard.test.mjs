@@ -44,8 +44,7 @@ const SCAN_ROOT = process.env.K19_SCAN_ROOT
   : DEFAULT_SCAN;
 const IS_REPO_SCAN = SCAN_ROOT === DEFAULT_SCAN;
 
-// ---------- 目标发现 ----------
-
+// 目标发现
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -65,8 +64,7 @@ function collectTargets() {
     .sort();
 }
 
-// ---------- 掩码：把字符串和注释替换成空格，保留换行 ----------
-
+// 掩码：把字符串和注释替换成空格，保留换行
 function maskLiterals(src) {
   let out = '';
   let inStr = null;
@@ -101,8 +99,7 @@ function maskLiterals(src) {
   return out;
 }
 
-// ---------- 核心扫描 ----------
-
+// 核心扫描
 function findObjectSchemasMissingAdditionalProps(src) {
   const masked = maskLiterals(src);
   // 注意：正则跑在**原文**上。掩码会连 `'object'` 这个字面量一起抹成空格，
@@ -157,8 +154,7 @@ function findObjectSchemasMissingAdditionalProps(src) {
   return issues;
 }
 
-// ---------- 测试 ----------
-
+// 测试
 test('K19 全仓护栏：所有 type:"object" schema 必须显式 additionalProperties', () => {
   const targets = collectTargets();
   assert.ok(targets.length > 0, 'plugins/ 下没扫到任何 lib/*.js，发现逻辑可能坏了');
@@ -200,8 +196,7 @@ test('K19 护栏覆盖面自检：确实扫到了全仓 lib（防止发现逻辑
   );
 });
 
-// ---------- K20：`required` 出现时必须为 true ----------
-
+// K20：`required` 出现时必须为 true
 function findRequiredFalse(src) {
   // 跑在掩码后源码上：注释/字符串里的 "required: false" 字样不算违规
   const masked = maskLiterals(src);
@@ -269,7 +264,7 @@ test('K19 护栏自检：扫描器能识别正确/错误两种写法', () => {
   assert.equal(findObjectSchemasMissingAdditionalProps(inComment).length, 0, '注释内不应误报');
 });
 
-// ---------- K21（2026-10-21 撤除）----------------------
+// K21（2026-10-21 撤除）
 //
 // **K21 是基于错误前提的护栏，已撤除。** 它的前提写在原注释里：
 //   「DSH loader 对 output.schema 走 assertSupportedJsonSchema() 直通校验，

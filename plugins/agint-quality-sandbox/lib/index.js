@@ -165,7 +165,7 @@ function apply(ctx, config) {
     throw new Error(`agint-quality-sandbox.run${mode}: ctx.sandbox unavailable and allowInProcessFallback=false`);
   }
 
-  // ── A3 接线（2026-09-20）：runVerify / runExplore 结果发布为 sandbox.passed / sandbox.failed ──
+  // A3 接线（2026-09-20）：runVerify / runExplore 结果发布为 sandbox.passed / sandbox.failed
   // 背景：v0.6.3 把本插件从 plugins/agint-quality/agint-quality-sandbox/ 剥离为顶层插件时，
   //   publishSandboxEvent() **没有跟着迁过来**（旧目录仍有，新目录丢失）→ 生产 0 条。
   //   订阅方 agint-diagnosis 早已就位（订阅 sandbox.failed → analyzeFailedSmoke），

@@ -88,8 +88,6 @@ async function seedSamples(ctx, testId, scoresA, scoresB) {
   }
 }
 
-// ─────────────────── 1. 发布侧 ───────────────────
-
 test('start() 发布 abtest.started，载荷带 variant / taskSuiteSize', async () => {
   const rec = recorder();
   const { abtest } = makeAbtest(rec);
@@ -127,8 +125,6 @@ test('report() 发布 abtest.concluded，载荷带 winner / pValue', async () =>
   assert.ok(env.payload.samples, '样本量是判断结论可信度的前提');
 });
 
-// ─────────────────── 2. 不造事件 ───────────────────
-
 test('start 参数非法（taskSuite < 10）时抛错且不发事件', async () => {
   const rec = recorder();
   const { abtest } = makeAbtest(rec);
@@ -145,8 +141,6 @@ test('report 对不存在的 testId 抛错且不发事件', async () => {
   await assert.rejects(() => abtest.report({ testId: 'abt-ghost' }), /查不到/);
   assert.equal(rec.envelopes.length, 0);
 });
-
-// ─────────────────── 3. 直连红线 ───────────────────
 
 test('红线：bus 缺席时 start / report 照常成功', async () => {
   const { ctx, abtest } = makeAbtest(null);
@@ -167,8 +161,6 @@ test('红线：publish 抛错时 start 照常成功，并留下告警', async ()
     'publish 失败必须留下告警（K64：静默失败无人知晓）',
   );
 });
-
-// ───────────── 4. 探测形态（K63 回归防线） ─────────────
 
 test('伞键形态（agint.eventBus.publish 挂在对象上）也能发布', async () => {
   const rec = recorder();

@@ -219,7 +219,6 @@ test('真实仓库当前状态必须通过（防测试与实况脱节）', () =>
   assert.match(out, /private=true/);
 });
 
-// ── §4.4 验收项 1：元数据齐备度。逐字段证明门禁能抓。─────────────────────
 test('⛔ 缺 repository（§4.4-1）必须被抓', () => {
   const root = makeSandbox(BASE);
   try {

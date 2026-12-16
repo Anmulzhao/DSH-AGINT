@@ -98,8 +98,7 @@ function fingerprint(dir) {
   return readdirSync(dir).sort().map((f) => `${f}:${createHash('sha256').update(readFileSync(join(dir, f))).digest('hex')}`).join('|');
 }
 
-// ── 纪律 1：不可对照就明说 ────────────────────────────────────────────────
-
+// 纪律 1：不可对照就明说
 test('⛔ 左侧无分数序列 ⇒ NO_SCORE_SERIES，不得给方向一致率', () => {
   const r = buildScoreVsEvidence({ domains: domainsWith() });
   assert.equal(r.verdict, 'NO_SCORE_SERIES');
@@ -153,8 +152,7 @@ test('✅ 可比周够 + 两侧都有变化 ⇒ OBSERVATIONAL，但只给观测�
   assert.equal(r.directional.value.total, 3, 'W41→W42 / W42→W43 分数几乎持平（|Δ|<0.5）⇒ 这两对无区分力，必须跳过');
 });
 
-// ── 纪律 2：0 ≠ 能力为零 ──────────────────────────────────────────────────
-
+// 纪律 2：0 ≠ 能力为零
 test('⛔ 某周 0 条能力事件是真 0（数字），不是 null / 无数据', () => {
   const r = buildScoreVsEvidence({
     domains: domainsWith({
@@ -180,8 +178,7 @@ test('⛔ 报告必须写明「不判定进化」「自评只能当假设生成�
   assert.match(md, /不是能力分数/);
 });
 
-// ── 纪律 3：方向一致率的边界 ──────────────────────────────────────────────
-
+// 纪律 3：方向一致率的边界
 test('✅ 分数涨、证据降 ⇒ 一致率 0（不是「分数涨就是进化」）', () => {
   const r = buildScoreVsEvidence({
     domains: domainsWith({
@@ -224,8 +221,7 @@ test('✅ eventsByWeek 按谓词过滤，无效时间戳不落任何周', () => 
   assert.equal(m.size, 1);
 });
 
-// ── 纪律 4：分数序列读数 ──────────────────────────────────────────────────
-
+// 纪律 4：分数序列读数
 test('✅ 分数序列如实报首末（80.3→99.9），按周口径饱和度不误报', () => {
   const r = buildScoreVsEvidence({ domains: domainsWith({ agint_aesthetic_oracle: scoreSeries() }) });
   assert.equal(r.scoreSeries.weeklyPoints, 6);
@@ -253,8 +249,7 @@ test('⛔ 域不可读 ⇒ 元数据里如实标不可读，不假装查过', ()
   assert.match(md, /不可读/);
 });
 
-// ── 纪律 5：端到端 / 只读 / 不 fallback ───────────────────────────────────
-
+// 纪律 5：端到端 / 只读 / 不 fallback
 test('⛔ 端到端：不给存储根 ⇒ exit 1，不落到 ~/.dsh 假绿', () => {
   const r = spawnSync(process.execPath, [SCRIPT, '--json'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
   assert.equal(r.status, 1);

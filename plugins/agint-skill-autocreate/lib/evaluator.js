@@ -27,7 +27,6 @@ import { SKILL_FAMILY_ENABLED } from '../../agint-quality-static/lib/static-prof
 import { checkSkillSemantics } from './semantics.js';
 import { checkModelScope } from './model-scope.js';
 
-// ── rankingScore（设计稿 §7.2 例 0.62）：预估收益 0.5 + 模式频次 0.3 + 安全 0.2 ──
 export function computeRankingScore(candidate, pattern = {}) {
   const b = candidate?.estimatedBenefit ?? {};
   const benefitAvg = ((b.successRateImprovement ?? 0) + (b.timeSavingsPct ?? 0) + (b.tokenSavingsPct ?? 0)) / 3;
@@ -60,7 +59,6 @@ export async function evaluateCandidate(args) {
     phase3: null,
   };
 
-  // ── Phase 1：静态准入（blocker 即拒）────────────────────────────────────
   const staticResult = await services.qualityStatic.checkPlugin({
     pluginDir: staged.dir,
     profile: 'skill-candidate',
@@ -71,7 +69,6 @@ export async function evaluateCandidate(args) {
   });
   const staticFindings = Array.isArray(staticResult) ? staticResult : (staticResult?.findings ?? []);
 
-  // ── Phase 1 第二段：语义准入（2026-09-13 新增；P2-2 §六ter 建议 A + C）──
   // quality-static 的四族只问"危不危险"，本段问"这东西是不是垃圾"：
   // 负面断言 / 环境故障无解法 / 瞬时错误 / 把失败包装成最佳实践 / 会话产物式命名。
   // findings 与 quality-static 同格式，合并后统一按 blocker 判定——
@@ -81,7 +78,6 @@ export async function evaluateCandidate(args) {
     pattern,
     cfg,
   });
-  // ── Phase 1 第三段：模型归属（2026-10-03）──────────────────────────────
   // 问「这段经验在哪个模型上被验证过、正文有没有说」。**全是 warn，不产生
   // blocker**（见 model-scope.js 文件头「边界」：模型字段在 v3 会话与
   // tool-stats 源取不到，升级成门会把那批候选全拒）。
@@ -119,7 +115,6 @@ export async function evaluateCandidate(args) {
     };
   }
 
-  // ── Phase 2：沙箱门（无可执行物 → skipped，不标 pass）──────────────────
   let sandboxResult = null;
   if (hasScripts) {
     sandboxResult = await services.qualitySandbox.runSmoke({
@@ -147,7 +142,6 @@ export async function evaluateCandidate(args) {
     evalResults.phase2 = { status: 'skipped', reason: 'no executable (scripts absent)' };
   }
 
-  // ── Phase 3：硬门 + 排序（综合分只记录、不决策）────────────────────────
   const tags = ['skill-candidate', `candidate:${candidate.id}`, `pattern:${candidate.sourcePatternId ?? ''}`].filter(Boolean);
   let evalOut;
   try {
@@ -177,7 +171,6 @@ export async function evaluateCandidate(args) {
   }
 
   const composite = Number(evalOut?.scores?.composite ?? evalOut?.composite ?? 0);
-  // ── 2026-09-13 B 修复：把真实 D-QAF EvalResult 原样挂到 evalResults.policyInput ──
   // 这是 policy 门（release-manager 门3）要的合法输入形态（带 dimensions[]），
   // 而非本地的 {phase1,phase2,phase3} 摘要对象。此前传摘要对象导致 policy.decide
   // 把对象当 EvalResult[] 迭代 → 抛异常 → 全 fail-closed。挂真结果后 policy 能

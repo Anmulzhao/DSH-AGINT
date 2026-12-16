@@ -198,8 +198,6 @@ function contains(rgba, size, ref, tol = 24) {
   return false
 }
 
-/* ------------------------------------------------------------------ */
-
 /** Blit `src` (size x size) into `dst` at (ox, oy) with nearest sampling. */
 function blit(dst, dw, src, size, ox, oy) {
   for (let y = 0; y < size; y += 1) {

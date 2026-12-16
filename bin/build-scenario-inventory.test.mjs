@@ -40,7 +40,7 @@ function runStatic() {
 
 const { status, stderr, inventory } = runStatic();
 
-// ── 降级模式基本行为 ────────────────────────────────────────────────────────
+// 降级模式基本行为
 test('降级模式退出码 0，且显式声明未完成实测对账', () => {
   assert.equal(status, 0, `stderr: ${stderr}`);
   assert.equal(inventory.reconciliation.complete, false);
@@ -56,7 +56,7 @@ test('降级模式所有单元状态为 UNKNOWN —— 不得用推算值冒充�
   );
 });
 
-// ── 验收项 2：清单完整 ──────────────────────────────────────────────────────
+// 验收项 2：清单完整
 test('units 数组长度必须等于 summary.totalUnits', () => {
   assert.equal(inventory.units.length, inventory.summary.totalUnits);
 });
@@ -82,7 +82,7 @@ test('计量单位定义非空且可操作（验收项 1）', () => {
   assert.match(inventory.unitDefinition, /driver\.js/);
 });
 
-// ── 验收项 6：dedicated 的边界处理 ──────────────────────────────────────────
+// 验收项 6：dedicated 的边界处理
 test('dedicated 单元不在计量范围内，但被如实记录（不静默丢弃）', () => {
   assert.ok(inventory.dedicatedUnits.count > 0, 'dedicated 段为空 = 数据被丢了');
   const inScope = inventory.units.some((u) => u.sourceFile.includes('/dedicated/'));
@@ -182,7 +182,7 @@ test('口径自洽：dedicated 单元不得出现在计量总数里', () => {
   assert.equal(inventory.dedicatedUnits.count, inventory.dedicatedUnits.units.length);
 });
 
-// ── domain 归类（设计 §2.2.3）──────────────────────────────────────────────
+// domain 归类（设计 §2.2.3）
 test('domain 归类：抽查四个代表性前缀', () => {
   const byFile = new Map();
   for (const u of inventory.units) byFile.set(u.sourceFile, u.domain);
@@ -197,14 +197,14 @@ test('不应出现 UNCLASSIFIED domain —— 出现即代表归类表漏了新�
   assert.equal(bad.length, 0, `未归类：${bad.map((u) => u.sourceFile).join(', ')}`);
 });
 
-// ── 归因归属（设计 §6.3：Phase 0 不做归因）─────────────────────────────────
+// 归因归属（设计 §6.3：Phase 0 不做归因）
 test('failCategory 恒为 null，且归因归属被显式记录 —— 不用占位值冒充已归因', () => {
   for (const u of inventory.units) assert.equal(u.failCategory, null);
   assert.match(inventory.attribution.owner, /Sprint 17/);
   assert.match(inventory.attribution.phase0Role, /不做归因/);
 });
 
-// ── 验收项 5：零第三方依赖 ──────────────────────────────────────────────────
+// 验收项 5：零第三方依赖
 test('脚本本身零第三方依赖：import 只允许 node:* 或相对路径', () => {
   const src = readFileSync(SCRIPT, 'utf8');
   const imports = [...src.matchAll(/^\s*(?:import|export)[^;]*?from\s+['"]([^'"]+)['"]/gm)].map(
@@ -219,7 +219,7 @@ test('脚本本身零第三方依赖：import 只允许 node:* 或相对路径',
   }
 });
 
-// ── FAIL 差集对账（用户要求：12 → 5 的 −7 必须逐项溯源）─────────────────────
+// FAIL 差集对账（用户要求：12 → 5 的 −7 必须逐项溯源）
 // ⚠️ 这一组必须读**完整模式的入仓清单**：上面 `inventory` 是 --static-only 产物，
 // lastKnownStatus 全为 UNKNOWN，拿它比对 FAIL 集合会永远得到空集（假绿）。
 const REPO_INVENTORY = JSON.parse(
@@ -268,14 +268,12 @@ test('对账口径：声称值 104/92/12 必须与文档一致，不得被悄悄
   assert.match(inventory.reconciliation.claimSource, /Sprint12|路线图/);
 });
 
-// ────────────────────────────────────────────────────────────────────────────
 // Phase 0.1 三层隔离（Sprint 19）
 //
 // 重心理念：字段是标注，**过滤才是隔离**。下面三组分别钉住
 //   ① 生成器真的吐出两个字段且三层计数自洽
 //   ② --check 真的会红（把门临时放宽 ⇒ 必须变红，否则是假防线）
 //   ③ contentHash 一条都没变（防「顺手把标签写进场景文件」）
-// ────────────────────────────────────────────────────────────────────────────
 
 const TIERING_PATH = join(REPO_ROOT, 'eval', 'tiers', 'agint-tiering.json');
 
@@ -394,7 +392,7 @@ test('★ Frozen 基线已落盘：名单 + 聚合 hash + H1/H3 重算值', () =
   assert.equal(b.statusKnown, true, 'statusKnown=false 时 H1/H3 会被跳过，这条断言的前提就不成立');
 });
 
-// ── --check 的红绿自证 ──────────────────────────────────────────────────────
+// --check 的红绿自证
 test('--check 基线：不动任何东西 ⇒ 退出码 0', () => {
   const r = runCheck();
   assert.equal(r.status, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
@@ -482,7 +480,7 @@ test('★ --check 抓「入仓清单有、实测没有」的单元（场景被�
   assert.match(r.stderr, /ghost-unit/);
 });
 
-// ── 防「顺手把标签写进场景文件」的护栏 ──────────────────────────────────────
+// 防「顺手把标签写进场景文件」的护栏
 test('★ 重新生成的 contentHash 必须一条都不变（sidecar 方案的护栏）', () => {
   const fresh = runStatic();
   const before = new Map(REPO_INVENTORY.units.map((u) => [u.unitId, u.contentHash]));

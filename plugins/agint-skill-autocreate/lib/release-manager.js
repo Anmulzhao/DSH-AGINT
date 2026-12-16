@@ -38,8 +38,7 @@ import { nowIso, datedId, releaseEntrySchema, checkLimit } from './storage.js';
 import { classifySpecificity } from './detector.js';
 import { judgeSkillIdentity } from './name-gate.js';
 
-// ── 纯函数（可单测）───────────────────────────────────────────────────────
-
+// 纯函数（可单测）
 /** ISO 周标识，如 '2026-W37'（周一为一周起点，UTC 口径足够预算计数用） */
 export function weekKey(date = new Date()) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -193,8 +192,7 @@ export function judgeObservation(release, records, cfg, now = new Date()) {
   return { verdict: 'postpone', reason: `观察中（${total} 次调用）`, callsTotal: total };
 }
 
-// ── 文件操作（原子落盘 / 归档）────────────────────────────────────────────
-
+// 文件操作（原子落盘 / 归档）
 async function pathExists(p) {
   try { await access(p); return true; } catch { return false; }
 }
@@ -369,8 +367,7 @@ export async function archiveSkillDir({ skillName, skillsRoot, archiveRoot, abso
   return { archived: true, dest, absorbedInto: absorbedInto ?? null };
 }
 
-// ── 孤儿清理（2026-09-21 新增）────────────────────────────────────────────
-
+// 孤儿清理（2026-09-21 新增）
 /**
  * 识别「本次发布自己造的临时/失败目录」。
  *
@@ -431,8 +428,7 @@ export async function sweepSkillOrphans({ skillsRoot, ttlMs = 3600_000, nowMs = 
   return { removed, scanned: names.length, skipped: skipped.filter((n) => !removed.includes(n)) };
 }
 
-// ── 编排器（依赖注入：table / audit / publishEvent / cfg / getService / readToolStatsRecords）──
-
+// 编排器（依赖注入：table / audit / publishEvent / cfg / getService / readToolStatsRecords）
 export function createReleaseManager(deps) {
   const {
     table, audit, publishEvent, cfg: effectiveConfig,

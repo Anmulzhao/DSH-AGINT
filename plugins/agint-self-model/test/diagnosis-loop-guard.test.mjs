@@ -109,7 +109,6 @@ const diagEvent = (distribution) => ({
   },
 });
 
-// ── 1. 核心：熔断生效（0 次回调）──────────────────────────────────────────
 {
   const h = buildHarness();
   const a6 = h.handlerFor('diagnosis.completed');
@@ -122,7 +121,6 @@ const diagEvent = (distribution) => ({
     h.reportCalls.length === 0, `calls=${h.reportCalls.length}`);
 }
 
-// ── 2. 熔断不等于功能退化：分布改由事件载荷提供 ──────────────────────────
 {
   const h = buildHarness();
   await h.handlerFor('diagnosis.completed').handler(diagEvent({ TOOL_GAP: 3, KNOWLEDGE_GAP: 2 }));
@@ -134,7 +132,6 @@ const diagEvent = (distribution) => ({
   ok('分布计数原样落到推理画像', toolGap?.count === 3, JSON.stringify(toolGap));
 }
 
-// ── 3. 判据是「来源」不是「载荷」：畸形事件同样熔断 ──────────────────────
 {
   const h = buildHarness();
   const a6 = h.handlerFor('diagnosis.completed');
@@ -146,7 +143,6 @@ const diagEvent = (distribution) => ({
     h.reportCalls.length === 0, `calls=${h.reportCalls.length}`);
 }
 
-// ── 4. 非诊断来源不受影响（第一跳仍正常）──────────────────────────────────
 {
   const h = buildHarness();
   await h.handlerFor('dream.completed').handler({ topic: 'dream.completed', payload: {} });
@@ -154,7 +150,6 @@ const diagEvent = (distribution) => ({
     h.reportCalls.length >= 1, `calls=${h.reportCalls.length}`);
 }
 
-// ── 5. 显式 update() 主路径不受影响 ──────────────────────────────────────
 {
   const h = buildHarness();
   await h.ctx.get('agint.selfModel.update')({ trigger: 'weekly' });
@@ -162,7 +157,6 @@ const diagEvent = (distribution) => ({
     h.reportCalls.length >= 1, `calls=${h.reportCalls.length}`);
 }
 
-// ── 6. 风暴模拟：环确已断开 ──────────────────────────────────────────────
 {
   const h = buildHarness();
   const a6 = h.handlerFor('diagnosis.completed');
@@ -185,7 +179,6 @@ const diagEvent = (distribution) => ({
     inspect.diagnosisLoopGuard?.trips === 20, JSON.stringify(inspect.diagnosisLoopGuard));
 }
 
-// ── 7. 可回滚：guard=false 恢复旧行为 ────────────────────────────────────
 {
   const h = buildHarness({ diagnosis_loop_guard: false });
   await h.handlerFor('diagnosis.completed').handler(diagEvent({ TOOL_GAP: 1 }));
@@ -198,7 +191,6 @@ const diagEvent = (distribution) => ({
     stats.diagnosisLoopGuard?.trips === 0, JSON.stringify(stats.diagnosisLoopGuard));
 }
 
-// ── 8. 影子纪律：handler 永不抛 ──────────────────────────────────────────
 {
   const h = buildHarness();
   const a6 = h.handlerFor('diagnosis.completed');
@@ -212,7 +204,6 @@ const diagEvent = (distribution) => ({
   ok('handler 喂垃圾 payload 永不抛', threw === false);
 }
 
-// ── 9. 端到端闭环：复刻生产链路，验证调用次数收敛 ────────────────────────
 //
 // 前面几条是单元级的（只喂 handler）。这条把链路接全：
 //   真 diagnosis.report()（会 publish）→ 真 eventBus 分发 → 真 A6 handler

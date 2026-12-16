@@ -23,16 +23,12 @@
 
 import { z } from 'zod';
 
-// ── 上限（Sprint14 §4.7）────────────────────────────────────────────────
-
 export const LIMITS = Object.freeze({
   CHALLENGES: 200,       // 超限 warn，不自动 prune
   ATTEMPTS: 500,         // 超限 warn
   DIFFICULTY_STATE: 100, // 每域一行，超限 warn
   AUDIT_LOG: 1000,       // 唯一自动滚动清理
 });
-
-// ── 挑战状态机（§4.3 模块 + §4.5 执行边界）───────────────────────────────
 
 export const CHALLENGE_STATUSES = Object.freeze([
   'open',          // 生成后待领取
@@ -45,15 +41,12 @@ export const CHALLENGE_STATUSES = Object.freeze([
 
 export const VERDICT_RESULTS = Object.freeze(['pass', 'fail']);
 
-// ── 难度档（§4.3 [3] difficulty-ctl）─────────────────────────────────────
-
 export const DIFFICULTY_LEVELS = Object.freeze(['D1', 'D2', 'D3', 'D4', 'D5']);
 
 export const DIFFICULTY_INDEX = Object.freeze(
   DIFFICULTY_LEVELS.reduce((m, lv, i) => { m[lv] = i; return m; }, {}),
 );
 
-// ── 模板域（§5.2 B-3：原 4 个域模板；v0.1.3 并入生产能力画像的两域）────────
 //
 // 2026-10-06 零挑战根因（待做清单论证 §3.2）：self-model capability_map 的域
 // 全部来自 evolution failure_pattern category（实测只有 integration/correctness），
@@ -69,7 +62,6 @@ export const TEMPLATE_DOMAINS = Object.freeze([
   'correctness',
 ]);
 
-// ── D4：数据来源黑名单副本（三处副本之一；curriculum 自己是来源）────────────
 //
 // Sprint14 §2.1：curriculum 的挑战执行会刻意重复工具调用，若不隔离：
 //   - skill-autocreate 会把「做挑战」误判为可标准化重复模式 → 垃圾候选
@@ -107,8 +99,6 @@ export function isExcludedRecord(record) {
   }
   return false;
 }
-
-// ── FROZEN data schema（Sprint14 §4.7 4 表）──────────────────────────────
 
 export const ChallengeSchema = z.object({
   id: z.string().min(1),
@@ -201,8 +191,6 @@ export const AuditLogSchema = z.object({
   details: z.record(z.any()).default({}),
   reason: z.string().nullable().default(null),
 });
-
-// ── 配置（§4.3/§4.6 + 7.1 风险缓解）───────────────────────────────────────
 
 export const ConfigSchema = z.object({
   // boundary-probe（§4.3 [1]）

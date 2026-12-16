@@ -90,7 +90,6 @@ export async function computeMetrics(sources) {
     });
   };
 
-  // ---- cron: blind spots ----
   const cron = sources?.cron;
   if (cron && typeof cron.health === 'function') {
     try {
@@ -136,7 +135,6 @@ export async function computeMetrics(sources) {
     } catch { /* source unhealthy → skip */ }
   }
 
-  // ---- rules: adherence + redundancy ----
   const rules = sources?.rules;
   if (rules) {
     try {
@@ -167,7 +165,6 @@ export async function computeMetrics(sources) {
     } catch { /* skip */ }
   }
 
-  // ---- wiki: knowledge health ----
   const wiki = sources?.wiki;
   if (wiki && typeof wiki.lint === 'function') {
     try {
@@ -182,7 +179,6 @@ export async function computeMetrics(sources) {
     } catch { /* skip */ }
   }
 
-  // ---- memory: scale + health ----
   const memory = sources?.memory;
   if (memory && typeof memory.stats === 'function') {
     try {
@@ -218,7 +214,6 @@ export async function computeMetrics(sources) {
     } catch { /* skip */ }
   }
 
-  // ---- eventBus: sync 订阅数 + 死信率（A10 尾巴；软降级→缺省不 push） ----
   const eventBus = sources?.eventBus;
   if (eventBus && typeof eventBus.metricsSnapshot === 'function') {
     try {
@@ -233,7 +228,6 @@ export async function computeMetrics(sources) {
     } catch { /* skip：bus 不可用时不 push eventBus 指标 */ }
   }
 
-  // ---- Day 0 扩展块（metrics-ext.js）：4 个新原子 key ----
   try {
     const ext = await computeMetricsExt({
       skillAutocreate: sources?.skillAutocreate,

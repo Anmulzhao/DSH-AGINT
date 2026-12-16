@@ -30,8 +30,6 @@
 
 import { createHash } from 'node:crypto';
 
-// ── 规范化 / 指纹 ───────────────────────────────────────────────────────
-
 /**
  * steps 规范化 → 稳定指纹。
  *
@@ -71,8 +69,6 @@ export function stepsOf(evidence) {
   return null;
 }
 
-// ── 方案 2/3：确定性附加信号（只报 flags，不改 verdict）──────────────────
-
 const TRANSITION_RE = /(先|再|然后|接着|随后|之后|之前|若|则|最后|第一步|第二步|第一步|phase|then|after|before|finally|if\b.*\bthen\b)/i;
 
 /**
@@ -106,8 +102,6 @@ export function diversitySignals(spec, steps) {
 
   return { keywordSteps, maxPerStep, transitionHits, flags };
 }
-
-// ── 方案 1 + 4：复读判定（核心）─────────────────────────────────────────
 
 /**
  * 判定一次 pass 是否为「复读」（应不计入能力成功数）。
@@ -144,7 +138,6 @@ export function detectReplay({
   const steps = stepsOf(evidence);
   const fp = stepsFingerprint(steps);
 
-  // ── 方案 4：判据指纹（原样复读）──────────────────────────────────────
   if (fingerprintEnabled && fp) {
     result.fingerprint = fp;
     const sameFp = priorPasses.find((p) => stepsFingerprint(stepsOf(p.evidence)) === fp);
@@ -156,7 +149,6 @@ export function detectReplay({
     }
   }
 
-  // ── 方案 1：题面实例去重（换说法填两遍，核心护栏）────────────────────
   // 口径：同 domain+level+prompt 的第 2 次及以后的 pass 不计成功。
   // 注意：history 里不含本次（index.js 在判定前查表），故「已有 1 条 = 本次是第 2 次」。
   if (promptDedupEnabled && !result.isReplay) {
@@ -175,7 +167,6 @@ export function detectReplay({
     }
   }
 
-  // ── 方案 2/3：确定性附加信号（默认只记 flags，不改 isReplay）──────────
   if (Array.isArray(steps)) {
     result.signals = diversitySignals(spec, steps);
   }

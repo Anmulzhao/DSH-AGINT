@@ -66,8 +66,6 @@ function render(tool, value) {
   return tool.output.render({}, value).map((part) => part.text).join('\n');
 }
 
-// ── 纯函数：口径与边界 ────────────────────────────────────────────────
-
 test('scanHorizon: 空池三个字段都是 null', () => {
   assert.deepEqual(scanHorizon([], NOW), {
     oldestEntryDays: null,
@@ -110,8 +108,6 @@ test('scanHorizon: 天数口径回退到 updatedAt / createdAt，与 decayScan �
   assert.equal(h.nextThresholdDays, 60);
 });
 
-// ── negative control：判据对数据变化必须敏感 ──────────────────────────
-
 test('negative control: 同一条数据跨过 90 天，nextThresholdDays 必须从 48 变 0 且产生动作', async () => {
   const fresh = await makeService([['a', entry(42)]]).decayScanRun({ apply: false });
   const stale = await makeService([['a', entry(95)]]).decayScanRun({ apply: false });
@@ -121,8 +117,6 @@ test('negative control: 同一条数据跨过 90 天，nextThresholdDays 必须�
   assert.equal(stale.actions.length, 1);
   // 若有人把 scanHorizon 从 report 里摘掉，上面三行至少有一行会变红。
 });
-
-// ── 端到端：真 service → 真 report → 真 render ─────────────────────────
 
 test('decayScanRun: 0 动作的 report 自带 oldest / nextThreshold（本次改动的生产出口）', async () => {
   const service = makeService([

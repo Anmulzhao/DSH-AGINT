@@ -435,8 +435,7 @@ test('evaluateAesthetics 一站式：钉死数据 → 53.4；worst/advice 齐备
   assert.ok(out.advice.evidence);
 });
 
-// ── r3 双计数拆解（提案 51e6e24f）──────────────────────────────────────────
-
+// r3 双计数拆解（提案 51e6e24f）
 test('r3：矛盾/重复不进 noise 分子，只在 redundancy 记一次账', () => {
   // 同一批「重复/矛盾」数据，两组只差这两个原子值
   const base = {
@@ -490,8 +489,7 @@ test('r3：noise 分子只认死条目——orphans 与 noEvidence 仍进分子'
   assert.ok(Math.abs(c.noise.value - 0.1) < 1e-6);
 });
 
-// ── 判尺指纹（提案 98c8e911）───────────────────────────────────────────────
-
+// 判尺指纹（提案 98c8e911）
 test('公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）', () => {
   assert.equal(FORMULA_VERSION, 'r4');
 });
@@ -510,8 +508,7 @@ test('判尺指纹对 key 书写顺序不敏感（stableStringify 按 key 排序
   assert.equal(a, b, '只是代码风格变动，不该被判为「尺子变了」');
 });
 
-// ── Q1 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D）──────────────────
-
+// Q1 基线重定（提案 6be656fd；老板 2026-10-09 拍板方案 D）
 test('medianBy：奇偶取值正确，空数组返回 null（不返回 0）', () => {
   assert.equal(medianBy([3, 1, 2]), 2);
   assert.equal(medianBy([4, 1, 2, 3]), 2.5);

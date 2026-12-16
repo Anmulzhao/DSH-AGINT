@@ -122,7 +122,6 @@ describe('cron summarizeResult · 约定式 summary 通道', () => {
   });
 });
 
-// ── runNow 出口的 lastError 形状守卫（源码级，同 services-map 风格）────────
 // 2026-10-04 实测：runNow 原样返回 job.lastError（{ startedAt, message } 对象），
 // 工具输出 schema 声明 oneOf [string, null] ⇒ matched 0，失败原因整条被吞。
 test('runNow 出口把 lastError 转成字符串后才返回（⛔ 不许原样返回对象）', () => {

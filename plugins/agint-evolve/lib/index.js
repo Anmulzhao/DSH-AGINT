@@ -553,7 +553,7 @@ function apply(ctx, config) {
       ? resolve(autoRoot, 'eval', 'attribution', 'fail-attribution.json')
       : null;
 
-  // ── 锚定门（2026-12-13）──────────────────────────────────────────────
+  // 锚定门（2026-12-13）
   // 仓库根三级：config > env AGINT_REPO_ROOT > 逐级向上探测。
   // 三级都拿不到 ⇒ anchorRepoFiles 传 null，门只跑弱门（见 propose）。
   const anchorRepoRoot = config.anchorRepoRoot
@@ -597,7 +597,7 @@ function apply(ctx, config) {
       ? resolve(autoRoot, 'test', 'known-red.json')
       : null;
 
-  // ---- storage domain (double-sentinel pattern, K4/K8) ----
+  // storage domain (double-sentinel pattern, K4/K8)
   let domain = null;
   let domainError = null;
   let disposed = false;
@@ -647,7 +647,7 @@ function apply(ctx, config) {
     return `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   };
 
-  // ---- 执行队列（2026-10-27）---------------------------------------------
+  // 执行队列（2026-10-27）
   // 「批准即入队、执行器来捡」的存取层。判据全在 lib/execution.js（纯函数），
   // 这里只做读改写。⛔ 不在这里判断「该不该跑」—— 那是调用方的事，
   // 判定散进存取层就会出现「同一个问题两个答案」。
@@ -870,7 +870,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ---- review files: path discipline + walk (same as agint-wiki) ----
+  // review files: path discipline + walk (same as agint-wiki)
   // Windows 路径逃逸误报修复（2026-10-14）：
   // `resolve()` 在 win32 返回反斜杠路径（`D:\...\reviews`），而判据
   // `abs.startsWith(root + '/')` 拼出的 `D:\...\reviews/` 与真实
@@ -936,7 +936,7 @@ function apply(ctx, config) {
     }
   };
 
-  // ---- live data snapshot from the sibling agint-* services ----
+  // live data snapshot from the sibling agint-* services
   const safe = async (fn) => {
     try {
       const v = fn();
@@ -1099,7 +1099,7 @@ function apply(ctx, config) {
     return snapshot;
   }
 
-  // ── evolution.proposed 发布（Sprint 12 A1 接线，2026-09-20） ──────────────
+  // evolution.proposed 发布（Sprint 12 A1 接线，2026-09-20）
   // 背景：本主题此前**只有订阅方、没有生产发布方** —— agint.population.publishProposed
   //   注册了但生产调用点为 0，生产数据只剩 3 条 09-04 的历史探针。真正的提案源
   //   （生产 55 条）是这里的 propose()，所以发布方接在此处。
@@ -1141,7 +1141,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── evolution.status-changed 发布（2026-11-02 接线）─────────────────────
+  // evolution.status-changed 发布（2026-11-02 接线）
   //
   // ## 补的是哪个洞
   //
@@ -1299,7 +1299,7 @@ function apply(ctx, config) {
     return updated;
   }
 
-  // ── A1：findings → 提案（2026-12-02）─────────────────────────────────────
+  // A1：findings → 提案（2026-12-02）
   //
   // ## 补的是哪个洞
   // 周复盘一直在产 findings，但 findings 只会被打印进 md，然后**等某个会话读到报告、
@@ -1373,7 +1373,7 @@ function apply(ctx, config) {
     return base;
   }
 
-  // ---- service ----
+  // service
   const svc = {
     dataSnapshot,
 
@@ -1890,7 +1890,7 @@ function apply(ctx, config) {
       return out;
     },
 
-    // ── 执行队列（2026-10-27）─────────────────────────────────────────
+    // 执行队列（2026-10-27）
     //
     // 「批准即执行」的存取层。谁来跑不在这里 —— 由 agint-executor 的 tick 调
     // `claimDueExecutions()` 捡到期任务，跑完把结果交回 `finishExecution()`。
@@ -2023,7 +2023,7 @@ function apply(ctx, config) {
       });
       await et.put(execId, next);
 
-      // ── 部分落地（2026-10-28，提案 `846f4fbb` 实证）──────────────────
+      // 部分落地（2026-10-28，提案 `846f4fbb` 实证）
       //
       // 「job 成功」≠「提案做完」。一次自动执行的原子单元是一个文件的一次编辑，
       // 而提案横跨多文件是常态 —— driver v0.9.0 起会把 `scope`（unitsApplied/unitsTotal/

@@ -51,7 +51,7 @@ function semanticLine(sem, host) {
 export function registerTools(ctx, api) {
   if (!ctx?.tools || typeof ctx.tools.register !== 'function') return;
 
-  // ── 只读 ──
+  // 只读
   ctx.tools.register(defineTool({
     name: 'upstream_status',
     description: '查看上游判读器（agint-upstream-watch）的状态：已判读多少个 dsh 版本、各版本的 LLM 判读是成功还是失败、最近几次结论。只读，零副作用。当需要回答「dsh 最近有新版吗、对我们有影响吗」时先看这个。',
@@ -159,7 +159,7 @@ export function registerTools(ctx, api) {
     },
   }));
 
-  // ── 只读：判读准不准（v0.3）──
+  // 只读：判读准不准（v0.3）
   ctx.tools.register(defineTool({
     name: 'upstream_calibration',
     description: '查看上游判读器自己的准确度：哪些版本已经装上并对拍过、误报几个包、漏报几个包、错在哪个包的哪个符号。只读。当需要判断「这套判读到底靠不靠得住」时用这个 —— ⛔ 它不产合成分数，只给可核对的逐条记录。',
@@ -254,7 +254,7 @@ export function registerTools(ctx, api) {
     },
   }));
 
-  // ── 写：会落事实，可能产提案 ──
+  // 写：会落事实，可能产提案
   ctx.tools.register(defineTool({
     name: 'upstream_digest',
     description: '手动判读一个 dsh 发行版本：拉 release 正文 → 实测 AGINT 用到的上游 API 有没有变 → 判读机会与缺口。会写入判读记录；若判读成功且确有值得做的事，会写一条**不可自动执行**的提案（需人工批准）。⛔ 它不会、也不能安装或升级 dsh。',

@@ -66,8 +66,7 @@ function sourcesOf(f, setsDir = DEFAULT_SETS_DIR) {
   return readRuntimeSources({ storages: f.storages, setsDir, env: { DSH_HOME: f.dir } });
 }
 
-// ── 数据源层 ──────────────────────────────────────────────────────────────
-
+// 数据源层
 test('isoWeekKey 用标准 ISO 周，跨年不串', () => {
   assert.equal(isoWeekKey('2026-11-07T00:00:00Z'), '2026-W45');
   assert.equal(isoWeekKey('2026-01-01T00:00:00Z'), '2026-W01');
@@ -140,8 +139,7 @@ test('⛔ 处方来源若带上 anchorAvailable=true 仍缺字段 ⇒ 还是 0 �
   } finally { rmSync(f.dir, { recursive: true, force: true }); }
 });
 
-// ── sink 安全闸 ───────────────────────────────────────────────────────────
-
+// sink 安全闸
 test('⛔ 演练域等于生产 storages ⇒ 未 approve 一律拒绝', () => {
   const f = fixture();
   try {
@@ -179,8 +177,7 @@ test('makeDryRunSink 只记录载荷、零写入；describeSinks 列出两个真
   assert.equal(describeSinks().available.length, 2);
 });
 
-// ── 编排器 ────────────────────────────────────────────────────────────────
-
+// 编排器
 test('⛔ 真实模式（空集锚）：无合格处方 ⇒ 信封拒、G1/G2 必拒、五个计数恒 0', () => {
   const f = fixture();
   try {

@@ -235,7 +235,7 @@ test('pause/resume/config 运行时开关', async () => {
   assert.equal(before.pass_ceiling, 0.70);
 });
 
-// ── v0.1.4 生成期去重 / v0.1.5 题目池 ────────────────────────────────────
+// v0.1.4 生成期去重 / v0.1.5 题目池
 //
 // 背景：challenge-gen 是 (domain, level, variant) 的确定性纯函数，2026-10-08
 // 与 2026-10-15 两批生产数据出现过逐字相同的挑战（生产存储实测）。以下用例
@@ -362,8 +362,7 @@ test('去重：force=true 显式绕过（与冷却同语义）', async () => {
   assert.equal(forced.generated[0].level, 'D1', 'force 绕过去重，回到 D1');
 });
 
-// ── v0.1.5 题库自检 ──────────────────────────────────────────────────────
-
+// v0.1.5 题库自检
 test('题库：每个域每档都有题，integration/correctness 每档 ≥3 道', async () => {
   const { bankSize, totalBankSize } = await import('../lib/challenge-gen.js');
   const { DIFFICULTY_LEVELS } = await import('../lib/schema.js');
@@ -415,8 +414,7 @@ test('题库：generateChallenge 不传 variant 时输出与 v0.1.4 逐字一致
   assert.equal(noVariant.verifySpec.expected, '43');
 });
 
-// ── v0.2.4 域毕业让位（端到端：difficulty_state → probe）──────────────────
-
+// v0.2.4 域毕业让位（端到端：difficulty_state → probe）
 function bootWithDifficulty(snapshot, difficultyRows) {
   const ctx = mockCtx({
     'agint.selfModel': { snapshot: async () => snapshot, update: async () => ({ ok: true }) },

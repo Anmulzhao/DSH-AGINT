@@ -84,8 +84,6 @@ test('阈值边界：恰好等于允许幅度不算退化，超过一点才算',
   assert.equal(justOver.verdict, 'regressed');
 });
 
-// ── decidePolicy 接入 ────────────────────────────────────────────────────
-
 function highScoreResult() {
   return {
     targetId: 'target-1',

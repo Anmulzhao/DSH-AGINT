@@ -64,8 +64,6 @@ const TOOL_TRAJ = [
 
 const SEEDS = new Array(11).fill(0).map((_, i) => ({ id: `seed-${i}`, pattern: `p-${i}` }));
 
-// ── 修复 1：显式 trajectory 优先于 failure_pattern 单行 ─────────────────
-
 test('annotate: failureId 命中表内时，显式 trajectory 仍被采用（修前恒 UNCERTAIN）', async () => {
   const failures = [
     { id: 'evt-1', pattern: 'executor-run-failed', evidence: 'no actionable candidate', severity: 'high', occurrences: 3 },
@@ -103,8 +101,6 @@ test('annotate: 显式 trajectory 为空数组时仍走单行兜底（空证据�
   const ev = JSON.parse(r.evidence);
   assert.equal(ev.trajectorySource, 'failure_pattern');
 });
-
-// ── 修复 2：sandbox.failed 自动归因路径写表必须成功 ───────────────────
 
 test('analyzeFailedSmoke: rootCause 归一到 FROZEN 大写枚举，evidence 为 string，写表成功', async () => {
   const { services, stores } = makeCtx({ failures: SEEDS });

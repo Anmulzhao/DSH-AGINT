@@ -26,8 +26,7 @@ import {
   DEFAULT_REASONING_EFFORT,
 } from '../lib/consolidation.js';
 
-// ── 纯函数：buildConsolidationPrompt ──────────────────────────────────────
-
+// 纯函数：buildConsolidationPrompt
 // 2026-09-21（方案 B 分级去重，proposals/agint-dream-dedupe-lineage.md §4.2）：
 // 带 dedupeSuspicion 的候选必须把「疑似重复对象」显式写给模型 —— 这是 gate 与
 // LLM 之间的契约：gate 只标不判，判定权在 LLM。提示不得退化成"直接 merge"的指令。
@@ -91,8 +90,7 @@ test('buildConsolidationPrompt: 空 gated 输出约束 0', () => {
   assert.match(out, /Operations array length MUST equal 0/);
 });
 
-// ── Schema 子集自检（不调 DSH assert，但保证形态正确） ──────────────────────
-
+// Schema 子集自检（不调 DSH assert，但保证形态正确）
 test('CONSOLIDATION_OUTPUT_SCHEMA: 是 object-root，且 operations 是 array of object', () => {
   assert.equal(CONSOLIDATION_OUTPUT_SCHEMA.type, 'object');
   assert.ok(CONSOLIDATION_OUTPUT_SCHEMA.properties.operations);
@@ -108,8 +106,7 @@ test('CONSOLIDATION_OUTPUT_SCHEMA: 是 object-root，且 operations 是 array of
   assert.deepEqual(CONSOLIDATION_OUTPUT_SCHEMA.required, ['operations']);
 });
 
-// ── 退化路径 ─────────────────────────────────────────────────────────────
-
+// 退化路径
 test('consolidate: gated 为空 → not-attempted（内容闸门，不是失败）', async () => {
   const result = await consolidate({
     ctx: { get: () => ({}) },
@@ -170,8 +167,7 @@ test('consolidate: spawn provider 未注册 → failed, reason 解释', async ()
   assert.match(result.reason, /spawn provider not registered/);
 });
 
-// ── 成功路径（用 mock subagent 注入） ────────────────────────────────────
-
+// 成功路径（用 mock subagent 注入）
 function makeMockCtx({ runResult, throwOnCreate = false, throwOnStart = false, legacy = false }) {
   const calls = { createArgs: null, startArgs: null, disposed: [] };
   const handle = {
@@ -327,7 +323,7 @@ test('consolidate: structured 缺失 → failed', async () => {
   assert.match(result.reason, /structured output invalid/);
 });
 
-// ── 子代理空壳根因回归（2026-09-27，K114）──────────────────────────────────
+// 子代理空壳根因回归（2026-09-27，K114）
 // 病灶：agents.create() 未传 meta.agentPreset ⇒ child 会话 agentPreset=null、
 // modelSelection=null、turn 空、surfaceTokens=0 —— 不报错，但一步都跑不动，
 // 静默落回 heuristic-degraded（该回退已于 2026-10-25 删除）。18 个 dream-consolidation-* 会话全是这么死的。

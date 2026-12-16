@@ -164,8 +164,7 @@ function detectToolAnomaly(report = null) {
   return signals;
 }
 
-// ── 子源 2：metrics 退化 ──────────────────────────────────────────────────
-
+// 子源 2：metrics 退化
 const ERROR_METRIC_KEYS = /blocked|rejected|fail|error|deny|stale|anomaly/i;
 
 function metricsSnapshotFile() {
@@ -331,8 +330,7 @@ function detectCompressLoss(ctx, report = null) {
   }
 }
 
-// ── 子源 5：session 完整性（v0.3.0 实装）──────────────────────────────────
-
+// 子源 5：session 完整性（v0.3.0 实装）
 /**
  * zstd 可执行文件的候选清单（按优先级）。
  *

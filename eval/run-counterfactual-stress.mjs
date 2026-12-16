@@ -33,8 +33,6 @@ const SCENARIO_FILE = join(__dirname, 'scenarios', 'dedicated', 'agint-diagnosis
 const SOFT_THRESHOLD = 0.5; // 设计稿 §三：首次发布软门槛
 const ROADMAP_TARGET = 0.7; // 设计稿 §三：路线图目标
 
-// ── 加载 scenario JSON ───────────────────────────────────────────────────
-
 const raw = await readFile(SCENARIO_FILE, 'utf8');
 const scenario = JSON.parse(raw);
 const fixtures = Array.isArray(scenario.fixtures) ? scenario.fixtures : [];
@@ -42,8 +40,6 @@ if (fixtures.length < 10) {
   console.error(`[FAIL] scenario.fixtures 必须 ≥10 条，实得 ${fixtures.length}`);
   process.exit(1);
 }
-
-// ── 加载 plugin + 真 counterfactual service ──────────────────────────────
 
 const pluginMod = await import(`${AGINT_URL}/plugins/agint-diagnosis/lib/index.js`);
 
@@ -75,8 +71,6 @@ function makeMockCtx(failures) {
   };
 }
 
-// ── 构造 10 条种子失败（保 cold-start 守门过） ────────────────────────────
-
 const seedFailures = Array.from({ length: 10 }, (_, i) => ({
   id: `seed-${i}`,
   pattern: `seed pattern ${i}`,
@@ -85,8 +79,6 @@ const seedFailures = Array.from({ length: 10 }, (_, i) => ({
   category: 'other',
   occurrences: 1,
 }));
-
-// ── 主循环：每条 fixture 跑 counterfactual ────────────────────────────────
 
 const rows = [];
 let hits = 0;

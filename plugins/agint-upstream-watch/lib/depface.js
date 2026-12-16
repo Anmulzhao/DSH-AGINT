@@ -447,7 +447,7 @@ export function extractApiSymbols(text) {
       .trim();
     if (!line) continue;
 
-    // ── 多行 export 块：累积到出现 `}` ──
+    // 多行 export 块：累积到出现 `}`
     if (collecting) {
       buf += ` ${line}`;
       if (line.includes('}')) {
@@ -459,7 +459,7 @@ export function extractApiSymbols(text) {
       continue;
     }
 
-    // ── 声明行 ──
+    // 声明行
     const decl = /^export\s+(?:declare\s+)?(?:abstract\s+)?(function|class|interface|type|const|enum|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line);
     if (decl) {
       const [, kindWord, symName] = decl;
@@ -481,14 +481,14 @@ export function extractApiSymbols(text) {
       continue;
     }
 
-    // ── 花括号记账（决定 owner 何时结束）──
+    // 花括号记账（决定 owner 何时结束）
     for (const ch of line) {
       if (ch === '{') braceDepth += 1;
       else if (ch === '}') braceDepth -= 1;
     }
     if (owner && braceDepth < ownerDepth) { owner = null; ownerDepth = 0; }
 
-    // ── interface / class 成员 ──
+    // interface / class 成员
     if (owner) {
       const mem = /^(?:readonly\s+)?([A-Za-z_$][\w$]*)\??\s*(\(|<|:)/.exec(line);
       if (mem && mem[1] !== 'constructor') {
@@ -726,7 +726,7 @@ export async function probePackageApi({ pkg, toVersion, usedNames = [], env = pr
 
   const newFiles = extractApiSurface(tar.buf);
   const d = diffSurface(oldFiles, newFiles);
-  // ── 语义面（v0.2）：签名之外的、AGINT 会真受影响的变化 ──
+  // 语义面（v0.2）：签名之外的、AGINT 会真受影响的变化
   // 与 API 面共用同一次 tarball 拉取 —— 拉两遍既慢又可能拿到两个不同快照。
   const sem = collectSemanticDeltas({
     oldFiles, newFiles, selfFrom: fromVersion, selfTo: toVersion,
@@ -742,7 +742,7 @@ export async function probePackageApi({ pkg, toVersion, usedNames = [], env = pr
         ? 'warn'
         : sem.deltas.length > 0 ? 'info' : 'none';
 
-  // ── 使用面加权：把「API 变了」和「AGINT 受影响」分开 ──
+  // 使用面加权：把「API 变了」和「AGINT 受影响」分开
   // ⛔ 判据只看**被删/被收窄**的符号在不在使用面里。
   //    新增符号再多也不构成风险；ref 形式的变化已经在 diffSurface 里滤掉了。
   const wildcard = used.has('*');

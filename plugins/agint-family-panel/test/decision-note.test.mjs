@@ -120,7 +120,6 @@ function oldPreserved(prevNote) {
   return keep === '' || keep.startsWith(MARK) ? '' : ` ｜ 原记录：${keep}`;
 }
 
-// ── D1 ⛔ 阴性对照 ────────────────────────────────────────────────────
 test('D1 阴性对照：旧判据对「面板自己写过的记录」判空（证明 D2/D3 在测真问题）', () => {
   assert.equal(oldPreserved(EVIDENCE), '',
     '旧判据必须把带前缀的记录判成「不用保留」——这就是 a85ef850 被清空的原因');
@@ -128,7 +127,6 @@ test('D1 阴性对照：旧判据对「面板自己写过的记录」判空（�
     '旧判据对无前缀的反而保留 —— 差别只在前缀，与价值无关');
 });
 
-// ── D2 带前缀的上一版记录必须保留 ──────────────────────────────────
 test('D2 上一版是面板写的（带前缀）⇒ 改判后原记录仍在新 note 里', async () => {
   const evolve = fakeEvolve({ p1: row({ note: EVIDENCE }) });
   const ctx = makeCtx({ evolve });
@@ -146,7 +144,6 @@ test('D2 上一版是面板写的（带前缀）⇒ 改判后原记录仍在新 
   assert.ok(note.includes('proposed'), '新抬头要在');
 });
 
-// ── D3 连续改判不丢记录 ─────────────────────────────────────────────
 test('D3 连续改判 5 次 ⇒ 第一份证据一次都不丢', async () => {
   const evolve = fakeEvolve({ p1: row({ note: EVIDENCE }) });
   const ctx = makeCtx({ evolve });
@@ -166,7 +163,6 @@ test('D3 连续改判 5 次 ⇒ 第一份证据一次都不丢', async () => {
   }
 });
 
-// ── D4 长度上限仍然生效 ────────────────────────────────────────────
 test('D4 保留旧记录不得突破长度上限（膨胀保护换个正确的实现）', async () => {
   const huge = `${MARK} · 2026-10-01T00:00:00.000Z · wontfix · ${'证'.repeat(2000)}`;
   const evolve = fakeEvolve({ p1: row({ note: huge }) });
@@ -183,7 +179,6 @@ test('D4 保留旧记录不得突破长度上限（膨胀保护换个正确的�
   assert.ok(note.endsWith('…'), '截断要有明确标记，不能悄悄切');
 });
 
-// ── D5 上一版为空不拼垃圾前缀 ──────────────────────────────────────
 test('D5 上一版 note 为空 ⇒ 不出现空的「原记录：」', async () => {
   const evolve = fakeEvolve({ p1: row({ note: '' }) });
   const ctx = makeCtx({ evolve });

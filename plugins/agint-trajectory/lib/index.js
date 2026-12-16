@@ -51,7 +51,7 @@ function apply(ctx, config) {
   let unsubscribe = null;
   let bus = { subscribed: [], degraded: false, reason: null };
 
-  // ── 运行时三态（§7.1 正交：落盘档位 / 采样率 / 熔断）─────────────────
+  // 运行时三态（§7.1 正交：落盘档位 / 采样率 / 熔断）
   let enabled = cfg.enabled;
   let recordMode = cfg.recordMode;
   const sampleRates = { ...DEFAULTS.SAMPLE_RATES, ...(cfg.sampleRates ?? {}) };
@@ -85,7 +85,7 @@ function apply(ctx, config) {
     return d.table(tableName);
   };
 
-  // ── 状态装载 / 节流持久化 ──────────────────────────────────────────────
+  // 状态装载 / 节流持久化
   const loadState = async () => {
     try {
       const tc = await table('counters');
@@ -115,7 +115,7 @@ function apply(ctx, config) {
     flushTimer.unref?.();
   }
 
-  // ── 事件 / 指标（软降级，绝不阻塞记录）──────────────────────────────────
+  // 事件 / 指标（软降级，绝不阻塞记录）
   async function publish(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -142,7 +142,7 @@ function apply(ctx, config) {
     if (!disposed) console.warn(`[${name}] drop: ${kind} ${JSON.stringify(payload)}`);
   }
 
-  // ── FROZEN 1/5：record（永不 throw）─────────────────────────────────────
+  // FROZEN 1/5：record（永不 throw）
   async function record(input = {}) {
     try {
       const now = new Date();
@@ -210,7 +210,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── FROZEN 2/3：get / list ─────────────────────────────────────────────
+  // FROZEN 2/3：get / list
   async function get(id) {
     if (!id) return null;
     const t = await table('trajectories');
@@ -242,7 +242,7 @@ function apply(ctx, config) {
       .slice(0, limit);
   }
 
-  // ── FROZEN 4：export（成功/失败物理分离）─────────────────────────────────
+  // FROZEN 4：export（成功/失败物理分离）
   async function exportTrajectories(opts = {}) {
     const rows = await list({ ...(opts.filter ?? {}), limit: opts.filter?.limit ?? MAX_LIST });
     const format = opts.format === 'jsonl' ? 'jsonl' : 'sharegpt';
@@ -253,7 +253,7 @@ function apply(ctx, config) {
     return writeExport({ dir: opts.dir ?? cfg.exportDir, date: opts.date, format, ...built });
   }
 
-  // ── FROZEN 5：stats ────────────────────────────────────────────────────
+  // FROZEN 5：stats
   const stats = () => computeStats({
     table, cfg, counters, calibration, sampleRates, mode: recordMode, enabled, bus,
   });
@@ -261,7 +261,7 @@ function apply(ctx, config) {
   const linkAttribution = (id, patch = {}) => linkAttributionRow({ table, id, patch });
   const findTarget = (ref = {}) => findAttributionTarget({ table, ref });
 
-  // ── 非 FROZEN 开关（§4.2）──────────────────────────────────────────────
+  // 非 FROZEN 开关（§4.2）
   function setEnabled(next) {
     enabled = Boolean(next);
     if (enabled) failStreak = 0;
@@ -301,7 +301,7 @@ function apply(ctx, config) {
     return report;
   }
 
-  // ── 事件订阅（§5.1，含降级路径）─────────────────────────────────────────
+  // 事件订阅（§5.1，含降级路径）
   const handleEnvelope = createEnvelopeHandler({
     record, findAttributionTarget: findTarget, linkAttribution,
   });

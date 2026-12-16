@@ -13,8 +13,6 @@
  * **纯函数**：输入（challenge + evidence + 配置 + 时间）→ 输出判定，无副作用。
  */
 
-// ── verifySpec → 断言函数（C1 的机器侧）──────────────────────────────────
-
 function assertExitCodeOutput(spec, ev) {
   if (ev.exitCode !== 0) {
     return { pass: false, reason: `exitCode=${ev.exitCode}，期望 0` };
@@ -144,8 +142,6 @@ function detectEvidenceInvalidation(spec, ev) {
   }
   return null;
 }
-
-// ── judge ────────────────────────────────────────────────────────────────
 
 /**
  * 判定一次挑战提交。

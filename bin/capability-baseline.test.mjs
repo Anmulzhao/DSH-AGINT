@@ -37,7 +37,6 @@ function emptySets() {
 
 function cleanup(dir) { rmSync(dir, { recursive: true, force: true }); }
 
-// ── 空集语义测「行为」，⛔ 不钉死真实仓库的当前状态 ────────────────────────
 // 2026-11-08：真实仓库已由委托机械真值填充并密封（READY / 17 标签）。
 // 把「0 标签」断言绑在 DEFAULT_SETS_DIR 上会让测试随数据状态漂移，
 // 故改为构造隔离空集测行为，真实仓库只断言不变量。
@@ -79,7 +78,6 @@ test('真实仓库冻结集：只钉不变量，不钉当前状态快照', () =>
   }
 });
 
-// ── 密封性 / 篡改 ──────────────────────────────────────────────────────────
 test('⛔ 改动 samples 但没换 contentHash ⇒ CORRUPT', () => {
   const dir = emptySets();
   try {
@@ -121,7 +119,6 @@ test('✅ 正确密封 + 合法外部冻结标签 ⇒ READY，但校验器仍不
   } finally { cleanup(dir); }
 });
 
-// ── 三层分离 ───────────────────────────────────────────────────────────────
 test('⛔ gold ∩ heldout 有交集 ⇒ CORRUPT', () => {
   const dir = emptySets();
   try {
@@ -145,7 +142,6 @@ test('⛔ SILVER 自评标签不计入 usableFrozenLabels', () => {
   } finally { cleanup(dir); }
 });
 
-// ── 形状与缺失 ─────────────────────────────────────────────────────────────
 test('⛔ 非法枚举 / 非法层 / 非法 label ⇒ CORRUPT', () => {
   const dir = emptySets();
   try {

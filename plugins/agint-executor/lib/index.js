@@ -438,7 +438,7 @@ function apply(ctx, config) {
       return { proposalId: job.proposalId, action: 'defer', reason: decision.reason, dueAt: decision.dueAt };
     }
 
-    // ── 真的跑 ──────────────────────────────────────────────────────
+    // 真的跑
     state.lastRunAt = nowIso();
     let out = null;
     let thrown = null;
@@ -603,7 +603,7 @@ function apply(ctx, config) {
     }
     const commit = out.commit ?? null;
     if (commit && commit.ok === true) {
-      // ── 「job 成功」≠「提案做完」（2026-10-28 v0.2.1，提案 `846f4fbb` 实证）──
+      // 「job 成功」≠「提案做完」（2026-10-28 v0.2.1，提案 `846f4fbb` 实证）
       //
       // 一次自动执行的原子单元 = 一个文件的一次编辑；提案横跨多文件是常态。
       // driver v0.9.0 起把 `scope`（unitsApplied/unitsTotal/remainingUnits）带出来：

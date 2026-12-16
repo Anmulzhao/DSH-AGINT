@@ -55,7 +55,7 @@ const GOOD_FILES = {
   'test/smoke.mjs': '// ok',
 };
 
-// ── 基线：干净插件必须零问题 ────────────────────────────────────────────────
+// 基线：干净插件必须零问题
 test('干净插件：0 ERROR 0 WARN（防止门禁误报）', () => {
   const p = makePlugin('agint-demo', GOOD_FILES);
   try {
@@ -67,7 +67,7 @@ test('干净插件：0 ERROR 0 WARN（防止门禁误报）', () => {
   }
 });
 
-// ── ERROR 级：这三条是该红时必须红的 ────────────────────────────────────────
+// ERROR 级：这三条是该红时必须红的
 test('★ manifest.name 与目录名不一致 ⇒ ERROR（挂载会挂到错的 id）', () => {
   const p = makePlugin('agint-demo', {
     ...GOOD_FILES,
@@ -126,7 +126,7 @@ test('manifest.json 不是合法 JSON ⇒ ERROR（解析不了根本没法挂）
   }
 });
 
-// ── ERROR 级：漂移，2026-12-13 起以 package.json.version 为权威 ─────────────
+// ERROR 级：漂移，2026-12-13 起以 package.json.version 为权威
 test('version 漂移 ⇒ ERROR（package.json.version 是权威源）', () => {
   const p = makePlugin('agint-demo', {
     ...GOOD_FILES,
@@ -157,7 +157,7 @@ test('manifest 声明了却不存在的文件 ⇒ WARN', () => {
   }
 });
 
-// ── MANIFEST_MISSING：按挂载声明判定（2026-10-02 修订）──────────────────────
+// MANIFEST_MISSING：按挂载声明判定（2026-10-02 修订）
 // 旧实现 glob 目录后一律报警，实测 3 处全是误报（父容器 / 两个未挂载目录）。
 // 挂载脚本只处理 patch 里声明过的条目，所以「没被声明的目录缺 manifest」不是风险。
 test('★ 已挂载却无 manifest.json ⇒ ERROR（挂载脚本读不到入口，直接 fail）', () => {
@@ -198,7 +198,7 @@ test('默认（不传 mounted）按已挂载处理 —— 拿不到声明时保�
   }
 });
 
-// ── 挂载集合解析：来源是 patch 的真实声明，不是目录 glob ────────────────────
+// 挂载集合解析：来源是 patch 的真实声明，不是目录 glob
 test('★ 挂载集合不含被注释掉的条目（正则必须锚定行首）', () => {
   const m = loadMountedPluginDirs();
   assert.equal(m.ok, true, `解析失败：${m.reason}`);
@@ -228,7 +228,7 @@ test('挂载集合不含未在 patch 声明的目录', () => {
   }
 });
 
-// ── 归一：写法差异不是实质问题 ──────────────────────────────────────────────
+// 归一：写法差异不是实质问题
 test('main 的 "./lib/index.js" 与 "lib/index.js" 视为等价（纯写法差异不该报警）', () => {
   const p = makePlugin('agint-demo', {
     ...GOOD_FILES,
@@ -243,7 +243,7 @@ test('main 的 "./lib/index.js" 与 "lib/index.js" 视为等价（纯写法差�
   }
 });
 
-// ── 端到端：真实仓库 ────────────────────────────────────────────────────────
+// 端到端：真实仓库
 test('真实仓库默认模式退出 0（ERROR 级为 0 —— 身份错误必须保持清零）', () => {
   const r = spawnSync(process.execPath, [SCRIPT], { cwd: REPO_ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, `默认模式不该红，stderr: ${r.stderr}`);
@@ -281,13 +281,11 @@ test('--json 输出结构完整', () => {
   assert.equal(typeof j.failed, 'boolean');
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 纳入嵌套挂载目录后的三条护栏
 //
 // 背景：patch 里 3 个插件挂在嵌套路径（agint-quality/agint-quality-{contract,eval,policy}），
 // 此前不在顶层 glob 范围内 ⇒ 门禁对它们失明。要纳入，必须先修 name 比对：
 // checkPlugin 拿到的 dirName 是含 '/' 的相对路径，直接比 manifest.name 会 100% 误报。
-// ─────────────────────────────────────────────────────────────────────────────
 test('★ 嵌套目录不误报 NAME_DIR_MISMATCH（name 必须按目录基名比对）', () => {
   // dirName 传全路径、manifest.name 写基名 —— 这正是嵌套插件的真实形态
   const p = makePlugin('agint-quality-policy', {
@@ -380,13 +378,11 @@ test('★ 真实仓库：已挂载插件缺 manifest 为 0（contract 已补齐�
   );
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 声明文件豁免（agint-quality-sdk 无 test 目录，无法「改指向」，只能删声明）
 //
 // 核心纪律：豁免只是「允许不声明」，绝不允许「声明一个不存在的文件」。
 // 所以必须有反向检查 —— 登记了豁免却仍声明了入口 ⇒ 冲突告警。
 // 没有这条，后人可以把假声明悄悄加回来而无人察觉。
-// ─────────────────────────────────────────────────────────────────────────────
 test('★ 豁免命中：声明缺失但已登记 ⇒ 不计 WARN，且显式记为 note', () => {
   const p = makePlugin('agint-quality-sdk-real', {
     'manifest.json': JSON.stringify({

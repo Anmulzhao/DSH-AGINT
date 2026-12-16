@@ -14,8 +14,7 @@ import * as schema from '../lib/schema.js';
 import * as storage from '../lib/storage.js';
 import * as plugin from '../lib/index.js';
 
-// ── Case 1: FROZEN enum MutationKind（3 类决策 D2 + 拒 2 类） ───────────
-
+// Case 1: FROZEN enum MutationKind（3 类决策 D2 + 拒 2 类）
 test('FROZEN enum MutationKind（3 类 + REJECTED_KINDS 必拒 + 来源/scope 完整）', () => {
   const expected = ['PROMPT_MUTATION', 'TOOL_SYNTHESIS', 'STRATEGY_REWRITE'];
   assert.deepEqual([...schema.MUTATION_KINDS], expected);
@@ -28,8 +27,7 @@ test('FROZEN enum MutationKind（3 类 + REJECTED_KINDS 必拒 + 来源/scope �
   assert.equal(schema.AtomicScopeSchema.safeParse('pipeline').success, false);
 });
 
-// ── Case 2: MutationProposalSchema 校验（缺字段抛错） ──────────────────
-
+// Case 2: MutationProposalSchema 校验（缺字段抛错）
 test('FROZEN MutationProposalSchema 校验（缺 expectedEffect / rollbackCondition 抛错）', () => {
   const base = {
     id: 'p-1', kind: 'PROMPT_MUTATION', source: 'attribution-driven', atomicScope: 'prompt',
@@ -54,16 +52,14 @@ test('FROZEN MutationProposalSchema 校验（缺 expectedEffect / rollbackCondit
   assert.equal(schema.MutationProposalSchema.safeParse({ ...base, atomicScope: 'pipeline' }).success, false);
 });
 
-// ── Case 3: LIMITS 常量数值（设计稿 §二.6 + §验收 §三.2） ──────────────
-
+// Case 3: LIMITS 常量数值（设计稿 §二.6 + §验收 §三.2）
 test('LIMITS 常量数值（100 / 50 / 100；与 diagnosis 200/50/50 体例对齐但 proposals/findings 调小）', () => {
   assert.equal(schema.LIMITS.PROPOSALS, 100);
   assert.equal(schema.LIMITS.COMMITS, 50);
   assert.equal(schema.LIMITS.FINDINGS, 100);
 });
 
-// ── Case 4: storage spec 三表 + checkLimit + pack/unpack round-trip ────
-
+// Case 4: storage spec 三表 + checkLimit + pack/unpack round-trip
 test('storage spec: agint_mutator 域 + 4 表 + checkLimit + pack/unpack round-trip + 唯一索引声明', () => {
   assert.equal(storage.spec.name, 'agint_mutator');
   assert.equal(storage.spec.version, 2);
@@ -106,7 +102,7 @@ test('storage spec: agint_mutator 域 + 4 表 + checkLimit + pack/unpack round-t
   assert.equal(storage.checkPendingUnique([], { atomicScope: 'prompt', status: 'PENDING' }), null); // 空表通过
 });
 
-// ── Case 5-8: 4 个 Service 占位显式抛 not implemented ───────────────────
+// Case 5-8: 4 个 Service 占位显式抛 not implemented
 // 占位 inline 在 lib/index.js；调用 apply() 注册的 Service 函数即可触发。
 
 function buildServices(opts = {}) {
@@ -167,8 +163,7 @@ test('Sprint 8 #4 实装后 validate 拦截缺 source：写 findings 表 + 返�
   try { assert.ok(true); } catch { /* placeholder would have thrown */ }
 });
 
-// ── Case 9: apply(ctx) lifecycle：open domain + 4 Service 全注册 + disposer ──
-
+// Case 9: apply(ctx) lifecycle：open domain + 4 Service 全注册 + disposer
 test('apply(ctx) lifecycle：open domain + 4 Service 全注册 + disposer 已注册', async () => {
   const openCalls = []; let closeFn = null; const services = {}; const disposers = [];
   const fakeCtx = {
@@ -247,7 +242,7 @@ test('propose 写表后能读出 + 同 payload 同 preimageHash（不同 atomicS
   assert.equal((await services['agint.mutator.stats']()).proposals, 2);
 });
 
-// ── W6（v0.7.0）worktree 隔离的路径护栏 ─────────────────────────────
+// W6（v0.7.0）worktree 隔离的路径护栏
 // plugin-check 维度 5.5 要求 permissions.fs 非空的插件在 smoke 里给出：
 //   ① forward-slash 相对路径的正向 case（'plugins/x/prompts/y.md' 形态）
 //   ② '../' 负向 case（逃逸必须被拒）

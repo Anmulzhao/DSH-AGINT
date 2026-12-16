@@ -175,8 +175,7 @@ async function runCommitPath({ recordMode = 'ok' } = {}) {
   }
 }
 
-// ── ① 记账被调用且参数齐 ────────────────────────────────────────────
-
+// ① 记账被调用且参数齐
 test('commit 成功 → 调 mutator.recordExternalCommit，且 preimageContent 非空', async () => {
   const r = await runCommitPath({ recordMode: 'ok' });
   try {
@@ -218,8 +217,7 @@ test('status() 带出记账计数器（成功路径唯一结构化出口）', as
   } finally { await r.cleanup(); }
 });
 
-// ── ② 记账失败不污染 evolve.addFailure ──────────────────────────────
-
+// ② 记账失败不污染 evolve.addFailure
 test('记账抛错 → 成功路径**不**记 addFailure（账目问题不是进化失败）', async () => {
   const r = await runCommitPath({ recordMode: 'throw' });
   try {
@@ -246,8 +244,7 @@ test('记账失败 → mutatorRecordFailed 计数 +1，mutatorRecorded 不动', 
   } finally { await r.cleanup(); }
 });
 
-// ── ③ 记账失败仍外部可读（事件总线，唯一出口） ───────────────────────
-
+// ③ 记账失败仍外部可读（事件总线，唯一出口）
 test('记账失败 → 发 evolution.mutation.accounting-failed 事件（纪律 3）', async () => {
   const r = await runCommitPath({ recordMode: 'throw' });
   try {
@@ -267,8 +264,7 @@ test('记账失败不回滚已落盘的改动（改动已过 sandbox + policy �
   } finally { await r.cleanup(); }
 });
 
-// ── 导出契约 ────────────────────────────────────────────────────────
-
+// 导出契约
 test('导出契约: apply 可直接调用', () => {
   assert.equal(typeof apply, 'function');
 });
@@ -277,7 +273,7 @@ test('常量纪律：EXPECTED_EFFECT_CODE 与 driver 内部声明一致（防文
   assert.match(EXPECTED_EFFECT_CODE, /场景集通过率/);
 });
 
-// ── ④ 提案被判 REJECTED 时总线必须留痕（2026-12-01）─────────────────
+// ④ 提案被判 REJECTED 时总线必须留痕（2026-12-01）
 // 生产 05d2cddd：表里 REJECTED、总线 0 条 evolution.mutation.rejected。
 // 原因是「只有 validate 不通过才发 rejected」，policy 拒绝走的是记账这条路。
 

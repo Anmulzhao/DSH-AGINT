@@ -62,9 +62,7 @@ export async function checkSelfModelIsolation({ pluginDir, profile }) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ①：写路径 Service 引用
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 扫描源码，禁止引用被禁的写路径 Service。
@@ -95,9 +93,7 @@ export function checkWriteServiceReferences(pluginDir) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 子检查 ②：存储域越权
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * 扫描源码，禁止写任何既有 `agint_*` 域（只能写独占域 agint_self_model）。
@@ -129,9 +125,7 @@ export function checkStorageDomainBoundary(pluginDir) {
   return findings;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 工具函数
-// ─────────────────────────────────────────────────────────────────────────────
 
 function readManifest(pluginDir) {
   const p = resolve(pluginDir, 'manifest.json');

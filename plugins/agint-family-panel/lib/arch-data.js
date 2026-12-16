@@ -314,7 +314,7 @@ export function collectArchData(opts = {}) {
     curriculumPending, oracleCards: oracleCards.length, pendingTotal,
   };
 
-  /* ── 节点（21 个；L0 新增「上游扰动」） ─────────────────────────────── */
+  // 节点（21 个；L0 新增「上游扰动」）
   const layers = [
     { key: 'L0', name: '运行时宿主', hint: 'dsh web / patch 层', nodes: [
       { id: 'host', name: 'dsh 宿主与挂载', code: 'cordis.patch.yml → host Services',
@@ -413,7 +413,7 @@ export function collectArchData(opts = {}) {
   const nodes = layers.flatMap(layoutLayer);
   const nodeById = Object.fromEntries(nodes.map((n) => [n.id, n]));
 
-  /* ── 边（26 条；断点按当次判据，可自动恢复） ───────────────────────── */
+  // 边（26 条；断点按当次判据，可自动恢复）
   const edges = EDGE_DECL.map(([from, to, kind, label, basis, breakWhen], i) => {
     let k = kind;
     if (kind === 'break' && typeof breakWhen === 'function') {
@@ -496,7 +496,7 @@ export function collectArchData(opts = {}) {
     return map[id] || '';
   };
 
-  /* ── 诊断面（原健康 / 支路 / 复盘 / 数据源） ───────────────────────── */
+  // 诊断面（原健康 / 支路 / 复盘 / 数据源）
   const stages = [
     { key: 'detect', name: 'detect', cn: '模式聚合', main: num(autocreate.task_patterns), unit: '条 task_patterns', tone: num(autocreate.task_patterns) > 0 ? 'ok' : 'warn',
       sub: num(acCandidates) + ' 个候选被聚合出来' + (num(acCandidates) === 0 ? '（本轮无候选）' : ''),

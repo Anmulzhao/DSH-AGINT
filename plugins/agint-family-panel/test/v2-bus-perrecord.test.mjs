@@ -45,7 +45,6 @@ const ev = (id, topic, source, ago) => ({
   deliveries: {},
 });
 
-// ── 1) single 回退：只有旧文件时口径不变 ──
 {
   const P = collectV2Data(DIRS, { now, cache: new Map() });
   assert.equal(P.bus.total, 3);
@@ -53,7 +52,6 @@ const ev = (id, topic, source, ago) => ({
   assert.deepEqual(P.bus.topics[0], ['alpha.did', 2]);
 }
 
-// ── 2) 两者并存：per-record 为准，不双计 ──
 putRecord(EVENTS, 'p1', ev('p1', 'alpha.did', 'agint-alpha', 1 * 3600e3));
 putRecord(EVENTS, 'p2', ev('p2', 'gamma.did', 'agint-gamma', 2 * D));
 putRecord(DEAD, 'p1__sub-x', { id: 'p1__sub-x', envelopeId: 'p1', subscriptionId: 'sub-x' });
@@ -69,7 +67,6 @@ putRecord(DEAD, 'p1__sub-x', { id: 'p1__sub-x', envelopeId: 'p1', subscriptionId
   assert.ok(P.bus.observedAt, 'observedAt 取 events 目录 mtime');
 }
 
-// ── 3) 坏记录跳过，不整源报废 ──
 writeFileSync(join(EVENTS, 'broken.json'), '{half-written');
 {
   const P = collectV2Data(DIRS, { now, cache: new Map() });
@@ -77,7 +74,6 @@ writeFileSync(join(EVENTS, 'broken.json'), '{half-written');
 }
 rmSync(join(EVENTS, 'broken.json'));
 
-// ── 4) 新事件落地 ⇒ 签名变化，TTL 内缓存失效 ──
 {
   const c = new Map();
   const p1 = collectV2Data(DIRS, { now, cache: c });
@@ -89,7 +85,6 @@ rmSync(join(EVENTS, 'broken.json'));
   assert.equal(p3.bus.total, 3);
 }
 
-// ── 5) 只有 per-record（无 single 文件，本机实况）：照常聚合 ──
 rmSync(join(STORAGES, 'agint_event_bus.json'));
 {
   const P = collectV2Data(DIRS, { now, cache: new Map() });
@@ -97,7 +92,6 @@ rmSync(join(STORAGES, 'agint_event_bus.json'));
   assert.equal(P.bus.deadletter, 1);
 }
 
-// ── 6) 两种布局都没有：bus 独立降级，不拖垮其余源 ──
 rmSync(BUS_DIR, { recursive: true });
 {
   const P = collectV2Data(DIRS, { now, cache: new Map() });
@@ -105,7 +99,6 @@ rmSync(BUS_DIR, { recursive: true });
   assert.equal(P.tools.total, 7, 'tools 不受影响');
 }
 
-// ── 7) tool_stats 文件缺席（新机器还没记录过工具调用）= 空态，不是降级 ──
 rmSync(join(STORAGES, 'agint_tool_stats.jsonl'));
 {
   const P = collectV2Data(DIRS, { now, cache: new Map() });

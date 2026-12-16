@@ -12,8 +12,7 @@
 
 import { z } from 'zod';
 
-// ── 通用 entry 字段 ───────────────────────────────────────────────────────
-
+// 通用 entry 字段
 const baseFields = {
   id: z.string().min(1),
   level: z.enum(['L1', 'L2', 'L3', 'L4']).default('L1'),
@@ -27,8 +26,7 @@ const baseFields = {
   updatedAt: z.string().default(() => new Date().toISOString()),
 };
 
-// ── Evolution log entry（Phase 4 完成后追加） ──────────────────────────────
-
+// Evolution log entry（Phase 4 完成后追加）
 /**
  * evolution-log entry: 一次 D-QAF Phase 4 决策的完整记录。
  * 设计：每次 evaluateAll + decide + generate 走完时调用 logPhase4() 写入一行。
@@ -55,8 +53,7 @@ export const evolutionLogEntrySchema = z.object({
   tags: z.array(z.string()).default([]),
 });
 
-// ── Failure pattern entry（REJECT 决策自动 / 周复盘手工归纳） ────────────
-
+// Failure pattern entry（REJECT 决策自动 / 周复盘手工归纳）
 /**
  * failure-pattern entry: 一个"出过错的进化模式"。
  * examples:
@@ -66,7 +63,7 @@ export const evolutionLogEntrySchema = z.object({
  * （Sprint 3 接入）；周复盘时 evolve 归纳。
  */
 
-// ── addFailure 值域单一真源（方案 B，2026-10-06 立项）──────────────────────
+// addFailure 值域单一真源（方案 B，2026-10-06 立项）
 //
 // category 值域 = self-model 能力画像域词表 + mutator 硬编码过滤面
 // （agint-mutator/lib/index.js:1062 只认 correctness/integration）+ curriculum
@@ -128,8 +125,7 @@ export const failurePatternSchema = z.object({
   // 自动去重：同 pattern 第二次 add 时 occurrences++ 而非新建条目
 });
 
-// ── Success template entry（周复盘蒸馏） ──────────────────────────────────
-
+// Success template entry（周复盘蒸馏）
 /**
  * success-template entry: 一个"被反复验证有效的进化策略"。
  * examples:
@@ -147,8 +143,7 @@ export const successTemplateSchema = z.object({
   appliesTo: z.array(z.string()).default([]),
 });
 
-// ── Contract 预测锁（Phase 1 交付物 1 §2.4.2）──────────────────────────
-
+// Contract 预测锁（Phase 1 交付物 1 §2.4.2）
 /**
  * contract_locks 表 entry：在 mutation 执行**之前**锁定的预测摘要。
  *
@@ -195,8 +190,7 @@ export const contractLockEntrySchema = z.object({
   lockEventId: z.string().nullable().default(null),
 });
 
-// ── Evolution Ledger 条目（Phase 1 交付物 3 §4.3）──────────────────────
-
+// Evolution Ledger 条目（Phase 1 交付物 3 §4.3）
 /**
  * evolution_ledger 表 entry：进化历史的**链式**索引（一条 = 一个 Contract）。
  *
@@ -290,7 +284,7 @@ export const ledgerEntrySchema = z.object({
   // （zod 只管形状，「是不是真实时刻」交给哈希层拒收，两处都不放行）。
   timestamp: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
 
-  // ── 以下字段不参与 entryHash（事后回写 / 派生）────────────────────────
+  // 以下字段不参与 entryHash（事后回写 / 派生）
   anchorStatus: z.enum(['PENDING', 'ANCHORED', 'ANCHOR_MISMATCH']).default('PENDING'),
   anchorSeq: z.number().int().min(0).nullable().default(null),
   integrity: z.enum(['OK', 'TAMPERED', 'UNVERIFIED', 'GAP_BEFORE']).default('OK'),
@@ -318,7 +312,7 @@ export const ledgerEntryCoreSchema = ledgerEntrySchema
   .omit({ chain: true })
   .extend({ parentHash: sha256String });
 
-// ── 上限常量（owner：plugin index.js 引用） ────────────────────────────────
+// 上限常量（owner：plugin index.js 引用）
 /**
  * prediction_outcomes 表 entry（Phase 1.1 支点 1b / R1′，Sprint 24 计划的度量表）。
  *
@@ -401,7 +395,7 @@ export const predictionOutcomeEntrySchema = z.object({
   }),
 });
 
-// ── 知识桶（B 包，设计 §2.5.1 knowledge_buckets 表的 value 形状）──────────
+// 知识桶（B 包，设计 §2.5.1 knowledge_buckets 表的 value 形状）
 //
 // 与 contract_locks / prediction_outcomes 的纪律差异：**桶是派生统计，可 upsert**。
 // 那两张表是历史事实（不可覆盖）；桶每周从 prediction_outcomes 重算，
@@ -461,8 +455,7 @@ export const LIMITS = {
   KNOWLEDGE_BUCKETS: 100,
 };
 
-// ── Frozen 基准集快照（Phase 0.1 / Sprint 19）────────────────────────────
-
+// Frozen 基准集快照（Phase 0.1 / Sprint 19）
 /**
  * benchmark_frozen_set 表 entry：某一时刻**冻结集是什么**的防篡改留证。
  *
@@ -512,8 +505,7 @@ export const benchmarkFrozenSetSchema = z.object({
   note: z.string().default(''),
 });
 
-// ── 内容子串匹配（queryFailures / queryTemplates 用） ─────────────────────
-
+// 内容子串匹配（queryFailures / queryTemplates 用）
 export function matchesQuery(text, query) {
   if (!query) return true;
   const q = String(query).toLowerCase().trim();

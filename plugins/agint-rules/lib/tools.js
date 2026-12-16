@@ -155,7 +155,7 @@ function apply(ctx) {
               type: 'object', additionalProperties: false,
               // D-QAF frozenness 字段 (提案 a6ba79a3) — 存储层新增, 输出 schema 必须同步声明,
               // 否则 additionalProperties:false 会拒绝整个返回值 (rule_list 返回 invalid output)。
-              // ─── 断言型护栏字段 (epistemic guard, 2026-09-21) ─────────────
+              // 断言型护栏字段 (epistemic guard, 2026-09-21)
               // 存储层新增 4 个 claim 字段, 输出 schema 必须同步声明,
               // 否则 additionalProperties:false 会拒绝整个返回值 (rule_list
               // 返回 invalid output)。与 tools.js:156 frozenness 同一 bug 类。

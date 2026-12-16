@@ -25,8 +25,6 @@ const AGINT_ROOT = resolve(__dirname, '..');
 const AGINT_URL = pathToFileURL(AGINT_ROOT).href;
 const SCENARIO_FILE = join(__dirname, 'scenarios', 'agint-diagnosis.scenario.json');
 
-// ── 加载 scenario JSON ───────────────────────────────────────────────────
-
 const raw = await readFile(SCENARIO_FILE, 'utf8');
 const scenarios = JSON.parse(raw);
 if (!Array.isArray(scenarios) || scenarios.length < 10) {
@@ -34,12 +32,8 @@ if (!Array.isArray(scenarios) || scenarios.length < 10) {
   process.exit(1);
 }
 
-// ── 加载真实 lib（动态 import — ESM） ────────────────────────────────────
-
 const { classify } = await import(`${AGINT_URL}/plugins/agint-diagnosis/lib/root-cause-classifier.js`);
 const pluginMod = await import(`${AGINT_URL}/plugins/agint-diagnosis/lib/index.js`);
-
-// ── mock ctx 工厂（annotate service 测试用） ──────────────────────────────
 
 function makeFakeCtx({ failurePatternCount = 0, annotationsCount = 0 } = {}) {
   const services = {};
@@ -107,8 +101,6 @@ function makeFakeCtx({ failurePatternCount = 0, annotationsCount = 0 } = {}) {
   };
 }
 
-// ── 比对 helpers ─────────────────────────────────────────────────────────
-
 function eqRootCause(actual, exp) {
   return actual.rootCause === exp.rootCause;
 }
@@ -149,14 +141,11 @@ function assertTied(result, exp) {
   return fails;
 }
 
-// ── 单 scenario 执行 ─────────────────────────────────────────────────────
-
 async function runOne(scenario) {
   const input = scenario.input[0];
   const args = input.args ?? {};
   const exp = scenario.expected[0];
 
-  // ── 路径 A：纯函数 classify ──
   if (input.action === 'classify') {
     const result = classify(args.trajectory ?? []);
     if (exp.kind === 'rootCause') {
@@ -170,7 +159,6 @@ async function runOne(scenario) {
     return { ok: false, detail: `unsupported expected.kind=${exp.kind} for classify path` };
   }
 
-  // ── 路径 B：真 service annotate（mock ctx） ──
   if (input.action === 'serviceCall') {
     const { ctx, services } = makeFakeCtx({
       failurePatternCount: args.failurePatternCount ?? 0,
@@ -196,8 +184,6 @@ async function runOne(scenario) {
 
   return { ok: false, detail: `unsupported action=${input.action}` };
 }
-
-// ── 主循环 ────────────────────────────────────────────────────────────────
 
 const results = [];
 console.log(`\n[agint-diagnosis eval] ${scenarios.length} scenarios\n`);

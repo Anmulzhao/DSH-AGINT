@@ -56,14 +56,12 @@ if (args.help) {
   process.exit(0);
 }
 
-// --- 1. 取预算口径（唯一实现者：tool-prompt-budget） ---
 function loadBudget() {
   const argv = [path.join(HERE, 'tool-prompt-budget.mjs'), '--json', '--since-days', String(args.sinceDays)];
   const stdout = execFileSync(process.execPath, argv, { maxBuffer: 256 * 1024 * 1024, encoding: 'utf8' });
   return JSON.parse(stdout);
 }
 
-// --- 2. 仓库内逐文件扫描（工具定义 / 字面量引用） ---
 function walk(dir, out = []) {
   let entries;
   try {
@@ -102,7 +100,6 @@ function scanSources() {
   return { owner, refs };
 }
 
-// --- 3. preset 行 → 包 ---
 function presetRows(file) {
   if (!fs.existsSync(file)) return [];
   const rows = [];

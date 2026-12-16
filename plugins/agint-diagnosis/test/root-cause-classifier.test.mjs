@@ -25,14 +25,12 @@ import {
   ROOT_CAUSE_KINDS,
 } from '../lib/root-cause-classifier.js';
 
-// ── fixture helpers ─────────────────────────────────────────────────────
-
+// fixture helpers
 function fixture(steps) {
   return steps.map((s) => (typeof s === 'string' ? { pattern: s } : s));
 }
 
-// ── Case 1: PROMPT_DEFICIENCY 正向 ──────────────────────────────────────
-
+// Case 1: PROMPT_DEFICIENCY 正向
 test('classify: PROMPT_DEFICIENCY (≥2 features)', () => {
   const traj = fixture([
     { pattern: '调用旧 prompt 段落 A' },                       // 特征 1: prompt
@@ -49,8 +47,7 @@ test('classify: PROMPT_DEFICIENCY (≥2 features)', () => {
   assert.equal(Object.keys(r.evidence.scores).length, 7);
 });
 
-// ── Case 2: TOOL_GAP 正向 ───────────────────────────────────────────────
-
+// Case 2: TOOL_GAP 正向
 test('classify: TOOL_GAP (≥2 features)', () => {
   const traj = fixture([
     { pattern: 'tool not found: fetch_weather_api' },           // 特征 1
@@ -62,8 +59,7 @@ test('classify: TOOL_GAP (≥2 features)', () => {
   assert.ok(r.evidence.matchedFeatures.length >= 2);
 });
 
-// ── Case 3: KNOWLEDGE_GAP 正向 ──────────────────────────────────────────
-
+// Case 3: KNOWLEDGE_GAP 正向
 test('classify: KNOWLEDGE_GAP (≥2 features)', () => {
   const traj = fixture([
     { pattern: '读 wiki miss: 没有该条目' },                    // 特征 1
@@ -74,8 +70,7 @@ test('classify: KNOWLEDGE_GAP (≥2 features)', () => {
   assert.equal(r.rootCause, 'KNOWLEDGE_GAP');
 });
 
-// ── Case 4: REASONING_ERROR 正向 ────────────────────────────────────────
-
+// Case 4: REASONING_ERROR 正向
 test('classify: REASONING_ERROR (≥2 features)', () => {
   const traj = fixture([
     { pattern: '推理链含逻辑矛盾 self.reference 自指' },        // 特征 1
@@ -86,8 +81,7 @@ test('classify: REASONING_ERROR (≥2 features)', () => {
   assert.equal(r.rootCause, 'REASONING_ERROR');
 });
 
-// ── Case 5: PLANNING_FAILURE 正向 ──────────────────────────────────────
-
+// Case 5: PLANNING_FAILURE 正向
 test('classify: PLANNING_FAILURE (≥2 features)', () => {
   const traj = fixture([
     { pattern: '子任务顺序颠倒 out of order reorder' },          // 特征 1
@@ -99,8 +93,7 @@ test('classify: PLANNING_FAILURE (≥2 features)', () => {
   assert.equal(r.rootCause, 'PLANNING_FAILURE');
 });
 
-// ── Case 6: ENVIRONMENT_SHIFT 正向 ─────────────────────────────────────
-
+// Case 6: ENVIRONMENT_SHIFT 正向
 test('classify: ENVIRONMENT_SHIFT (≥2 features)', () => {
   // 4 步里 ≥2 步出现 4xx/5xx → 占比 50% ≥ 30%（特征 1）
   const traj = fixture([
@@ -113,8 +106,7 @@ test('classify: ENVIRONMENT_SHIFT (≥2 features)', () => {
   assert.equal(r.rootCause, 'ENVIRONMENT_SHIFT');
 });
 
-// ── Case 7: UNCERTAIN 兜底（命中 0 类） ─────────────────────────────────
-
+// Case 7: UNCERTAIN 兜底（命中 0 类）
 test('classify: UNCERTAIN when no class matches', () => {
   const traj = fixture([
     { pattern: '正常执行无异常' },
@@ -126,8 +118,7 @@ test('classify: UNCERTAIN when no class matches', () => {
   assert.equal(r.evidence.matchedFeatures.length, 0);
 });
 
-// ── Case 8: UNCERTAIN 兜底（命中 1 条特征但都 <2） ─────────────────────
-
+// Case 8: UNCERTAIN 兜底（命中 1 条特征但都 <2）
 test('classify: UNCERTAIN when all classes hit only 1 feature', () => {
   const traj = fixture([
     { pattern: '提到 prompt' },                // PROMPT 命中 1
@@ -140,8 +131,7 @@ test('classify: UNCERTAIN when all classes hit only 1 feature', () => {
   assert.ok(r.evidence.note.includes('UNCERTAIN'));
 });
 
-// ── Case 9: 并列情形（≥2 类命中 ≥2 特征） ───────────────────────────────
-
+// Case 9: 并列情形（≥2 类命中 ≥2 特征）
 test('classify: tied → lexicographically smaller wins, evidence.tied set', () => {
   // 同时让 TOOL_GAP 和 KNOWLEDGE_GAP 命中 ≥2 特征
   // 字典序：KNOWLEDGE_GAP < TOOL_GAP，应取 KNOWLEDGE_GAP
@@ -158,8 +148,7 @@ test('classify: tied → lexicographically smaller wins, evidence.tied set', () 
   assert.ok(r.evidence.note.includes('并列'));
 });
 
-// ── Case 10: scores 是 7-key map（schema 完整性回归） ───────────────────
-
+// Case 10: scores 是 7-key map（schema 完整性回归）
 test('classify: evidence.scores 是 7-key ROOT_CAUSE_KINDS map', () => {
   const traj = fixture([{ pattern: '正常' }]);
   const r = classify(traj);
@@ -170,8 +159,7 @@ test('classify: evidence.scores 是 7-key ROOT_CAUSE_KINDS map', () => {
   }
 });
 
-// ── Case 11: 内部 _classify* 回归（不通过主入口） ─────────────────────
-
+// Case 11: 内部 _classify* 回归（不通过主入口）
 test('_classifyToolGap: 3 特征全中 → confidence=1', () => {
   const traj = fixture([
     { pattern: 'tool not found: x' },
@@ -183,8 +171,7 @@ test('_classifyToolGap: 3 特征全中 → confidence=1', () => {
   assert.equal(r.confidence, 1);
 });
 
-// ── Case 12: trajectory 为空 / 非数组容错 ─────────────────────────────
-
+// Case 12: trajectory 为空 / 非数组容错
 test('classify: trajectory 为空数组 → UNCERTAIN 不抛错', () => {
   const r = classify([]);
   assert.equal(r.rootCause, 'UNCERTAIN');
@@ -205,8 +192,7 @@ test('classify: 字符串步骤容错 → TOOL_GAP（3 特征全部命中）', (
   assert.equal(r.evidence.scores.TOOL_GAP, 3);
 });
 
-// ── Case 13: cold-start 抛错（service 层 mock） ────────────────────────
-
+// Case 13: cold-start 抛错（service 层 mock）
 /** 构造一个可收集 provide 的 fakeCtx，并 mock 出 storage + evolution service。 */
 function makeFakeCtx({ failurePatternCount = 0, annotationsCount = 0 } = {}) {
   const services = {};
@@ -258,8 +244,7 @@ test('service annotate: cold-start throws when failure_pattern < 10', async () =
   );
 });
 
-// ── Case 14: 表满抛错（service 层 mock，mock annotations 已 200 条） ───
-
+// Case 14: 表满抛错（service 层 mock，mock annotations 已 200 条）
 test('service annotate: throws when annotations table full (cap 200)', async () => {
   const plugin = await import('../lib/index.js');
   const { ctx, services } = makeFakeCtx({ failurePatternCount: 20, annotationsCount: 200 });
@@ -272,8 +257,7 @@ test('service annotate: throws when annotations table full (cap 200)', async () 
   );
 });
 
-// ── Case 15: annotate 成功路径（mock 完整 ctx，验证返回 + 写入） ──────
-
+// Case 15: annotate 成功路径（mock 完整 ctx，验证返回 + 写入）
 test('service annotate: success path returns unpacked annotation + writes', async () => {
   const plugin = await import('../lib/index.js');
   const written = [];

@@ -178,7 +178,7 @@ function probe() {
   return { host, repo, drift, hostOnly, repoOnly, compared, skipped, patchSegs, cronJobs };
 }
 
-// ── 本机实况：纯本机私有。含绝对路径是应该的 —— 它永远不会被另一台机器读到 ──
+// 本机实况：纯本机私有。含绝对路径是应该的 —— 它永远不会被另一台机器读到
 // ⛔ 2026-12-05 去哨兵：本函数的产物就是**整个文件**，没有 BEGIN/END 围栏；
 //    也不再有任何「仓库实况」块写进 AGENTS.md。理由三条：
 //    ① 那两块数据（仓库版本 / preset 数量）是**可推导常量**，一条命令就能查，

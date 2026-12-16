@@ -34,8 +34,7 @@ import { extractModels } from '../../agint-session-extract/index.js';
 /** 判据族名（与 semantics 的 `skill-semantics`、authoring 的 `skill-authoring` 并列，不混用） */
 export const MODEL_SCOPE_FAMILY = 'skill-model-scope';
 
-// ── 判据登记表 ──────────────────────────────────────────────────────────
-
+// 判据登记表
 /**
  * 判据登记表：**code → 标准**（标准即那条判据「合格长什么样」）。
  *
@@ -59,8 +58,7 @@ const RULE_SEVERITY = Object.fromEntries(
   MODEL_SCOPE_RULES.map(([code]) => [code, MODEL_SCOPE_SEVERITY]),
 );
 
-// ── 常量 ────────────────────────────────────────────────────────────────
-
+// 常量
 /** 模型名/厂商名的合法字符（frontmatter 与正文都要能安全落盘） */
 const MODEL_TOKEN_RE = /^[\w.@:/+-]{1,80}$/;
 
@@ -70,8 +68,7 @@ export const MODELS_DISPLAY_MAX = 4;
 /** 模型列表的展示口径：低于这个占比的模型不单列（写进 manifest 的完整列表） */
 export const MODELS_DISPLAY_MIN_SHARE = 0.05;
 
-// ── 判据 + 构造 ─────────────────────────────────────────────────────────
-
+// 判据 + 构造
 function safeToken(v) {
   const s = String(v ?? '').trim();
   return MODEL_TOKEN_RE.test(s) ? s : '';
@@ -231,8 +228,7 @@ export function summarizeModelScope(scope) {
   };
 }
 
-// ── 渲染 ────────────────────────────────────────────────────────────────
-
+// 渲染
 /**
  * 模型标签（纯展示）。
  *
@@ -356,8 +352,7 @@ export function renderModelSection(scope) {
   return lines.join('\n');
 }
 
-// ── 判据（warn only） ───────────────────────────────────────────────────
-
+// 判据（warn only）
 function finding(code, message, location) {
   return { family: MODEL_SCOPE_FAMILY, severity: RULE_SEVERITY[code] ?? 'warn', code, message, location };
 }

@@ -23,13 +23,11 @@ const rec = (patch = {}) => ({ id: 'p1', title: 't', body: 'b', status: 'approve
 
 /** 覆盖全部现场的表：name → [输入, 期望 stage]。 */
 const CASES = [
-  // ── 不在执行链路上的两档 ──────────────────────────────────────────
   ['proposed ⇒ 待批准', { status: 'proposed' }, 'draft'],
   ['applied ⇒ 已结束', { status: 'applied', execState: 'succeeded' }, 'closed'],
   ['rejected ⇒ 已结束', { status: 'rejected' }, 'closed'],
   ['wontfix ⇒ 已结束', { status: 'wontfix' }, 'closed'],
 
-  // ── 等人 ────────────────────────────────────────────────────────
   ['blocker ⇒ 阻塞（a85ef850 现场）', { execMode: 'immediate', execState: 'idle', blocker: '样本未标注' }, 'person/blocked'],
   ['blocker 优先于 failed', { execMode: 'immediate', execState: 'failed', blocker: '前置没到' }, 'person/blocked'],
   ['blocker 优先于 running', { execMode: 'immediate', execState: 'running', blocker: '前置没到' }, 'person/blocked'],
@@ -40,18 +38,15 @@ const CASES = [
   ['scheduled 缺时刻 ⇒ 待定执行计划', { execMode: 'scheduled', execAt: '', execState: 'idle' }, 'person/plan'],
   ['scheduled 时刻非法 ⇒ 待定执行计划', { execMode: 'scheduled', execAt: '明天下午', execState: 'idle' }, 'person/plan'],
 
-  // ── 等机器 ──────────────────────────────────────────────────────
   ['queued ⇒ 排队中', { execMode: 'immediate', execState: 'queued' }, 'working/queued'],
   ['queued + 定时时刻 ⇒ 排队中', { execMode: 'scheduled', execAt: '2026-11-03T09:00:00.000Z', execState: 'queued' }, 'working/queued'],
   ['deferred ⇒ 排队中（顺延也是等机器）', { execMode: 'immediate', execState: 'deferred', execError: '本周已达上限（5/5）' }, 'working/queued'],
   ['running ⇒ 执行中', { execMode: 'immediate', execState: 'running' }, 'working'],
 
-  // ── 缺陷档：批准了、计划就绪、队列里却没有 ────────────────────────
   ['idle 且计划就绪 ⇒ stalled', { execMode: 'immediate', execState: 'idle' }, 'stalled'],
   ['cancelled 且计划就绪 ⇒ stalled', { execMode: 'immediate', execState: 'cancelled' }, 'stalled'],
   ['succeeded 但仍是 approved（残局）⇒ stalled', { execMode: 'immediate', execState: 'succeeded' }, 'stalled'],
 
-  // ── 历史行（加字段之前写入，字段全缺）────────────────────────────
   ['历史行 proposed（无任何执行字段）', { status: 'proposed' }, 'draft'],
   ['历史行 approved（execMode 缺省=manual）', { status: 'approved' }, 'person/plan'],
 ];

@@ -239,8 +239,7 @@ test('自定义限值时以传入值为准（宿主预算可随 profile 调整�
   });
 });
 
-// ── 记忆索引门禁（2026-11-07 阶段 1 接入） ─────────────────────────
-
+// 记忆索引门禁（2026-11-07 阶段 1 接入）
 test('记忆索引门禁：exit 0 判绿并带回体积', async () => {
   await withTmp(async (dir) => {
     const script = await fakeGate(dir, 0, {
@@ -324,8 +323,7 @@ test('size guard 未传 memoryIndex：老调用方行为不变', async () => {
   });
 });
 
-// ───────────── 知识库表示层门禁（wiki-build --check） ─────────────
-
+// 知识库表示层门禁（wiki-build --check）
 test('wiki 门禁：无漂移 ⇒ ok；漂移（exit 1）⇒ stale，不许当成崩溃', async () => {
   await withTmp(async (dir) => {
     const okScript = await fakeGate(dir, 0, { ok: true, drift: false, corpusDocs: 11, generatedPages: 3, corpusRatio: 0.17 });

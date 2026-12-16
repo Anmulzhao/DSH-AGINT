@@ -137,7 +137,6 @@ const seedRow = (over) => ({
 
 const HUMAN_NOTE = '人工核过：这两处改动与 Sprint 12 的 baseline 冲突，先否';
 
-// ── N1 ⛔ 阴性对照：先证明修复前确实是坏的 ────────────────────────────
 test('N1 阴性对照：修复前的求值确实把 note 清空（证明这些用例在测真问题）', () => {
   // 工具不带 note ⇒ args.note 是 undefined ⇒ 落到默认参数 ''
   assert.equal(oldNote(undefined, HUMAN_NOTE), HUMAN_NOTE,
@@ -149,7 +148,6 @@ test('N1 阴性对照：修复前的求值确实把 note 清空（证明这些�
     '阴性对照：修复前的行为必须与期望相反，否则用例没在测东西');
 });
 
-// ── N2 服务直调：不传 note ⇒ 冻结现状 ───────────────────────────────
 test('N2 setStatus 不传 note ⇒ 原有记录保留（不被清空）', async () => {
   await withApp(async ({ evolve, raw }) => {
     const rec = await evolve.setStatus('p-a', 'approved');
@@ -173,7 +171,6 @@ test('N4 setStatus 传 null ⇒ 同 N2（null 也不该被当成清空）', asyn
   }, [seedRow({ id: 'p-a', note: HUMAN_NOTE })]);
 });
 
-// ── N5 显式清空仍然可行（否则等于把「能删」这件事弄丢了）────────────
 test('N5 setStatus 传空串 ⇒ 显式清除（要清就得说清）', async () => {
   await withApp(async ({ evolve, raw }) => {
     const rec = await evolve.setStatus('p-a', 'approved', '');
@@ -189,7 +186,6 @@ test('N6 setStatus 传新内容 ⇒ 覆盖', async () => {
   }, [seedRow({ id: 'p-a', note: HUMAN_NOTE })]);
 });
 
-// ── N7 工具入口：模型不带 note 是最常见的真实形态 ────────────────────
 test('N7 evolve_set_status 不带 note ⇒ 原有记录保留（工具不伪造空串）', async () => {
   await withApp(async ({ ctx, evolve, raw }) => {
     ctx['agint.evolve'] = evolve;
@@ -212,7 +208,6 @@ test('N8 evolve_set_status 带 note ⇒ 照常覆盖（修复不能把写入口�
   }, [seedRow({ id: 'p-a', note: HUMAN_NOTE })]);
 });
 
-// ── N9 空白串边界：' ' 不是「没传」也不是「清空」的合法替身 ──────────
 test('N9 只含空白的 note 不被当成清除指令（避免误删的真源头）', async () => {
   await withApp(async ({ evolve }) => {
     const rec = await evolve.setStatus('p-a', 'approved', '   ');
@@ -221,7 +216,6 @@ test('N9 只含空白的 note 不被当成清除指令（避免误删的真源�
   }, [seedRow({ id: 'p-a', note: HUMAN_NOTE })]);
 });
 
-// ── N10 applied 路径的交互：解除阻塞会把原阻塞写进 note，不能覆盖记录 ──
 test('N10 applied 且不传 note ⇒ 原记录保留，阻塞原因**追加**在后面', async () => {
   await withApp(async ({ evolve }) => {
     const rec = await evolve.setStatus('p-a', 'applied', undefined, {});

@@ -225,7 +225,6 @@ export function updateBaseline({ repoRoot = REPO_ROOT } = {}) {
   return { path: BASELINE_PATH, count: Object.keys(current).length };
 }
 
-// ── CLI ─────────────────────────────────────────────────────────────────────
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const asJson = args.includes('--json');

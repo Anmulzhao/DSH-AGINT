@@ -58,7 +58,6 @@ const SKIP_DIRS = new Set(['node_modules', '.git', 'test', '__tests__', 'dist', 
 //    代价：测试文件里真加了 npm 依赖不会被扫到。可接受 —— 纪律针对的是运行时代码。
 const SKIP_FILE_RE = /\.(test|spec)\.(m?js|cjs|ts)$/;
 
-// ── 白名单 ──────────────────────────────────────────────────────────────────
 // ⛔ 清单文件缺失 = 门禁失去治理入口，直接报错而不是静默放行（对齐 check-wiring）。
 let allowlist;
 try {
@@ -70,7 +69,6 @@ try {
 const allowPrefixes = (allowlist.allowPrefixes || []).map((x) => x.prefix);
 const allowExact = new Set((allowlist.allowExact || []).map((x) => x.name));
 
-// ── 收集文件 ────────────────────────────────────────────────────────────────
 function collectFiles(dir, acc = []) {
   let entries;
   try {
@@ -103,7 +101,6 @@ function scanTargets() {
   return out;
 }
 
-// ── 提取 import/require 的 specifier ────────────────────────────────────────
 //
 // 2026-10-27：先**去掉注释**再扫。
 //
@@ -181,7 +178,6 @@ export function extractSpecifiers(src) {
   return specs;
 }
 
-// ── 判定 ────────────────────────────────────────────────────────────────────
 export function classify(spec) {
   // 相对/绝对路径：仓库内部，永远合法
   if (spec.startsWith('.') || spec.startsWith('/')) return 'LOCAL';
@@ -196,7 +192,6 @@ export function classify(spec) {
   return 'THIRD_PARTY';
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
 function main() {
   const files = scanTargets();
   const violations = [];

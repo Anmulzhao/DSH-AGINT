@@ -151,8 +151,6 @@ test('净化函数：单独可验', () => {
   assert.equal(sanitizeForBlockComment('a*/b'), 'ab');
 });
 
-// ── B2：PROPOSERS.TOOL_SYNTHESIS ⇒ 合成器接线 ─────────────────────────────
-
 const toolProposal = () => MutationProposalSchema.parse({
   id: 'p-synth-1',
   kind: 'TOOL_SYNTHESIS',

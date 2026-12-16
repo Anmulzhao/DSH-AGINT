@@ -96,106 +96,34 @@ function apply(ctx) {
   }));
 
   // [2026-12-13 上下文瘦身] 摘除 curator_pin（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'curator_pin',
-    // description:
       // '⚠️ 写操作 · 需人工确认：固定技能（state=pinned，永不参与任何自动转换，包括归档）。',
-    // parameters: {
       // skillName: { type: 'string', description: '技能名' },
       // reason: { type: 'string', description: '固定原因（写进审计）' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `curator_pin: ${v.result} — ${v.reason}` }],
-    // },
-    // async execute(args) {
-      // if (!args.skillName) throw new Error('curator_pin: skillName is required');
-      // return svc.pin({ skillName: args.skillName, reason: args.reason ?? 'manual pin', actor: 'human' });
-    // },
-  // }));
 
   // [2026-12-13 上下文瘦身] 摘除 curator_unpin（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'curator_unpin',
     // description: '⚠️ 写操作 · 需人工确认：取消固定（pinned → active，重新纳入自动策展）。',
-    // parameters: {
       // skillName: { type: 'string', description: '技能名' },
       // reason: { type: 'string', description: '取消固定原因' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `curator_unpin: ${v.result} — ${v.reason}` }],
-    // },
-    // async execute(args) {
-      // if (!args.skillName) throw new Error('curator_unpin: skillName is required');
-      // return svc.unpin({ skillName: args.skillName, reason: args.reason ?? 'manual unpin', actor: 'human' });
-    // },
-  // }));
 
   // [2026-12-13 上下文瘦身] 摘除 curator_archive（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'curator_archive',
-    // description:
       // '⚠️ 写操作 · 需人工确认：手动归档技能（移动到 skills/.archive/，从 Prompt 移除，可恢复）。' +
       // '受保护/pinned/cron-referenced 的技能会被跳过；本周归档预算用尽也会跳过。',
-    // parameters: {
       // skillName: { type: 'string', description: '技能名' },
       // reason: { type: 'string', description: '归档原因（写进审计与报告）' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `curator_archive: ${v.result} — ${v.reason}` }],
-    // },
-    // async execute(args) {
-      // if (!args.skillName) throw new Error('curator_archive: skillName is required');
-      // return svc.archive({
-        // skillName: args.skillName, reason: args.reason ?? 'manual archive',
-        // actor: 'human', trigger: 'manual', allowPinned: false,
-      // });
-    // },
-  // }));
 
   // [2026-12-13 上下文瘦身] 摘除 curator_unarchive（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'curator_unarchive',
     // description: '⚠️ 写操作 · 需人工确认：恢复已归档技能（.archive/ → skills/，archived → active）。',
-    // parameters: {
       // skillName: { type: 'string', description: '技能名' },
       // reason: { type: 'string', description: '恢复原因' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `curator_unarchive: ${v.result} — ${v.reason}` }],
-    // },
-    // async execute(args) {
-      // if (!args.skillName) throw new Error('curator_unarchive: skillName is required');
-      // return svc.unarchive({ skillName: args.skillName, reason: args.reason ?? 'manual unarchive', actor: 'human' });
-    // },
-  // }));
 
   // [2026-12-13 上下文瘦身] 摘除 curator_run_now（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'curator_run_now',
-    // description:
       // '⚠️ 写操作 · 需人工确认：立即跑一次完整策展（扫描 → 聚合 → 状态转换 → 归档 → 报告）。' +
       // '会真实归档陈旧技能并移动目录；只想预览请用 curator_dry_run。',
-    // parameters: {
       // force: { type: 'boolean', description: '暂停状态下强制执行（默认 false）' },
       // reason: { type: 'string', description: '触发原因（写进审计）' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{
-        // type: 'text',
         // text: v.skipped
           // ? `curator_run_now: skipped — ${v.reason}`
           // : `curator_run_now: ${v.week ?? ''} stale=${v.applied?.staled?.length ?? 0} archived=${v.applied?.archived?.length ?? 0} reactivated=${v.applied?.reactivated?.length ?? 0}`,
-      // }],
-    // },
-    // async execute(args) {
-      // return svc.run({ trigger: 'manual', force: args.force === true, dryRun: false, actor: 'human' });
-    // },
-  // }));
 
   ctx.tools.register(defineTool({
     name: 'curator_dry_run',
@@ -221,8 +149,6 @@ function apply(ctx) {
       return JSON.parse(JSON.stringify(r));
     },
   }));
-
-  // ── Sprint 15 新增（P0-2 §6：overlaps/declining/get_report）────────────
 
   ctx.tools.register(defineTool({
     name: 'curator_list_overlaps',

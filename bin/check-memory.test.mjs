@@ -214,7 +214,6 @@ describe('判据正确性（不是「脚本能不能跑」）', () => {
     assert.notEqual(hit.path, join(f.repo, 'AGENTS.md'), '取到了仓库内同名文件');
   });
 
-  // ── archive 场景（2026-12-13 KNOWLEDGE 压缩后新增判据）──────────────
   // 正负对照成对：archive 里的引用不算 dangling，但两边都没有的仍必须 FAIL。
   test('⑰ archive 里的 K 号不算 dangling（压缩后条目搬了家）', () => {
     const f = fixture({

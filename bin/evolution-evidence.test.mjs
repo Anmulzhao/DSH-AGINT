@@ -91,8 +91,7 @@ function outcome(contractId, over = {}) {
   };
 }
 
-// ── 纪律 1：三态形状 ──────────────────────────────────────────────────────
-
+// 纪律 1：三态形状
 test('⛔ ok() 永不产生 reason，noData() 永不产生数值 value', () => {
   const a = ok(0, 3);
   assert.equal(a.value, 0);
@@ -128,8 +127,7 @@ test('⛔ sectionStatus 区分全空 / 部分空 / 全有值', () => {
   assert.equal(sectionStatus({ a: ok(1, 1), b: ok(0, 0) }), 'COMPLETE');
 });
 
-// ── 纪律 2：真 0 ≠ 无数据（判尺标注） ─────────────────────────────────────
-
+// 纪律 2：真 0 ≠ 无数据（判尺标注）
 test('⛔ 0 条人工标注是真 0，必须报 0 而不是「无数据」', () => {
   const tables = { oracle_broadcasts: { 1: broadcast('2026-10-06T01:00:00.000Z'), 2: broadcast('2026-10-13T01:00:00.000Z') } };
   const m = oracleEvidence(tables, D);
@@ -173,8 +171,7 @@ test('⛔ humanOverall=flat 不算方向样本（与 calibration.mjs:167 对齐�
   assert.equal(FIT_GATES.weights, 5);
 });
 
-// ── 纪律 3：字段缺失 ≠ 真 0（外部锚定） ───────────────────────────────────
-
+// 纪律 3：字段缺失 ≠ 真 0（外部锚定）
 test('⛔ labelAuthority 列压根不存在 ⇒ 「无数据」，绝不当「0 条外部锚定」', () => {
   const tables = {
     prediction_outcomes: { 1: outcome('c-1'), 2: outcome('c-2') },
@@ -246,8 +243,7 @@ test('⛔ prediction_outcomes 0 行 ⇒ 无数据，不是「无锚定」', () =
   assertEmpty(m.externalLabelAuthority, 'externalLabelAuthority', /NO_OUTCOMES/);
 });
 
-// ── 纪律 4：预测↔实测复用 growth-report，不重算 ───────────────────────────
-
+// 纪律 4：预测↔实测复用 growth-report，不重算
 test('⛔ growth 组直接透传 buildGrowthReport 的现成 PQ，不二次实现', () => {
   const tables = {
     evolution_ledger: { 1: { seq: 1, contractId: 'c-1', timestamp: '2026-09-01T00:00:00.000Z', summary: { decision: 'AUTO_DEPLOY' } } },
@@ -271,8 +267,7 @@ test('⛔ outcomes 0 行 ⇒ predictionAccuracy 是「无数据」，不得出�
   assertEmpty(m.outcomes, 'outcomes', /NO_OUTCOMES/);
 });
 
-// ── 纪律 5：其余三组的正常路径与空表 ──────────────────────────────────────
-
+// 纪律 5：其余三组的正常路径与空表
 test('✅ 能力图谱：三态分布、已验证、有证据的行数都能读出', () => {
   const tables = { capability_map: {
     1: { status: 'CANNOT', confidence: 0.5, evidenceRefs: ['policy-abstain'], lastVerifiedAt: '2026-11-06T14:51:22.613Z' },
@@ -343,8 +338,7 @@ test('⛔ tableExists 认 dict 与 array 两种形状（Array.isArray 单判会�
   assert.equal(tableExists({}, 't'), false);
 });
 
-// ── 纪律 6：存储根绝不 fallback ───────────────────────────────────────────
-
+// 纪律 6：存储根绝不 fallback
 test('⛔ 无 --storages 且无 DSH_HOME/AGINT_DATA_HOME ⇒ 抛错，拒绝落到 ~/.dsh', () => {
   assert.throws(() => resolveStorages(null, {}), /NO_STORAGE_ROOT/);
   assert.throws(() => resolveStorages(null, { HOME: '/home/x' }), /NO_STORAGE_ROOT/);
@@ -362,8 +356,7 @@ test('⛔ 端到端：没给存储根时 exit 1（不是打印一片绿的假成
   assert.match(r.stderr, /NO_STORAGE_ROOT/);
 });
 
-// ── 纪律 7：端到端 / 只读 / 渲染 ──────────────────────────────────────────
-
+// 纪律 7：端到端 / 只读 / 渲染
 /** 不带任何 DSH_HOME 等变量跑子进程（env 完全替换为给定对象）。 */
 function spawnSyncSafe(args, env) {
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', env });
@@ -477,8 +470,7 @@ test('⛔ readDomain 的行数元信息要能用于跨机器对拍', () => {
   }
 });
 
-// ── 纪律 8：时间序列对拍（--compare） ────────────────────────────────────
-
+// 纪律 8：时间序列对拍（--compare）
 /** 造一份六组齐全的假体检报告。 */
 function allSections(mutate = () => ({})) {
   return Object.fromEntries(SECTIONS.map((s) => [s.key, {

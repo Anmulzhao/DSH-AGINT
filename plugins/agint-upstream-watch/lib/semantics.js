@@ -146,7 +146,7 @@ export function diffMeta(oldText, newText, opts = {}) {
     return compareVersion(local, floor) >= 0;
   };
 
-  // ── 1. 运行时最低版本（engines）──
+  // 1. 运行时最低版本（engines）
   // 这是唯一一条会**直接决定装不装得上**的元信息，而且 API 面完全看不到它。
   for (const eng of RUNTIME_ENGINES) {
     const before = a.engines[eng];
@@ -195,7 +195,7 @@ export function diffMeta(oldText, newText, opts = {}) {
     });
   }
 
-  // ── 2. 依赖面 ──
+  // 2. 依赖面
   // 新增「必装依赖」是本类里最容易被忽略的一种：本机没装它，运行时 import 直接炸，
   // 而它在目标包的 package.json 里只是多了一行。
   const depFields = [
@@ -235,7 +235,7 @@ export function diffMeta(oldText, newText, opts = {}) {
     }
   }
 
-  // ── 3. 模块形态 ──
+  // 3. 模块形态
   if (a.type !== b.type) {
     add({
       kind: 'module-type-changed', symbol: 'type',
@@ -245,7 +245,7 @@ export function diffMeta(oldText, newText, opts = {}) {
     });
   }
 
-  // ── 4. exports 字段（子路径入口）──
+  // 4. exports 字段（子路径入口）
   // 只在两端都是对象/字符串时比「键集合」，不做深度 diff：深度 diff 会把
   // 无关的版本号变化也报出来，噪声大于信号。
   const keyOf = (e) => {

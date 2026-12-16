@@ -63,8 +63,6 @@ const TOOL_TRAJ = [
   { pattern: '绕过该工具 success' },
 ];
 
-// ── 改动 1：event.id 兜底解析 ─────────────────────────────────────────
-
 test('annotate: 只传 event.id（无 failureId）可越过 failureId required 校验', async () => {
   const failures = [
     { id: 'evt-1', pattern: TOOL_TRAJ[0].pattern, evidence: 'e', severity: 'medium', occurrences: 1 },
@@ -102,8 +100,6 @@ test('annotate: 两者都没有 → 报 required，错误信息写明两种可�
   );
 });
 
-// ── 改动 2：cold-start 错误信息可诊断 ─────────────────────────────────
-
 test('annotate: 样本不足时错误信息含当前 N/10 与 evolution_addFailure', async () => {
   const { services } = makeCtx({ failures: new Array(5).fill({ id: 'x', pattern: 'p' }) });
   await assert.rejects(
@@ -133,8 +129,6 @@ test('annotate: failureId 找不到时错误信息先报 not found，同时保�
     },
   );
 });
-
-// ── 改动 3：category 不再被静默丢弃 ───────────────────────────────────
 
 test('annotate: 调用方 category/notes 记入 evidence（审计留痕，不参与投票）', async () => {
   // failureId 不在 pattern 表 → 走 input.trajectory 兜底，让 6 类投票有充分特征

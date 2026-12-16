@@ -24,8 +24,6 @@ const HISTORY = [
   { id: 'a2', challengeId: 'c2', domain: 'planning', level: 'D2', prompt: '规划一次发布', evidence: { steps: ['列清单', '排顺序', '执行'] }, verifiedAt: '2026-11-02T00:00:00.000Z' },
 ];
 
-// ── 纯函数层 ────────────────────────────────────────────────────────────
-
 test('schema 是宿主受限子集：无 minimum/pattern/maxLength', () => {
   const s = JSON.stringify(REPLAY_OUTPUT_SCHEMA);
   for (const bad of ['minimum', 'maximum', 'pattern', 'maxLength', 'minLength']) {
@@ -70,8 +68,6 @@ test('normalizeLlmVerdict：threshold=medium 时 medium 也接受', () => {
   const r = normalizeLlmVerdict({ isEquivalent: true, confidence: 'medium', matchedIndex: '2' }, 'medium');
   assert.equal(r.isReplay, true);
 });
-
-// ── 调用层：mock agents/subagents ────────────────────────────────────────
 
 function mockLlmCtx(structured, { stopReason = 'completed', createError = null } = {}) {
   const disposals = [];
@@ -151,15 +147,11 @@ test('judgeReplayWithLlm：enabled=false → 不调用（called=false）', async
   assert.equal(r.reason, 'disabled');
 });
 
-// ── 配置默认值 ──────────────────────────────────────────────────────────
-
 test('ConfigSchema：replay_llm 默认 true，可关闭回退零 LLM', () => {
   assert.equal(ConfigSchema.parse({}).replay_llm, true);
   assert.equal(ConfigSchema.parse({}).replay_llm_min_confidence, 'high');
   assert.equal(ConfigSchema.parse({ replay_llm: false }).replay_llm, false);
 });
-
-// ── 集成：submit 路径在确定性未命中时调 LLM 并升级 replay ────────────────
 
 function bootWithLlm(structured, cfg = {}) {
   const { ctx } = mockLlmCtx(structured);

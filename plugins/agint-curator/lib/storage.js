@@ -19,8 +19,6 @@ import {
   LIMITS,
 } from './schema.js';
 
-// ── storage entry schema（业务字段 + storage metadata）───────────────────
-
 const skillStateEntrySchema = SkillStateSchema.extend({
   id: z.string().min(1),
   kind: z.literal('skill_state'),
@@ -50,8 +48,6 @@ const overlapCandidateEntrySchema = OverlapCandidateSchema.extend({
   detectedAt: z.string(),
 });
 
-// ── domain spec ──────────────────────────────────────────────────────────
-
 const name = 'agint-curator';
 
 const spec = defineDomain({
@@ -65,8 +61,6 @@ const spec = defineDomain({
     overlap_candidates: { valueSchema: overlapCandidateEntrySchema },
   },
 });
-
-// ── 上限检查 ─────────────────────────────────────────────────────────────
 
 const TABLE_TO_LIMIT_KEY = {
   skill_states: 'SKILL_STATES',
@@ -84,8 +78,6 @@ function checkLimit(table, count) {
   }
   return null;
 }
-
-// ── 工具函数 ─────────────────────────────────────────────────────────────
 
 function nowIso() {
   return new Date().toISOString();
@@ -110,8 +102,6 @@ function isoWeek(date = new Date()) {
   const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
-
-// ── pack：业务字段 → storage record（补 metadata）────────────────────────
 
 function packSkillState(business, existing) {
   const now = nowIso();

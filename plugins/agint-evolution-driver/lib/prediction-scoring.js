@@ -61,8 +61,7 @@
  *    **本实现以 §2.3.3 公式为准**，单测里对这两行标注已知偏差。
  */
 
-// ── τ 参数表（设计附录 B）────────────────────────────────────────────────
-
+// τ 参数表（设计附录 B）
 /**
  * τ_metric：该指标的历史波动尺度（IQR），MC 与 IF 都以它归一化。
  * 缺省值来源：设计附录 B「标定来源 = 缺省值，4 周后按实测 IQR 重标定」。
@@ -100,8 +99,7 @@ export const MUTATION_TYPES = Object.freeze([
   'STRATEGY_REWRITE',
 ]);
 
-// ── §2.3.1 指标标准化 ───────────────────────────────────────────────────
-
+// §2.3.1 指标标准化
 /**
  * 相对 baseline 的百分比变化，消除量纲差异。
  *
@@ -125,8 +123,7 @@ export function normalizedDelta(baseline, candidate) {
   return ((candidate - baseline) / denom) * 100;
 }
 
-// ── §2.4.3 死区判定 ─────────────────────────────────────────────────────
-
+// §2.4.3 死区判定
 /**
  * 取某指标的 τ_metric。
  * @param {string} targetMetric
@@ -178,8 +175,7 @@ export function isDeadZone(actualDelta, targetMetric, baselineNoiseStd = null) {
   return { isDeadZone: Math.abs(actualDelta) < threshold, threshold, basis };
 }
 
-// ── §2.3.2 三维度评分 ───────────────────────────────────────────────────
-
+// §2.3.2 三维度评分
 /**
  * 维度 1：方向正确性 Directional Accuracy（二值，权重最高，作为乘数因子）。
  *
@@ -253,8 +249,7 @@ export function informativeness(predictedDelta, targetMetric) {
   return Math.min(Math.abs(predictedDelta) / tau, 1.0);
 }
 
-// ── §2.3.3 综合评分 ─────────────────────────────────────────────────────
-
+// §2.3.3 综合评分
 /** MC 与 IF 在 PQ 内的权重（设计 §2.3.3 固定值）。 */
 export const PQ_WEIGHTS = Object.freeze({ MC: 0.6, IF: 0.4 });
 
@@ -341,8 +336,7 @@ export function scorePrediction({ predictedDelta, actualDelta, targetMetric, bas
   };
 }
 
-// ── §2.3.4 桶置信度 ─────────────────────────────────────────────────────
-
+// §2.3.4 桶置信度
 /**
  * 桶置信度三级判定（设计 §2.3.4）。
  *   n ≥ 10 → STABLE；n ≥ 5 → PROVISIONAL；否则 CALIBRATING

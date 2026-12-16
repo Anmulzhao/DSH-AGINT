@@ -31,7 +31,6 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
     busMod.disposeBus();
   } catch { /* ignore */ }
 
-  // ── 1. mock upstream services ──
   const evoStore = { evolution_log: new Map(), failure_pattern: new Map(), success_template: new Map() };
   ctx.provide('agint.evolution', {
     logPhase4: async (entry) => { evoStore.evolution_log.set(entry?.targetId ?? 'x', entry); return { ...entry }; },
@@ -61,7 +60,6 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
   ctx.provide('agint.cron', null);
   ctx.provide('agint.wiki', null);
 
-  // ── 2. storageDomain mock（替换 ctx.storageDomain 与 ctx.provide('agint.storageDomain')）──
   // metrics.apply 走 ctx.storageDomain.open() —— 必须替换 ctx.storageDomain 字段，
   // 不能仅 ctx.provide('agint.storageDomain')，否则 plugin 仍读旧 mock。
   const metricsCounterTable = new Map();
@@ -81,20 +79,16 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
   ctx.storageDomain = storageDomainMock;
   ctx.provide('agint.storageDomain', storageDomainMock);
 
-  // ── 3. real event-bus ──
   const eventBusMod = await import(`${pathToFileURL(AGINT_ROOT).href}/plugins/agint-event-bus/lib/index.js`);
   eventBusMod.apply(ctx, {});
 
-  // ── 4. real quality-policy (registers decide with publish on AUTO_DEPLOY / REJECT+rollback) ──
   const policyMod = await import(`${pathToFileURL(AGINT_ROOT).href}/plugins/agint-quality/agint-quality-policy/lib/index.js`);
   policyMod.apply(ctx, {});
 
-  // ── 5. real quality-report (subscribes policy.deployed / policy.rolledback) ──
   const reportMod = await import(`${pathToFileURL(AGINT_ROOT).href}/plugins/agint-quality/agint-quality-report/lib/index.js`);
   reportMod.apply(ctx, {});
   await new Promise((r) => setTimeout(r, 10));
 
-  // ── 6. real metrics (subscribes → writes agint_metrics counter) ──
   const metricsMod = await import(`${pathToFileURL(AGINT_ROOT).href}/plugins/agint-metrics/lib/index.js`);
   metricsMod.apply(ctx, {});
   await new Promise((r) => setTimeout(r, 30)); // wait for storageDomain.open to resolve + subscription attach
@@ -106,13 +100,11 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
     return { ok: false, detail: `missing services: policy=${!!policy} subscribe=${!!subscribe} inspect=${!!inspect}` };
   }
 
-  // ── 7. pre-seed committeeStorage prodSnapshots so pickRollbackTarget has a target ──
   // access internal storage via committee service exposed by policy
   const committee = policy.committee;
   if (!committee) return { ok: false, detail: 'policy.committee not exposed' };
   committee.saveProdSnapshot({ policyId: 'prev-policy-v1', config: { thresholds: { autoDeploy: 80 } } });
 
-  // ── 7b. 守「policy 不走伞键」：劫持单 service 接口计数，断言调用数为 0 ──
   //
   // ⛔⛔ 2026-10-04 改测法（此前测的是错的东西，导致本单元长期假 fail）。
   //
@@ -159,10 +151,8 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
     });
   }
 
-  // ── 8. AUTO_DEPLOY path: expect 1 policy.deployed envelope ──
   const autoDeployDecision = await policy.decide({ results: [input.autoDeployTarget] });
 
-  // ── 9. REJECT path × 5 to trigger rollback (minSample=5, triggerPct=0.5) ──
   // appendHistory 用 ts (ms precision) 作为 Map key——同 ms 多次 decide 会 overwrite。
   // 间隔 2ms 保证 5 条 history entries 都落库（A5 不改 committee.appendHistory 行为）。
   const rejectDecisions = [];
@@ -172,7 +162,6 @@ export async function policyDeployedRolledbackShadowBranch(input, ctx) {
     await new Promise((r) => setTimeout(r, 2));
   }
 
-  // ── 10. wait microtask for async handlers ──
   await new Promise((r) => setTimeout(r, 100));
 
   const allEnvelopes = inspect({}); // all

@@ -25,8 +25,7 @@ function skill(over = {}) {
   };
 }
 
-// ── 转换规则 ─────────────────────────────────────────────────────────────
-
+// 转换规则
 test('active + 30 天未用 → stale', () => {
   const d = evaluateSkill({ skill: skill({ usage: { useCount: 1, lastUsedAt: daysAgo(45) } }), config: CFG, nowMs: NOW });
   assert.equal(d.action, 'stale');
@@ -71,8 +70,7 @@ test('archived 不自动恢复（防 archive/unarchive 抖动）', () => {
   assert.match(d.reason, /需人工 unarchive/);
 });
 
-// ── 保护 1：pinned ───────────────────────────────────────────────────────
-
+// 保护 1：pinned
 test('保护1 pinned：200 天未用也不转换', () => {
   const d = evaluateSkill({
     skill: skill({ state: 'pinned', usage: { useCount: 0, lastUsedAt: daysAgo(200) } }), config: CFG, nowMs: NOW,
@@ -81,8 +79,7 @@ test('保护1 pinned：200 天未用也不转换', () => {
   assert.match(d.reason, /pinned/);
 });
 
-// ── 保护 2：protected ────────────────────────────────────────────────────
-
+// 保护 2：protected
 test('保护2 protected：受保护技能不参与自动转换', () => {
   const d = evaluateSkill({
     skill: skill({ protected: true, usage: { useCount: 0, lastUsedAt: daysAgo(200) } }), config: CFG, nowMs: NOW,
@@ -101,8 +98,7 @@ test('保护2 附带：source=bundled 等非本地管理技能不碰（P0-2 §1.
   }
 });
 
-// ── 保护 3：cron-referenced ──────────────────────────────────────────────
-
+// 保护 3：cron-referenced
 test('保护3 cron-referenced：可 stale，但不自动 archive', () => {
   const staleOk = evaluateSkill({
     skill: skill({ cronReferenced: true, usage: { useCount: 1, lastUsedAt: daysAgo(45) } }), config: CFG, nowMs: NOW,
@@ -116,8 +112,7 @@ test('保护3 cron-referenced：可 stale，但不自动 archive', () => {
   assert.match(noArchive.reason, /cron-referenced/);
 });
 
-// ── 保护 4：新技能保护期 ─────────────────────────────────────────────────
-
+// 保护 4：新技能保护期
 test('保护4 新技能保护期：创建 5 天 + 从未使用 → 不转 stale', () => {
   const s = skill({ createdAt: daysAgo(5), usage: { useCount: 0, lastUsedAt: null } });
   const d = evaluateSkill({ skill: s, config: CFG, nowMs: NOW });
@@ -149,8 +144,7 @@ test('保护4 不适用：用过但很久没用的技能（useCount>0）', () =>
   assert.equal(d.action, 'stale');
 });
 
-// ── 未使用基准 ───────────────────────────────────────────────────────────
-
+// 未使用基准
 test('无使用数据时以 createdAt 为基准（从未使用的技能照样会被判定陈旧）', () => {
   const s = skill({ createdAt: daysAgo(100), usage: { useCount: 0, lastUsedAt: null } });
   const { days, basis } = daysSinceUseOf(s, NOW);
@@ -161,8 +155,7 @@ test('无使用数据时以 createdAt 为基准（从未使用的技能照样会
   assert.equal(d.action, 'archive');
 });
 
-// ── 批量 ─────────────────────────────────────────────────────────────────
-
+// 批量
 test('evaluateAll：归档候选按最久未用优先（预算受限时先处理最陈旧的）', () => {
   const skills = [
     skill({ skillName: 'a', state: 'stale', usage: { useCount: 1, lastUsedAt: daysAgo(100) } }),
@@ -175,8 +168,7 @@ test('evaluateAll：归档候选按最久未用优先（预算受限时先处理
   assert.equal(r.decisions.length, 3);
 });
 
-// ── Sprint 15 质量加速规则（P0-2 §7.2）───────────────────────────────────
-
+// Sprint 15 质量加速规则（P0-2 §7.2）
 function qSkill(over = {}) {
   return skill({
     usage: { useCount: 10, lastUsedAt: daysAgo(2) },

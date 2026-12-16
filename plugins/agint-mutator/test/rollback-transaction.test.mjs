@@ -100,8 +100,6 @@ function resetState() { mutex._mutexReset(); rollback._snapshotReset(); }
 test.beforeEach(() => resetState());
 test.afterEach(() => resetState());
 
-// ── happy path ─────────────────────────────────────────────────────
-
 test('happy: smoke ok → rollback 返 { ok: true, restoredHash, rollbackTransactionId, preimageHashAtStart, smokeResult }', async () => {
   const env = makeEnv({ commitSandboxOk: true, rollbackSmokeOk: true });
   try {
@@ -151,8 +149,6 @@ test('happy: preimageHashAtStart === 步骤 1 拍的真实快照（确定性，�
     assert.equal(rb.restoredHash, c.preimageHash);
   } finally { env.cleanup(); }
 });
-
-// ── 失败自动恢复 ───────────────────────────────────────────────────
 
 test('fail: smoke ok=false → rollback 返 { ok: false, error: rollback-failed-smoke, smokeResult.ok=false }', async () => {
   const env = makeEnv({ commitSandboxOk: true, rollbackSmokeOk: false, rollbackSmokeReason: 'plugin-not-found' });
@@ -205,8 +201,6 @@ test('fail: smoke fail → metrics_log 写 mutation.policy_reject + policyDecisi
     assert.ok(!rbMetric, '失败路径不应写 mutation.rollback');
   } finally { env.cleanup(); }
 });
-
-// ── 并发 ─────────────────────────────────────────────────────────
 
 test('concurrent: 同 pluginName 两次 rollback → 串行执行（maxInFlight ≤ 1）', async () => {
   const env = makeEnv({ commitSandboxOk: true, rollbackSmokeOk: true });
@@ -268,8 +262,6 @@ test('concurrent: 不同 pluginName → 并行（总耗时 < 500ms）', async ()
   rmSync(wdB, { recursive: true, force: true });
   assert.ok(total < 500, `并行总耗时 ${total}ms 应 < 500ms`);
 });
-
-// ── capturePreimageHash 纯函数测试 ───────────────────────────────
 
 test('capturePreimageHash: 同一目录两次调用 → 同一 hash（确定性 + 排除 node_modules）', async () => {
   const wd = mkdtempSync(join(tmpdir(), 'agint-cap-'));

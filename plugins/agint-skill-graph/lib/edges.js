@@ -43,8 +43,6 @@ function dedupe(edges) {
   return [...m.values()];
 }
 
-// ── 路径 0：related（声明式，首选）──────────────────────────────────────
-
 /**
  * @param {Array} nodes  scanNodes 输出
  * @returns {{ edges: Array, droppedRelatedTargets: number }}
@@ -80,8 +78,6 @@ function pickDeclaredIn(node, target) {
   }
   return node.path ?? '';
 }
-
-// ── 路径 A：overlap 边（订阅 curator.overlap-detected）────────────────────
 
 /**
  * 归一化 curator 事件载荷 → 边。
@@ -126,8 +122,6 @@ export function buildOfflineOverlapEdges(subjects, opts = {}) {
     detectedAt: new Date().toISOString(),
   }));
 }
-
-// ── co_use：同会话窗口共现 ───────────────────────────────────────────────
 
 /**
  * @param {Array<{ts,sessionId,skillName}>} calls collectSkillCalls 输出
@@ -174,8 +168,6 @@ export function buildCoUseEdges(calls, opts = {}) {
   return dedupe(out);
 }
 
-// ── similar：元数据相似（默认关）─────────────────────────────────────────
-
 /**
  * 阈值与 overlap 的 desc 维**分开定**（不得复用 0.85 造成语义混淆）。
  * v0.3 结论：实测 11 技能 55 对全量描述相似度最高 0.201 → 本函数当前恒返回 []
@@ -199,8 +191,6 @@ export function buildSimilarEdges(nodes, opts = {}) {
   }
   return out;
 }
-
-// ── 统一出口 ─────────────────────────────────────────────────────────────
 
 /**
  * 过滤非法边（不变量 2：evidence 缺失 / 类型未知 / 自环 → 丢弃并计数）。

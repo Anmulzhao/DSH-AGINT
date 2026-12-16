@@ -236,8 +236,7 @@ function apply(ctx, config) {
     });
   }
 
-  // ── Health check (used by agint-rules / metrics) ─────────────────────────
-
+  // Health check (used by agint-rules / metrics)
   async function backendHealth() {
     const sandboxService = ctx.get('sandbox');
     return {

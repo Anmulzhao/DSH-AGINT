@@ -73,8 +73,6 @@ function makeCtx({ busReady = false, busThrows = false } = {}) {
   return { services, stores, state };
 }
 
-// ── 修法 1：apply 期取不到 → 不静默，状态可见 ─────────────────────────
-
 test('订阅未注册时 stats() 显式报 pending + 原因（不再无声消失）', async () => {
   const { services } = makeCtx({ busReady: false });
   const s = await services['agint.diagnosis.stats']();
@@ -84,8 +82,6 @@ test('订阅未注册时 stats() 显式报 pending + 原因（不再无声消失
   assert.ok(s.sandboxSubscription.attempts >= 1, '应记录尝试次数');
   assert.ok(s.sandboxSubscription.lastAttemptAt, '应记录尝试时间');
 });
-
-// ── 修法 2：之后任意服务调用 → 自动重试接上 ───────────────────────────
 
 test('bus 就绪后，stats() 调用自动重试并接上订阅（state=active）', async () => {
   const { services, state } = makeCtx({ busReady: false });
@@ -111,16 +107,12 @@ test('订阅已接通后重复调用不再重复订阅（幂等）', async () =>
   assert.equal(state.subscribeCalls.length, 1, '幂等：只订阅一次');
 });
 
-// ── 修法 3：subscribe 抛错 → failed + lastError ────────────────────────
-
 test('subscribe 抛错时状态为 failed 并带 lastError（可诊断）', async () => {
   const { services } = makeCtx({ busReady: true, busThrows: true });
   const s = await services['agint.diagnosis.stats']();
   assert.equal(s.sandboxSubscription.state, 'failed');
   assert.match(s.sandboxSubscription.lastError, /sync 上限超/);
 });
-
-// ── 端到端：订阅真的收到 sandbox.failed 就写表 ────────────────────────
 
 test('订阅接通后，收到 sandbox.failed 事件会真的写进 annotations 表', async () => {
   const { services, stores, state } = makeCtx({ busReady: true });

@@ -185,7 +185,7 @@ function apply(ctx, config = {}) {
     writeState(cfg.statePath, next);
     return next;
   }
-  // ── 工具 1：检测（只读）────────────────────────────────────────────
+  // 工具 1：检测（只读）
   tools.register(defineTool({
     name: 'agint_update_check',
     description:
@@ -231,7 +231,7 @@ function apply(ctx, config = {}) {
     },
   }));
 
-  // ── 工具 2：更新 + 部署（写）────────────────────────────────────────
+  // 工具 2：更新 + 部署（写）
   tools.register(defineTool({
     name: 'agint_update_apply',
     description:
@@ -302,7 +302,7 @@ function apply(ctx, config = {}) {
       return { ...result, summary: lines.join('\n') };
     },
   }));
-  // ── 工具 3：状态（不联网）──────────────────────────────────────────
+  // 工具 3：状态（不联网）
   tools.register(defineTool({
     name: 'agint_update_status',
     description:
@@ -335,7 +335,7 @@ function apply(ctx, config = {}) {
     },
   }));
 
-  // ── 主动投递（agents 软依赖）──────────────────────────────────────
+  // 主动投递（agents 软依赖）
   function buildNoticeMessage(text) {
     return {
       role: 'user',
@@ -390,7 +390,7 @@ function apply(ctx, config = {}) {
     }
   }
 
-  // ── 定时器（must-dispose：dispose 时必须清掉）─────────────────────────
+  // 定时器（must-dispose：dispose 时必须清掉）
   // ⛔ 不要用 ctx.setInterval：它是 cordis-plugin-timer 的糖，内部转 ctx.timer，
   //    而 timer 不在本插件 inject 里 ⇒ 一访问就抛
   //    `cannot get property "timer" without inject`，整个插件条目 did not activate，

@@ -59,8 +59,7 @@ const Config = z.object({
   diagnosis_loop_guard: z.boolean().default(true),
 });
 
-// ── 数据来源访问器（软降级；D6 复用既有 Service）────────────────────────────
-
+// 数据来源访问器（软降级；D6 复用既有 Service）
 function buildDeps(ctx) {
   return {
     get(svcName) {
@@ -74,8 +73,7 @@ function buildDeps(ctx) {
   };
 }
 
-// ── 根因分流（2026-12-01，提案 13f175ba）─────────────────────────────────────
-
+// 根因分流（2026-12-01，提案 13f175ba）
 /** 环境类根因（取值同 agint-diagnosis ROOT_CAUSE_KINDS；由**写入方**显式填）。 */
 const ENV_ROOT_CAUSE = 'ENVIRONMENT_SHIFT';
 
@@ -93,8 +91,7 @@ function isEnvFailureRow(rec) {
   return rec?.rootCause === ENV_ROOT_CAUSE;
 }
 
-// ── 聚合：能力图谱证据（从 evolution + diagnosis 按 domain 聚合）──────────────
-
+// 聚合：能力图谱证据（从 evolution + diagnosis 按 domain 聚合）
 async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosisEvent = false, diagnosisDistribution = null, evidence = null } = {}) {
   let failures = [];
   let templates = [];
@@ -106,7 +103,7 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
   }
   catch { failures = []; }
 
-  // ── 环境类失败行不计入能力不足（2026-11-24 提案：根因分流）────────────────
+  // 环境类失败行不计入能力不足（2026-11-24 提案：根因分流）
   // 背景：执行器把基础设施故障（llm unavailable / verdict 耗尽或中断 / 宿主重启
   // 遗留的 running 执行）也记成 category='integration' 的 failure_pattern，于是
   // self-model 把「执行器环境坏」读成「integration 域做不了」——2026-11-24 复核实测：
@@ -129,7 +126,7 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
   }
   catch { templates = []; }
 
-  // ── curriculum 成绩（2026-10-21 补，pull 形态）─────────────────────────────
+  // curriculum 成绩（2026-10-21 补，pull 形态）
   // 为什么不靠 push：第一版（0.7.8）是「调用方传 evidence 进来」，但 evidence 是
   // 一次性入参、**不落库**。于是出现振荡：T1 curriculum 推 3 条 pass ⇒ integration=CAN；
   // T2 dream 触发 update（不传 evidence）⇒ 聚合只剩 failures/templates ⇒ 同一域被
@@ -215,7 +212,7 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
     );
   }
 
-  // ── 调用方当场提供的证据（2026-10-21 补）─────────────────────────────────
+  // 调用方当场提供的证据（2026-10-21 补）
   // 为什么必须有这一段：`selfUpdate` 的形参里一直有 `evidence`，但**从未传给本函数**
   // （:232 那行只传了 windowDays / fromDiagnosisEvent / diagnosisDistribution）。
   // 结果：agint-curriculum 每次判定后都调 `selfModel.update({evidence:{domain,result,...}})`
@@ -259,8 +256,7 @@ async function aggregateCapabilityEvidence(deps, { windowDays = 7, fromDiagnosis
   return aggregated;
 }
 
-// ── 聚合：校准实测 per domain（evolution 成功率）────────────────────────────
-
+// 聚合：校准实测 per domain（evolution 成功率）
 /**
  * 域归属：failure_pattern 有 category，success_template 没有 category 只有 appliesTo。
  * 旧代码两者都读 category，templates 全落进 'unknown'（提案 4df1c0db 缺陷 3）。
@@ -335,8 +331,7 @@ async function buildCalibrationDomains(deps, { windowDays }) {
   });
 }
 
-// ── 发布 A11（T1 影子期 publish-only；软降级）───────────────────────────────
-
+// 发布 A11（T1 影子期 publish-only；软降级）
 async function publishUpdated(ctx, { changedDomains, snapshot }) {
   const publish = (typeof ctx.get === 'function') ? ctx.get('agint.eventBus.publish') : null;
   if (typeof publish !== 'function') return false;
@@ -362,8 +357,7 @@ async function publishUpdated(ctx, { changedDomains, snapshot }) {
   }
 }
 
-// ── snapshot 构造 ──────────────────────────────────────────────────────────
-
+// snapshot 构造
 async function buildSnapshot(store) {
   const [capabilities, reasoningProfile, resourceBaseline, calibrationSummary] = await Promise.all([
     readCapabilities(store),
@@ -374,8 +368,7 @@ async function buildSnapshot(store) {
   return { capabilities, reasoningProfile, resourceBaseline, calibrationSummary };
 }
 
-// ── 主 update（轻量重算 + 可选全量校准 + A11 发布）─────────────────────────
-
+// 主 update（轻量重算 + 可选全量校准 + A11 发布）
 async function selfUpdate(ctx, store, deps, { trigger, evidence, metricsIngest, diagnosisDistribution = null, loopGuard = true, onGuardTrip = null }) {
   // 校验 trigger（FROZEN enum；非法即抛）
   UpdateTriggerSchema.parse(trigger);
@@ -439,14 +432,13 @@ async function selfUpdate(ctx, store, deps, { trigger, evidence, metricsIngest, 
   return { ok: true, updatedDomains };
 }
 
-// ── apply ───────────────────────────────────────────────────────────────────
-
+// apply
 function apply(ctx, config = {}) {
   const store = openStore(ctx);
   const deps = buildDeps(ctx);
   const disposers = [];
 
-  // ── 自激环熔断（2026-09-26）────────────────────────────────────────────
+  // 自激环熔断（2026-09-26）
   // 默认开（config.diagnosis_loop_guard !== false，K51「出厂即开」）。
   // 可观测 > 可审批：触发时计数 + 打一条日志（仅首次，避免风暴期刷屏），
   // 计数经 stats() / inspectSummary() 的 diagnosisLoopGuard 暴露给外部巡检。
@@ -586,7 +578,7 @@ function apply(ctx, config = {}) {
   ctx.provide('agint.selfModel.stats', stats);
   ctx.provide('agint.selfModel.inspectSummary', inspectSummary);
 
-  // ── umbrella 键（2026-09-24 补）──────────────────────────────────────
+  // umbrella 键（2026-09-24 补）
   // cordis service store 扁平，只有全名子键时 ctx.get('agint.selfModel') 恒 undefined。
   // agint-curriculum 就栽在这上面（2026-09-09 记录：probe() 永远走软降级，
   // 一个待练域都找不出来），当时只能在消费方写「父键 → 子键组装」绕过。

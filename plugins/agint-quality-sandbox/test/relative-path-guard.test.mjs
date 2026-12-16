@@ -50,7 +50,6 @@ async function loadSandbox(mockConfine, config = {}) {
   return { sandbox: ctx._providers['agint.qualitySandbox'], ctx, confineCalls: () => confineCalls };
 }
 
-// ── 负向：相对路径必须被拒，且绝不能进 sandbox ─────────────────────────────
 test('拒相对路径：bin/plugin-check.sh 这类仓库相对路径 → fail-closed，不是按 cwd resolve', async () => {
   const failures = [];
   const { sandbox, ctx, confineCalls } = await loadSandbox(null);
@@ -97,7 +96,6 @@ test('evolve 服务缺席时不得抛（留痕失败绝不能升级成链路崩�
   assert.equal(r.reason, 'relative-path-rejected');
 });
 
-// ── 正向：绝对路径不受影响（本改动不能误伤生产）───────────────────────────
 test('绝对路径照常放行：判据不能误伤现有 3 个生产调用方', async () => {
   const { sandbox } = await loadSandbox(() => ({ ok: true, stdout: '{"checks":[]}', stderr: '' }));
   // 用 sandbox 自己的目录（绝对路径），in-process fallback 会真跑 smoke

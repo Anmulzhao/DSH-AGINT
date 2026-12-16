@@ -31,8 +31,6 @@ import { deriveComposites, computeAestheticScore, scaleHash, FORMULA_VERSION } f
 const DSH_HOME = process.env.DSH_HOME || join(process.env.HOME || process.env.USERPROFILE || '', '.dsh');
 const STORAGES = join(DSH_HOME, 'storages');
 
-// ── Part 1：钉死数据复算（确定性）───────────────────────────────────────────
-
 const PLAN_ATOMIC = {
   wikiOrphans: 13,
   wikiContradictions: 1,
@@ -74,8 +72,6 @@ console.log('== Part 1: 方案附录 C 钉死数据复算（AC-0d 确定性部�
   console.log(`  → 总分 ${s.score}（r2 同日为 52.4；v2.2 旧语义同日 27.1；v2.2 示例虚构 72——每个数字的差距就是一轮修订的意义）`);
   console.log(`  → 判尺指纹 scaleHash=${scaleHash}（阈值/权重微调会改变它，故改动常量须同步更新 test/scoring.test.js 的钉死值）`);
 }
-
-// ── Part 2：生产活体复算（数据在当前机器上才执行）────────────────────────────
 
 console.log('\n== Part 2: 生产活体复算（直读 storages + skills 文件系统）==');
 const agintPath = join(STORAGES, 'agint.json');

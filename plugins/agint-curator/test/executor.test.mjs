@@ -59,8 +59,6 @@ async function seed(getTable, records) {
   for (const r of records) await t.put(r.id, r);
 }
 
-// ── archive ──────────────────────────────────────────────────────────────
-
 test('archive：状态落 archived + 目录移动到 .archive/<name>', async () => {
   const dir = makeSkillsDir([{ name: 'old-skill', tools: ['file_read'] }]);
   try {
@@ -174,8 +172,6 @@ test('unarchive 幂等：非 archived 状态 → skipped', async () => {
   assert.equal(r.result, 'skipped');
 });
 
-// ── pin / unpin ──────────────────────────────────────────────────────────
-
 test('pin/unpin：状态往返 + 幂等跳过', async () => {
   const { executor, getTable, events } = setup();
   await seed(getTable, [packSkillState({ skillName: 'x', state: 'active', stateChangedAt: '2026-01-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z' })]);
@@ -185,8 +181,6 @@ test('pin/unpin：状态往返 + 幂等跳过', async () => {
   assert.equal((await executor.unpin({ skillName: 'x' })).skill.state, 'active');
   assert.equal((await executor.unpin({ skillName: 'x' })).result, 'skipped');  // 幂等
 });
-
-// ── dry-run 不落盘、不移动 ───────────────────────────────────────────────
 
 test('archive dry-run：不移动目录、不改状态、不发事件', async () => {
   const dir = makeSkillsDir([{ name: 'x', tools: [] }]);

@@ -67,7 +67,6 @@ const job = (over = {}) => ({
 });
 const approved = (over = {}) => ({ id: 'p-park', status: 'approved', execMode: 'immediate', blocker: '', ...over });
 
-// ── ① 确定性不可执行 ⇒ job failed，但提案被收口 ────────────────────────
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   await withExecutor({
@@ -93,7 +92,6 @@ const approved = (over = {}) => ({ id: 'p-park', status: 'approved', execMode: '
   });
 }
 
-// ── ② 偶发失败 ⇒ 重试，不误收口 ────────────────────────────────────────
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job({ attempts: 0 })] });
   await withExecutor({
@@ -114,7 +112,6 @@ const approved = (over = {}) => ({ id: 'p-park', status: 'approved', execMode: '
   });
 }
 
-// ── ③ 老版 evolve 无 markNotActionable ⇒ 不抛错，退回原行为 ─────────────
 {
   const evolve = makeFakeEvolve({ proposal: approved(), jobs: [job()] });
   delete evolve.markNotActionable;

@@ -37,14 +37,12 @@ export const DEFAULT_ALLOW_EFFORTS = Object.freeze(['off', 'low', 'medium', 'hig
  * 真实分支，静默归到 no_prior 会让审计失去归因能力）。
  */
 export const REASON = Object.freeze({
-  // ── 设计稿 §6.4 ──
   PRIOR_DOWNGRADE: 'prior_downgrade',
   PRIOR_UPGRADE: 'prior_upgrade',
   LOW_CONFIDENCE_HOLD: 'low_confidence_hold',
   NO_PRIOR: 'no_prior',
   SAFETY_GATE_BLOCKED: 'safety_gate_blocked',
   OBSERVE_MODE: 'observe_mode',
-  // ── 落地新增（全部在审计里单独可数）──
   DISABLED: 'disabled',
   COLD_START_HOLD: 'cold_start_hold',
   USER_OVERRIDE: 'user_override',

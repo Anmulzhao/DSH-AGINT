@@ -22,8 +22,6 @@ import { z } from 'zod';
 
 export const DOMAIN_NAME = 'agint_aesthetic_oracle';
 
-// ── 表 schema ──────────────────────────────────────────────────────────────
-
 // 三个复合面先声明为独立 shape，再用 .default(() => shape.parse({})) 挂进状态行
 // —— ⛔ 不能写 .default({})：zod v3 的 default 值**原样落盘、不过内层 parse**，
 // 实测（2026-09-27）会把 silenceMode/baseline 存成裸 {}，下游全靠 falsy 侥幸。
@@ -169,7 +167,6 @@ const oracleBroadcastSchema = z.object({
    *  旧行经 loadState/broadcast parse 补空串，不回填（历史行没有当时版本可证，留空诚实）。 */
   formulaVersion: z.string().default(''),
   scaleHash: z.string().default(''),
-  // ── 人工标注栏（提案 a6e6e1d9 第一步，2026-10-27）─────────────────────────
   //
   // 此前 calibrationSamples() 把 humanVerdict 硬编码成 null，本表**根本没有这一列**
   // ⇒ 老板就算口头标了「这周是 confidence」，下次调用仍然全是 null：采集面只有
@@ -199,8 +196,6 @@ const spec = defineDomain({
     oracle_cards: { valueSchema: cardSchema },
   },
 });
-
-// ── 内存兜底（host storageDomain 不可用时）──────────────────────────────────
 
 class MemTable {
   constructor() { this.m = new Map(); }
@@ -255,8 +250,6 @@ export function openStore(ctx) {
   }
   return store;
 }
-
-// ── 状态行 helper ──────────────────────────────────────────────────────────
 
 export function randomId() {
   const c = globalThis.crypto;

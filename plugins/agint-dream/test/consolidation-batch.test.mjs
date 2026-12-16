@@ -71,8 +71,6 @@ const mkGated = (n) => Array.from({ length: n }, (_, i) => ({
   key: `c${i}`, text: `候选 ${i} 的正文`, type: 'lesson', score: 0.7,
 }));
 
-// ── ① 分批切分与拼接 ────────────────────────────────────────────────
-
 test('分批：43 条按 8 切 = 6 批，operations 拼回 43 条且 1:1 对齐', async () => {
   const { ctx, batchSizes } = makeMockCtx();
   const res = await consolidateBatched({ ctx, gated: mkGated(43), existing: [], day: 'd', batchSize: 8 });
@@ -90,8 +88,6 @@ test('分批：正好整除时不多切一刀', async () => {
   assert.equal(res.operations.length, 16);
 });
 
-// ── ② 不超批量 ⇒ 走原单批路径（性能前提）─────────────────────────
-
 test('不超批量：行为与单批一致，且只起一个子代理', async () => {
   const { ctx, agents, subagents } = makeMockCtx();
   const res = await consolidateBatched({ ctx, gated: mkGated(4), existing: [], day: 'd', batchSize: 8 });
@@ -105,8 +101,6 @@ test('DEFAULT_BATCH_SIZE 有界且为正整数（批大小为 0 会退化成死�
   assert.ok(Number.isInteger(DEFAULT_BATCH_SIZE) && DEFAULT_BATCH_SIZE > 0);
 });
 
-// ── ③ all-or-nothing：一批坏了整批降级 ─────────────────────────────
-
 test('all-or-nothing：任一批失败 ⇒ 整体失败并报出第几批（不返回半成品）', async () => {
   // 前 2 批成功，第 3 批卡死触发超时
   const { ctx } = makeMockCtx({ perBatchLimit: 2 });
@@ -118,8 +112,6 @@ test('all-or-nothing：任一批失败 ⇒ 整体失败并报出第几批（不�
   assert.equal(res.operations, null, '部分成功无法表达成合法 1:1 形状 ⇒ 必须整体失败');
   assert.match(res.reason, /^batch 3\/3 failed/, 'reason 要能定位到具体批次');
 });
-
-// ── ④ 边界 ────────────────────────────────────────────────────────
 
 test('空 gated：not-attempted，不起子代理', async () => {
   const { ctx, subagents } = makeMockCtx();

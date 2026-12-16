@@ -52,8 +52,7 @@ const HASH_DECIMALS = 4;
 const ABS_UPPER_BOUND = 1e21;
 const UNIT_NAME = 'agint_evolution';
 
-// ── CLI ───────────────────────────────────────────────────────────────────
-
+// CLI
 function parseArgs(argv) {
   const opts = {
     mode: 'full', entry: null, since: null,
@@ -76,7 +75,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-// ── 本地 canonical（第三份实现，§4.4.3 独立性纪律 #2）─────────────────────
+// 本地 canonical（第三份实现，§4.4.3 独立性纪律 #2）
 //
 // 序列化本体复用 bin/lib/canonical-json.mjs（仓内已有一份、且与插件侧
 // 由向量表锁死一致）；这里**只**补 ledger 专属的两件确定化动作：
@@ -186,8 +185,7 @@ function batchOf(seq) {
   return { batchIndex: Math.ceil(seq / BATCH_SIZE), leafIndex: (seq - 1) % BATCH_SIZE };
 }
 
-// ── 读文件 ────────────────────────────────────────────────────────────────
-
+// 读文件
 /**
  * 直接解析整单元文件。刻意**不用** storage 后端：
  * 那会把「读文件」这件事交给被校验的一方（宿主写入方）的代码。
@@ -216,8 +214,7 @@ function readLedger(path) {
   }
   return { entries: entries.map((r) => r.entry), tableAbsent: false };
 }
-// ── 校验核心 ──────────────────────────────────────────────────────────────
-
+// 校验核心
 /**
  * 整链校验：逐条重算 entryHash → 检 parentHash 接续 → 检 seq 连续 →
  * 按批重算 batchRoot → roll-up 重放比对批末条存的 merkleRoot。
@@ -354,8 +351,7 @@ function groupBatches(entries) {
   return out;
 }
 
-// ── 单条 Merkle proof（§4.5：批内 path + 该批之前的全部 batchRoot）────────
-
+// 单条 Merkle proof（§4.5：批内 path + 该批之前的全部 batchRoot）
 function buildBatchPath(leaves, leafIndex) {
   let level = leaves.map((h, i) => assertHashString(h, `leaves[${i}]`));
   let idx = leafIndex;
@@ -442,8 +438,7 @@ function verifyProofLocally(proof) {
   }
   return { ok: true, reason: null, batchRoot: rebuilt, rollupRoot: rollup };
 }
-// ── 锚点文件（§4.4.1）─────────────────────────────────────────────────────
-
+// 锚点文件（§4.4.1）
 /**
  * 解析锚点 markdown 表格。
  *
@@ -493,8 +488,7 @@ function readAnchorFile(path) {
   return { text, rows: parseAnchorRows(text) };
 }
 
-// ── git 取证（只读命令，绝不写任何东西）──────────────────────────────────
-
+// git 取证（只读命令，绝不写任何东西）
 function git(repoDir, args) {
   const r = spawnSync('git', ['-C', repoDir, ...args], { encoding: 'utf8' });
   if (r.status !== 0) {
@@ -534,8 +528,7 @@ function commitOnRemote(repoDir, commit) {
   return { state: 'present', ref };
 }
 
-// ── --anchor / --anchors ──────────────────────────────────────────────────
-
+// --anchor / --anchors
 /**
  * 校验「锚点文件工作区最新行」与链 head 的关系。
  *
@@ -714,8 +707,7 @@ function checkAnchorHistory(repoDir, relFile, verdict) {
   notes.push({ level: 'note', code: 'ANCHOR_HISTORY', detail: `${replay.history.length} 次提交，最终 ${last.rows.length} 行，链尾 commit ${last.commit.slice(0, 8)}` });
   return { findings, notes, commits: replay.history.map((h) => h.commit), lastCommit: last.commit };
 }
-// ── 输出 ──────────────────────────────────────────────────────────────────
-
+// 输出
 const ICON = { ok: '✓', note: '~', fail: '✗' };
 
 function report(lines, opts) {
@@ -736,8 +728,7 @@ function shapeFailures(failures) {
   });
 }
 
-// ── main ──────────────────────────────────────────────────────────────────
-
+// main
 function main(argv) {
   const opts = parseArgs(argv);
   if (opts.mode === 'help') {

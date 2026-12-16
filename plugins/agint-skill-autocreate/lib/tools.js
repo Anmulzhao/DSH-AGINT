@@ -146,8 +146,7 @@ function apply(ctx) {
     },
   }));
 
-  // ── LLM 判定通路：真模型验证（2026-09-18，手动触发）──────────────────────
-
+  // LLM 判定通路：真模型验证（2026-09-18，手动触发）
   ctx.tools.register(defineTool({
     name: 'autocreate_verify_llm',
     description:
@@ -184,34 +183,16 @@ function apply(ctx) {
     },
   }));
 
-  // ── Sprint 16 发布层（设计稿 §6）────────────────────────────────────────
-
+  // Sprint 16 发布层（设计稿 §6）
   // [2026-12-13 上下文瘦身] 摘除 autocreate_release（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'autocreate_release',
-    // description:
       // '发布指定候选为真实技能（写入 preset skills 目录，宿主自动发现，无需重启）。' +
       // '**WRITE**：改变候选状态并落盘文件，执行需人工确认（agint-rules 门禁）。' +
       // '人工发布绕过周预算但绕不过 policy 质量门；仅 QUEUED_FOR_RELEASE / BUDGET_WAIT 可发。',
-    // parameters: {
       // id: { type: 'string', description: '候选 id（QUEUED_FOR_RELEASE / BUDGET_WAIT 状态）' },
       // reason: { type: 'string', description: '发布理由，写入审计日志' },
       // actor: { type: 'string', description: '发布人标识（默认 human）' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => {
-        // if (v.released) {
           // return [{ type: 'text', text: `autocreate_release: ✅ ${v.skillName} 已发布 → ${v.dir}\n  观察期至 ${v.observationEndAt}（release=${v.releaseId}）` }];
-        // }
         // return [{ type: 'text', text: `autocreate_release: ⛔ 未发布 — [${v.gate}] ${v.reason}` }];
-      // },
-    // },
-    // async execute(args) {
-      // const out = await svc.release({ ...args, manual: true });
-      // return JSON.parse(JSON.stringify(out));
-    // },
-  // }));
 
   // [2026-12-13 上下文瘦身] 摘除 autocreate_rollback（3 个月零调用）；恢复 = 取消本段注释
   // ctx.tools.register(defineTool({
@@ -271,32 +252,13 @@ function apply(ctx) {
   }));
 
   // [2026-12-13 上下文瘦身] 摘除 autocreate_modify（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'autocreate_modify',
-    // description:
       // '修改发布前候选的技能草稿（发布前人工把关）。**WRITE**：修改后候选回到 PENDING_EVAL ' +
       // '需重新过 Phase 1-3 评估（防人工改动引入未评估内容）；自我指涉草稿被拒绝。',
-    // parameters: {
       // id: { type: 'string', description: '候选 id（QUEUED_FOR_RELEASE / BUDGET_WAIT 状态）' },
-      // skillDraft: {
-        // type: 'object',
         // description: '完整替换的新草稿（name/description/frontmatter/body/...）',
         // additionalProperties: true,   // dsh 严格 JSON Schema 校验要求每个对象显式声明
-      // },
       // actor: { type: 'string', description: '修改人标识（默认 human）' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{
-        // type: 'text',
         // text: `autocreate_modify: ✅ ${v.id} 草稿已更新 → 状态回 ${v.status}（需重跑评估）`,
-      // }],
-    // },
-    // async execute(args) {
-      // const out = await svc.modifyCandidate(args);
-      // return JSON.parse(JSON.stringify({ id: out.id, status: out.status, name: out.skillDraft?.name }));
-    // },
-  // }));
 }
 
 export { apply, inject, name };

@@ -36,7 +36,6 @@ test('LIMITS: KNOWLEDGE_BUCKETS 存在且为正', () => {
   assert.ok(Number.isInteger(LIMITS.KNOWLEDGE_BUCKETS) && LIMITS.KNOWLEDGE_BUCKETS > 0);
 });
 
-// ── 服务段：真 dsh-storage-json 存储域 ────────────────────────────────────
 //
 // ⛔ 不用纯 mock：加表不升 version 这件事必须在真 dsh-storage-json 上验
 //（整单元格式做严格相等校验，mock 里没有这条行为）。

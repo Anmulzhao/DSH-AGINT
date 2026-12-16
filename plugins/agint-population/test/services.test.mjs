@@ -11,8 +11,7 @@ import { makeCtx } from './mock-ctx.mjs';
 import * as storage from '../lib/storage.js';
 import { DEFAULT_CONFIG } from '../lib/schema.js';
 
-// ── 通用辅助 ──────────────────────────────────────────────────────────
-
+// 通用辅助
 function setupCtx(softDeps = {}) {
   const ctx = makeCtx({ spec: storage.spec, softDeps });
   apply(ctx);
@@ -32,8 +31,7 @@ function makeProposal(overrides = {}) {
   };
 }
 
-// ── Ingest: 前置校验 ────────────────────────────────────────────────
-
+// Ingest: 前置校验
 test('ingest: 缺 expectedEffect → 抛错 + 写 failure_pattern', async () => {
   const ctx = setupCtx();
   await assert.rejects(
@@ -58,8 +56,7 @@ test('ingest: expectedEffect.metric 缺失 → 抛错', async () => {
   await assert.rejects(() => ctx._providers['agint.population.ingest']({ proposal: p }), /expectedEffect/);
 });
 
-// ── Ingest: Policy Gate 分支 ─────────────────────────────────────────
-
+// Ingest: Policy Gate 分支
 test('ingest: AUTO_DEPLOY → 创建 variant(NEW, 1%) + traffic_log', async () => {
   const ctx = setupCtx({
     'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) },
@@ -98,8 +95,7 @@ test('ingest: 软依赖 qualityPolicy 缺失 → 默认 PENDING_REVIEW（保守�
   assert.equal(result.traffic_pct, 0);
 });
 
-// ── Ingest: 容量 + 同 scope 限流 ─────────────────────────────────────
-
+// Ingest: 容量 + 同 scope 限流
 test('ingest: capacity 满 → 触发最差 cull', async () => {
   // mock：capacity=2；先 ingest 2 个，再 ingest 第 3 个时 capacity-pressure 触发 cull(最差)
   const ctx = setupCtx({
@@ -142,8 +138,7 @@ test('ingest: 同 scope 并发超 same_scope_max=3 → 抛错', async () => {
   );
 });
 
-// ── Promote: 阶梯晋升 ───────────────────────────────────────────────
-
+// Promote: 阶梯晋升
 test('promote: fitness ≥ 阈值 + consec 足 → 升至下一阶梯', async () => {
   const ctx = setupCtx({
     'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) },
@@ -170,8 +165,7 @@ test('promote: fitness 不足 → consecutive_pass=0 不晋升', async () => {
   assert.match(r.reason, /health_gate|fitness/);
 });
 
-// ── Cull: 强制 rollback + failure_pattern ────────────────────────────
-
+// Cull: 强制 rollback + failure_pattern
 test('cull: 强制调 mutator.rollback()（D11）+ 写 failure_pattern tag=population-cull', async () => {
   const rollbackCalled = { v: 0 };
   const addFailureCalled = { v: 0, payload: null };
@@ -223,8 +217,7 @@ test('cull: 已 CULLED 状态再 cull → 抛错', async () => {
   await assert.rejects(() => ctx._providers['agint.population.cull']({ variant_id: v.variant_id }), /已是终态/);
 });
 
-// ── Rollback: 紧急回滚 + failure_pattern tag=population-rollback ──────
-
+// Rollback: 紧急回滚 + failure_pattern tag=population-rollback
 test('rollback: 强制 mutator.rollback + failure_pattern tag=population-rollback', async () => {
   const rollbackCalled = { v: 0 };
   const addFailureCalled = { v: 0, payload: null };
@@ -255,8 +248,7 @@ test('rollback: 已 ROLLED_BACK 状态再 rollback → 抛错', async () => {
   await assert.rejects(() => ctx._providers['agint.population.rollback']({ variant_id: v.variant_id, reason: 'manual' }), /终态/);
 });
 
-// ── Fixate: 阶梯满 + consec_pass ≥ fixation_periods → FIXED ─────────
-
+// Fixate: 阶梯满 + consec_pass ≥ fixation_periods → FIXED
 test('fixate: 必需 stage=FULL + consec_pass≥3 + 按 proposalId 调 mutator.getCommit', async () => {
   // 2026-10-31：mock 从 `commit: { get }`（生产里不存在的形状）改成真服务键 getCommit。
   const commitGetCalls = [];
@@ -316,8 +308,7 @@ test('fixate: stage != FULL → 抛错', async () => {
   await assert.rejects(() => ctx._providers['agint.population.fixate']({ variant_id: v.variant_id }), /FULL/);
 });
 
-// ── Stats ────────────────────────────────────────────────────────────
-
+// Stats
 test('stats: 返回 counts / limits / config / byStage / variants 列表', async () => {
   const ctx = setupCtx({
     'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) },
@@ -332,8 +323,7 @@ test('stats: 返回 counts / limits / config / byStage / variants 列表', async
   assert.equal(s.config.capacity, 3);
 });
 
-// ── recordEvaluation: 写 fitness_history + 更新 variant ──────────────
-
+// recordEvaluation: 写 fitness_history + 更新 variant
 test('recordEvaluation: 写 fitness_history + 更新 variant.fitness_score + dimensions', async () => {
   const ctx = setupCtx({
     'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) },

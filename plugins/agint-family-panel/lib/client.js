@@ -616,7 +616,7 @@ window.__ModuleLoader__.load({
       const act = index.activityOf(id);
       const gap = index.declaredGap(id);
 
-      // ── 分量 ──
+      // 分量
       const inCount = intoMap.size;
       const nums = h('div', { className: 'agintfp-nums' },
         h(Num, { value: d.code.state === 'missing' ? '—' : d.code.lines.toLocaleString(), label: d.code.state === 'missing' ? '无 lib（容器/门面）' : `行代码 · ${d.code.files} 文件` }),
@@ -625,7 +625,7 @@ window.__ModuleLoader__.load({
         h(Num, { value: inCount, label: '依赖它的插件', color: inCount === 0 ? 'var(--dsw-alias-label-tertiary, #8a8a8a)' : undefined }),
       );
 
-      // ── 契约 ──
+      // 契约
       const contractNode = !contract
         ? h(Section, { title: '契约 · 它向外承诺什么', hint: '不可得' },
           h('p', { className: 'agintfp-note' },
@@ -684,7 +684,7 @@ window.__ModuleLoader__.load({
           ),
         );
 
-      // ── 接线 ──
+      // 接线
       // 取用表：注释态与伞态不冒充「提供方」，各自标明标记。
       const outRows = [];
       for (const [svc, evs] of outRec.code) {
@@ -751,7 +751,7 @@ window.__ModuleLoader__.load({
           : null,
       );
 
-      // ── 产出 ──
+      // 产出
       const failRate = act.n ? (act.f / act.n) * 100 : 0;
       const spark = sparkline(act.daily, act.maxDaily);
       const activityNode = h(Section, {
@@ -805,7 +805,7 @@ window.__ModuleLoader__.load({
             '30 天内没有可归因的实测产出。这不等于它没用：它可能只提供服务给别人、只在事件触发时工作、或者归属表还没覆盖它的工具名（U4）。'),
       );
 
-      // ── 债 ──
+      // 债
       const debtItems = [];
       for (const item of d.drift) {
         const lv = DEBT_LEVEL[item.level] || DEBT_LEVEL.info;
@@ -853,7 +853,7 @@ window.__ModuleLoader__.load({
           : h('p', { className: 'agintfp-note' }, '未见可核对的结构差异。'),
       );
 
-      // ── 变更史 ──
+      // 变更史
       const cl = d.doc.changelog;
       const historyNode = h(Section, {
         title: '变更史',
@@ -875,7 +875,7 @@ window.__ModuleLoader__.load({
               : '没有 CHANGELOG.md —— 这个插件的变更史不可考，只能从 git 历史里找。'),
       );
 
-      // ── 位置（只在多处时出现） ──
+      // 位置（只在多处时出现）
       const locationNode = d.locations.length > 1
         ? h(Section, { title: '物理位置', hint: `${d.locations.length} 处` },
           h('p', null, '同一个插件 id 出现在多个目录。读哪一份取决于挂载行 —— 面板不替你选，只把事实列全。'),
@@ -892,7 +892,7 @@ window.__ModuleLoader__.load({
           }))
         : null;
 
-      // ── 同类邻居 ──
+      // 同类邻居
       const idx = index.order.indexOf(id);
       const prev = idx > 0 ? index.order[idx - 1] : null;
       const next = idx >= 0 && idx < index.order.length - 1 ? index.order[idx + 1] : null;

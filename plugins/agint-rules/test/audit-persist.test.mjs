@@ -137,8 +137,7 @@ async function waitForRow(store, ruleId, ms = 500) {
   return null;
 }
 
-// ───────────────────── 1. spec 契约 ─────────────────────
-
+// 1. spec 契约
 test('spec：version 仍为 1，且声明了 rule_audit 表（升版本会打挂存量存储）', async () => {
   const store = makeStore();
   const { rules } = boot(store);
@@ -157,8 +156,7 @@ test('spec：version 仍为 1，且声明了 rule_audit 表（升版本会打挂
   );
 });
 
-// ───────────────────── 2. 落库 ─────────────────────
-
+// 2. 落库
 test('命中后计数真写进 rule_audit（hits/denies/lastHitAt 齐全）', async () => {
   const store = makeStore();
   const { rules, handlers } = boot(store);
@@ -188,8 +186,7 @@ test('命中后计数真写进 rule_audit（hits/denies/lastHitAt 齐全）', as
   );
 });
 
-// ───────────────────── 2b. 自动落库（不显式 flush） ─────────────────────
-
+// 2b. 自动落库（不显式 flush）
 test('命中后**无需**显式 flush 也会自动落库（微任务合并）', async () => {
   // 这条锁的是 bump() 末尾那次 queueFlush()。少了它，生产上只有「优雅关闭」
   // 会补写；一旦进程被硬杀 / 崩溃，整段历史就没了 —— 而那正是本提案要解决的场景。
@@ -205,8 +202,7 @@ test('命中后**无需**显式 flush 也会自动落库（微任务合并）', 
   assert.equal(row.hits, 1);
 });
 
-// ───────────────────── 3. 重启不清零 ─────────────────────
-
+// 3. 重启不清零
 test('重启不清零：同一份存储起第二个实例，audit() 看得到上一次的计数', async () => {
   const store = makeStore();
 
@@ -231,8 +227,7 @@ test('重启不清零：同一份存储起第二个实例，audit() 看得到上
   assert.equal(typeof row.lastHitAt, 'string', '重启后丢了 lastHitAt');
 });
 
-// ───────────────────── 4. 基线 + delta 合并 ─────────────────────
-
+// 4. 基线 + delta 合并
 test('新实例继续命中是累加，不是把基线覆盖成 1', async () => {
   const store = makeStore();
 
@@ -252,8 +247,7 @@ test('新实例继续命中是累加，不是把基线覆盖成 1', async () => 
   assert.equal(store.tables.get('rule_audit').get(DENY_RULE.id).hits, 2, '落库值被覆盖成 1');
 });
 
-// ───────────────────── 5. audit() 保持同步 ─────────────────────
-
+// 5. audit() 保持同步
 test('audit() 仍是同步返回（否则 agint-metrics 会静默变恒 0）', async () => {
   const store = makeStore();
   const { rules } = boot(store);
@@ -269,8 +263,7 @@ test('audit() 仍是同步返回（否则 agint-metrics 会静默变恒 0）', a
   assert.equal(typeof value.totals.epistemics, 'number');
 });
 
-// ───────────────────── 6. 写失败不影响拦截 ─────────────────────
-
+// 6. 写失败不影响拦截
 test('落库失败只告警：deny 判定照旧，计数在内存里照旧累加', async () => {
   const store = makeStore();
   const { rules, handlers, warns } = boot(store);
@@ -295,8 +288,7 @@ test('落库失败只告警：deny 判定照旧，计数在内存里照旧累加
   assert.equal(store.tables.get('rule_audit')?.get(DENY_RULE.id)?.hits, 1, '恢复后脏行没有补写');
 });
 
-// ───────────────────── 7. 关闭时补写 ─────────────────────
-
+// 7. 关闭时补写
 test('不显式 flush，关闭时的 disposer 也把脏计数写完', async () => {
   const store = makeStore();
   const first = boot(store);
@@ -313,8 +305,7 @@ test('不显式 flush，关闭时的 disposer 也把脏计数写完', async () =
   assert.equal(row.hits, 1);
 });
 
-// ───────────────────── 8. 删规则不删历史 ─────────────────────
-
+// 8. 删规则不删历史
 test('rule_remove 不删计数：历史账本与规则表分开', async () => {
   const store = makeStore();
   const { rules, handlers } = boot(store);
@@ -335,7 +326,7 @@ test('rule_remove 不删计数：历史账本与规则表分开', async () => {
   assert.ok(again.rules.audit().rules.some((r) => r.ruleId === ASK_RULE.id && r.hits === 1));
 });
 
-// ───────────────────── 9. deny 规则在引擎内不可变 ─────────────────────
+// 9. deny 规则在引擎内不可变
 // 起因（2026-11-17 实测取证）：rule_check(rule_set_enabled, {id,enabled:false})
 //   → NO_MATCH；rule_list 实况里无一条规则覆盖 rule_add / rule_remove /
 //   rule_set_enabled ⇒ 被门禁约束的 agent 可以把 deny 规则关掉。

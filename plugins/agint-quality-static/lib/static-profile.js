@@ -156,9 +156,7 @@ export const SKILL_FAMILY_ENABLED = Object.freeze({
   'prompt-hijack': true,
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Sprint 11 v0.6.5 l0-isolation 配置（设计稿 §4.4 ADR-11-4）
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * FROZEN 签名集合（方案 A：static-profile 内联精简版，老板 2026-08-27 拍板）。
@@ -259,7 +257,6 @@ export function loadProfile(_profileName = DEFAULT_PROFILE, overrides = {}) {
     // ── Sprint 15 T2：技能候选向 checker 的块列表（skill-autocreate 传入，默认与
     //    ConfigSchema.dangerous_tools_blocklist 同源）──
     dangerousBlocklist: overrides.dangerousBlocklist ?? undefined,
-    // ── Sprint 11 v0.6.5 l0-isolation 配置点 ──
     frozenSignatures: overrides.frozenSignatures ?? FROZEN_SIGNATURES,
     allowedSynthDomains: overrides.allowedSynthDomains ?? ALLOWED_SYNTH_DOMAINS,
     allowedHostServices: overrides.allowedHostServices ?? ALLOWED_HOST_SERVICES,

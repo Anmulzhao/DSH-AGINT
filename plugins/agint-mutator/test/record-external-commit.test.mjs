@@ -20,8 +20,7 @@ import { tmpdir } from 'node:os';
 
 const { LIMITS } = plugin;
 
-// ── fixtures ────────────────────────────────────────────────────────
-
+// fixtures
 const PREIMAGE = 'OLD prompt content';
 const POSTIMAGE = 'NEW prompt content';
 const REL = 'plugins/agint-mutator/prompts/sys-prompt.md';
@@ -106,8 +105,7 @@ function baseInput(over = {}) {
   };
 }
 
-// ── 核心闭环：记账 → rollback 真的还原文件 ──────────────────────────
-
+// 核心闭环：记账 → rollback 真的还原文件
 test('闭环: recordExternalCommit 记账后，rollback 能把文件还原回 preimage', async () => {
   const env = makeEnv();
   try {
@@ -180,8 +178,7 @@ test('记账行过 packCommit schema（unpackCommit 各字段齐）', async () =
   } finally { env.cleanup(); }
 });
 
-// ── 显式失败：缺料不许兜底 ──────────────────────────────────────────
-
+// 显式失败：缺料不许兜底
 test('缺 preimageContent → 抛错（不接受空串兜底：空串会让 rollback 把文件清空）', async () => {
   const env = makeEnv();
   try {
@@ -225,8 +222,7 @@ test('缺 commitId / proposalId / targetPath / postimageHash / audit → 各自�
   } finally { env.cleanup(); }
 });
 
-// ── 守门与幂等 ──────────────────────────────────────────────────────
-
+// 守门与幂等
 test('preimageContent 超 LIMITS.PREIMAGE_BYTES → 抛错，不截断不写表', async () => {
   const env = makeEnv();
   try {
@@ -267,8 +263,7 @@ test('幂等: 同 commitId 记两次 → recorded:false 且表里仍只有一行
   } finally { env.cleanup(); }
 });
 
-// ── proposal 状态推进（proposals 有 uniq_atomicScope_pending 唯一索引）──
-
+// proposal 状态推进（proposals 有 uniq_atomicScope_pending 唯一索引）
 test('proposal 在表里 → 状态推成 COMMITTED（否则同scope 的下一个提案被永久挡住）', async () => {
   const env = makeEnv();
   try {
@@ -300,8 +295,7 @@ test('proposal 不在表里 → 记账仍成功，但 reason 报 proposal-absent
   } finally { env.cleanup(); }
 });
 
-// ── 导出契约 ────────────────────────────────────────────────────────
-
+// 导出契约
 test('导出契约: recordExternalCommit 挂在 agint.mutator 服务面上', () => {
   const env = makeEnv();
   try {

@@ -173,7 +173,6 @@ export function buildExcerpt(fileText, {
   for (let i = 0; i < lines.length; i += 1) prefix[i + 1] = prefix[i] + lines[i].length + 1;
   const charSpan = (a, b) => prefix[Math.min(b, lines.length)] - prefix[Math.max(a - 1, 0)];
 
-  // ── 1. 锚点 → 行号 ────────────────────────────────────────────────
   const hits = [];
   for (const anchor of Array.isArray(anchors) ? anchors : []) {
     if (anchor.kind === 'line' && Number.isFinite(anchor.line)) {
@@ -196,7 +195,6 @@ export function buildExcerpt(fileText, {
   for (const h of hits) freq.set(h.value, (freq.get(h.value) ?? 0) + 1);
   hits.sort((a, b) => (freq.get(a.value) - freq.get(b.value)) || (a.line - b.line));
 
-  // ── 2. 预算内选窗口 ───────────────────────────────────────────────
   const budgetChars = Math.max(1, budget);
   const outline = buildOutline(lines, { limit: outlineLimit });
   const outlineText = outline.length
@@ -235,7 +233,6 @@ export function buildExcerpt(fileText, {
   }
 
   const ranges = mergeRanges(picked);
-  // ── 3. 逐字渲染（正文不加任何前缀）─────────────────────────────────
   const parts = [headerText];
   if (outlineText) parts.push(outlineText);
   let cursor = 1;

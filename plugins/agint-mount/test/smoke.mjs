@@ -28,8 +28,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_DIR = resolve(__dirname, '..');
 const SCHEMA_YAML = join(PLUGIN_DIR, 'schemas', 'mount-result.schema.yaml');
 
-// ── FROZEN phase enum（与 schema / src/schemas.ts 一致；smoke 是契约快照） ──
-
+// FROZEN phase enum（与 schema / src/schemas.ts 一致；smoke 是契约快照）
 const FROZEN_PHASES = Object.freeze([
   'PREPARED', 'INSTALLED', 'RESTART_REQUESTED', 'ACTIVATED',
   'HEALTHY', 'DISABLED', 'ROLLED_BACK',
@@ -37,8 +36,7 @@ const FROZEN_PHASES = Object.freeze([
 
 const TERMINAL_PHASES = Object.freeze(new Set(['HEALTHY', 'DISABLED', 'ROLLED_BACK']));
 
-// ── Case 1: FROZEN 7-value phase enum ─────────────────────────────────
-
+// Case 1: FROZEN 7-value phase enum
 test('FROZEN 7-value phase enum (含 4 态路径)', () => {
   assert.equal(FROZEN_PHASES.length, 7, 'phase 必须 7 值');
   for (const p of ['PREPARED', 'INSTALLED', 'RESTART_REQUESTED', 'ACTIVATED', 'HEALTHY', 'DISABLED', 'ROLLED_BACK']) {
@@ -51,8 +49,7 @@ test('FROZEN 7-value phase enum (含 4 态路径)', () => {
   assert.equal(FROZEN_PHASES.includes('BOGUS'), false);
 });
 
-// ── Case 2: FROZEN MountResult required 字段 ──────────────────────────
-
+// Case 2: FROZEN MountResult required 字段
 test('FROZEN MountResult required 字段（设计稿 §4.2）', () => {
   const required = ['ticketId', 'proposalId', 'phase', 'contractCheck', 'activatedAt'];
   const valid = {
@@ -76,8 +73,7 @@ test('FROZEN MountResult required 字段（设计稿 §4.2）', () => {
   assert.equal(preActivated.activatedAt, null);
 });
 
-// ── Case 3: FROZEN contractCheck 三布尔字段 ──────────────────────────
-
+// Case 3: FROZEN contractCheck 三布尔字段
 test('FROZEN contractCheck 三布尔（signatureDiff / domainIsolation / dependencyWhitelist）', () => {
   const cc = { signatureDiff: true, domainIsolation: true, dependencyWhitelist: true };
   for (const k of ['signatureDiff', 'domainIsolation', 'dependencyWhitelist']) {
@@ -88,8 +84,7 @@ test('FROZEN contractCheck 三布尔（signatureDiff / domainIsolation / depende
   assert.deepEqual(Object.keys(cc).sort(), ['dependencyWhitelist', 'domainIsolation', 'signatureDiff']);
 });
 
-// ── Case 4: storage domain spec shape ────────────────────────────────
-
+// Case 4: storage domain spec shape
 test('storage domain: agint_mount / version=1 / 3 表', () => {
   // 直接读 manifest.json 校验声明（不依赖 lib/storage.js 的 spec 实例化）
   const mf = JSON.parse(readFileSync(join(PLUGIN_DIR, 'manifest.json'), 'utf-8'));
@@ -102,8 +97,7 @@ test('storage domain: agint_mount / version=1 / 3 表', () => {
   assert.deepEqual(expectedTables, ['probe_history', 'rollback_log', 'tickets']);
 });
 
-// ── Case 5: LIMITS 守门 ─────────────────────────────────────────────
-
+// Case 5: LIMITS 守门
 test('LIMITS 200 / 2000 / 200', () => {
   // 这些是设计意图文档化（lib/storage.js 内有 LIMITS 常量；smoke 不依赖 tsc 编译，直接从源码字符串扫描）
   const srcStorage = readFileSync(join(PLUGIN_DIR, 'src', 'storage.ts'), 'utf-8');
@@ -112,8 +106,7 @@ test('LIMITS 200 / 2000 / 200', () => {
   assert.match(srcStorage, /ROLLBACK_LOG:\s*200/);
 });
 
-// ── Case 6: module 入口 + 8 维度 manifest 自检 ───────────────────────
-
+// Case 6: module 入口 + 8 维度 manifest 自检
 test('manifest 8 维度齐全（contract / storage / deps / permissions / lifecycle / tests / docs / changelog）', () => {
   const mf = JSON.parse(readFileSync(join(PLUGIN_DIR, 'manifest.json'), 'utf-8'));
   const spec = mf.spec;
@@ -144,8 +137,7 @@ test('manifest 8 维度齐全（contract / storage / deps / permissions / lifecy
   assert.equal(spec.changelog, 'CHANGELOG.md');
 });
 
-// ── Case 7: YAML FROZEN schema 文件存在 + 字面内容 ────────────────────
-
+// Case 7: YAML FROZEN schema 文件存在 + 字面内容
 test('FROZEN MountResult schema YAML 文件存在 + 字面 7 值匹配', () => {
   assert.ok(existsSync(SCHEMA_YAML), `${SCHEMA_YAML} 必须存在`);
   const yaml = readFileSync(SCHEMA_YAML, 'utf-8');
@@ -163,8 +155,7 @@ test('FROZEN MountResult schema YAML 文件存在 + 字面 7 值匹配', () => {
   }
 });
 
-// ── Case 8: mock ctx + mountRequest 端到端（契约层） ─────────────────
-
+// Case 8: mock ctx + mountRequest 端到端（契约层）
 test('mock mountRequest: PREPARED 路径 → ROLLED_BACK（沙箱不可用降级）', async () => {
   // 构造 in-memory tables
   const table = () => {
@@ -244,8 +235,7 @@ test('mock mountRequest: PREPARED 路径 → ROLLED_BACK（沙箱不可用降级
   assert.equal(failed.payload.ticketId, result.ticketId);
 });
 
-// ── Case 9: rollback 倒序阶段（设计意图文档化） ──────────────────────
-
+// Case 9: rollback 倒序阶段（设计意图文档化）
 test('rollback 倒序阶段：从 fromPhase 倒序清（设计意图）', () => {
   const order = ['PREPARED', 'INSTALLED', 'RESTART_REQUESTED', 'ACTIVATED'];
   // 任一 fromPhase 都清理它以及所有更早的阶段
@@ -256,8 +246,7 @@ test('rollback 倒序阶段：从 fromPhase 倒序清（设计意图）', () => 
   assert.deepEqual(order.slice(0, fromIdx2 + 1), order);
 });
 
-// ── Case 10: 红线自检（不触碰 agint_meta / 不破坏既有 18 插件） ──────
-
+// Case 10: 红线自检（不触碰 agint_meta / 不破坏既有 18 插件）
 test('红线自检：storage domains 仅含 agint_mount，不含 agint_meta', () => {
   const mf = JSON.parse(readFileSync(join(PLUGIN_DIR, 'manifest.json'), 'utf-8'));
   const domains = mf?.spec?.storage?.domains ?? [];
@@ -265,8 +254,7 @@ test('红线自检：storage domains 仅含 agint_mount，不含 agint_meta', ()
   assert.deepEqual(domains, ['agint_mount']);
 });
 
-// ── Case 11: v0.6.6 — mount.status ticketId optional 列表模式 ────────
-
+// Case 11: v0.6.6 — mount.status ticketId optional 列表模式
 test('mount.status 不传 ticketId → 列表模式（仅列非终态 tickets）', async () => {
   // 构造 in-memory tables（smoke 风格：保留 stub 兜底）
   const table = () => {
@@ -331,8 +319,7 @@ test('mount.status 不传 ticketId → 列表模式（仅列非终态 tickets）
   assert.ok(!result.pending.some((p) => p.phase === 'ROLLED_BACK'));
 });
 
-// ── Case 12: v0.6.6 — mount.rollback ticketId optional dry-run listing ──
-
+// Case 12: v0.6.6 — mount.rollback ticketId optional dry-run listing
 test('mount.rollback 不传 ticketId → dry-run listing（不写不触发）', async () => {
   const table = () => {
     const m = new Map();

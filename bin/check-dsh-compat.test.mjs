@@ -78,7 +78,6 @@ function probeWithMinimum(minValue) {
 
 const has = (result, kind) => result.issues.filter((i) => i.kind === kind);
 
-// ── 判据锚定宿主（2026-11-29）────────────────────────────────────────────────
 // 事故：判据版本读仓内一次性铺好的副本（0.2.1-rc.2），宿主 Electron nightly
 // 已升到 0.2.2-rc.5 ⇒ 宿主版本哨兵报 critical，A/B/C 三项对真实宿主无效。
 // 修复：判据版本改从宿主 asar 的 dsh 运行时包读取。这两条守：
@@ -110,7 +109,6 @@ test('副本版本落后于宿主时不得再报 host-version-mismatch', () => {
   assert.equal(mismatch.length, 0, '判据已锚定宿主，不应再因副本落后报假绿');
 });
 
-// ── 预发布后缀的判定方向（修复的核心）────────────────────────────────────────
 test('本机=minimum 且双方都带 rc 后缀 → 不触发 below-minimum', () => {
   // 旧 cmp 在这里返回 1，把「完全相等」判成不等。这条守住下限判定不再误触。
   const r = probeWithMinimum(RUNTIME_VERSION);
@@ -132,7 +130,6 @@ test('minimum 是同号正式版、本机是 rc 版 → 必须触发 below-minim
   assert.equal(r.critical, 1, 'critical 计数应随之 +1（脚本退出码也会变 1）');
 });
 
-// ── P0 防回归（2026-10-19）：包树根 ≠ 真正的 dsh 包 ──────────────────────────
 // 事故：$DSH_HOME/.agint-deps/dsh-runtime/package.json 的 name 也叫
 // '@deepseek-ai/dsh'，但它是**包树容器清单**（陈旧 0.2.0-rc.2），真内核在其
 // node_modules 下（软链 → kernel-0.2.1，实测 0.2.1-rc.2）。旧实现命中容器就
@@ -171,7 +168,6 @@ test('P0：VERSION 声明的 tested 与本机一致时不得报 version-drift', 
   );
 });
 
-// ── 上下界不误伤 ────────────────────────────────────────────────────────────
 test('minimum 远低于本机 → 不触发', () => {
   const r = probeWithMinimum('0.1.0');
   assert.equal(has(r, 'below-minimum').length, 0);
@@ -184,7 +180,6 @@ test('minimum 远高于本机 → 触发', () => {
   assert.equal(r.critical, 1);
 });
 
-// ── 非法输入走降级而不是崩 ───────────────────────────────────────────────────
 test('minimum 不是合法 semver → 报 unparsed，且不产生 below-minimum', () => {
   const r = probeWithMinimum('not-a-semver');
   assert.equal(has(r, 'version-matrix-unparsed').length, 1, '应报矩阵无法解析');
@@ -192,12 +187,10 @@ test('minimum 不是合法 semver → 报 unparsed，且不产生 below-minimum'
   assert.equal(r.critical, 0, 'info 级不算失败，退出码仍是 0');
 });
 
-// ── 测试自身不能污染仓库 ────────────────────────────────────────────────────
 test('VERSION 文件已还原，没有残留改动', () => {
   assert.equal(readFileSync(VERSION, 'utf8'), ORIGINAL, '测试必须在 finally 里还原 VERSION');
 });
 
-// ── 2026-12-07 新增：改名表 + E 项 profile bundle 存在性 ──────────────────────
 //
 // 背景：dsh 0.2.3-alpha.3 把 Session 层拆成四个包，`@deepseek-ai/dsh-session`
 // **作为插件行**失效（退化为纯库，无 apply），提供 `ctx.sessions` 的换成

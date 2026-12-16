@@ -42,7 +42,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
 
-// ── 参数 ────────────────────────────────────────────────────────────────────
+// 参数
 const argv = process.argv.slice(2);
 const arg = (k, dflt) => {
   const hit = argv.find((a) => a.startsWith(`--${k}=`));
@@ -61,7 +61,7 @@ const AS_JSON = has('json');
 const DEFAULT_HOME = join(homedir(), '.dsh');
 const STORAGE = resolve(arg('storage', process.env.DSH_HOME || join(DEFAULT_HOME, 'storages')));
 
-// ── 工具 ────────────────────────────────────────────────────────────────────
+// 工具
 function readJson(file) {
   const p = join(STORAGE, file);
   if (!existsSync(p)) return null;
@@ -99,7 +99,7 @@ function verdict(samples, okRate, minSamples = MIN_SAMPLES) {
   return 'INSUFFICIENT';
 }
 
-// ── 全局门禁 ────────────────────────────────────────────────────────────────
+// 全局门禁
 function reconcileGates(bus) {
   const events = tableOf(bus, 'events');
   const dead = tableOf(bus, 'deadletter');
@@ -112,7 +112,7 @@ function reconcileGates(bus) {
   };
 }
 
-// ── A1：事件 ↔ 影子行 ───────────────────────────────────────────────────────
+// A1：事件 ↔ 影子行
 /**
  * 已知缺陷排除名单：这些 proposalId 的漏写有**明确归因且已修复**。
  * 计入样本会把「历史 bug 的实例」误算成「当前链路故障」，让这条边永远过不了。
@@ -186,7 +186,7 @@ function reconcileA1(bus, evo) {
   };
 }
 
-// ── A7：事件 key ↔ metrics 存储 key ─────────────────────────────────────────
+// A7：事件 key ↔ metrics 存储 key
 // v0.7.3 起 self-model 的影子对账统计会落 metrics_ingest 单行表（节流 5 分钟），
 // 这里一并读出「运行时一致率」——它才是 T2 门禁的正主（影子 vs 直连），
 // 下面的 key 覆盖率是离线交叉验证。两者互证：内存版有节流落盘 + 重启清零，
@@ -279,7 +279,7 @@ function reconcileA7(bus, metrics, selfModel) {
   };
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
+// 主流程
 const bus = readJson('agint_event_bus.json');
 const evo = readJson('agint_evolution.json');
 const metrics = readJson('agint_metrics.json');

@@ -182,7 +182,6 @@ test('已是最新 ⇒ 「已是最新」，不误报有新版', async () => {
   assert.doesNotMatch(els.upHead.innerHTML, /有新版/);
 });
 
-// ── v0.3 判读对拍格 ──
 test('有对拍样本 ⇒ 显示包数与误报/漏报，漏报触发 alert', async () => {
   const { els, sandbox } = boot(basePayload(okUpstream({
     calibration: { state: 'ok', packagesChecked: 5, counts: { falsePositive: 1, falseNegative: 2, confirmed: 2, unverifiable: 0 }, falsePositiveRate: 0.2, falseNegativeRate: 0.4 },

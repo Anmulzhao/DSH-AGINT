@@ -72,8 +72,7 @@ function unitsByDomain(spec, status = 'PASS') {
 
 const setOf = (arr) => new Set(arr);
 
-// ── 1. 三条常量与算术：提案自己报的预算必须等于判据层算的 ──────────────
-
+// 1. 三条常量与算术：提案自己报的预算必须等于判据层算的
 test('H1/H2/H3 的算术取自判据层常量，不是提案自己编的数', () => {
   const p = proposeFrozenCandidates({
     units: [...unitsByDomain({ quality: 10, rules: 3 }), u('f1', { domain: 'rules', status: 'FAIL' })],
@@ -113,8 +112,7 @@ test('放宽⇒变红：H3 若不随 fail 数重算（写死 2），fail=10 的�
   );
 });
 
-// ── 2. H4：域单元数下限会真的否掉域 ─────────────────────────────────────
-
+// 2. H4：域单元数下限会真的否掉域
 test('H4 否掉单元数 < 3 的域，并算出缺口', () => {
   const units = unitsByDomain({ quality: 20, rules: 3, cron: 2, dream: 1, memory: 1, metrics: 2 });
   const { eligible, blocked } = eligibleDomains(units);
@@ -151,8 +149,7 @@ test('H4 否掉的域不出现在新编写槽位里', () => {
   }
 });
 
-// ── 3. H2：新编写槽位数必须够，且不得拿存量充数 ────────────────────────
-
+// 3. H2：新编写槽位数必须够，且不得拿存量充数
 test('H2 槽位数恰好等于 ⌈0.6 × 名额⌉，名额变了槽位数跟着变', () => {
   const units = unitsByDomain({ quality: 10, rules: 4, mount: 6 });
   const eligibleDomainSet = setOf(['quality', 'rules', 'mount']);
@@ -186,8 +183,7 @@ test('槽位优先给单元少的合格域（域分散，不是往大域堆）',
   assert.deepEqual(slots.map((s) => s.domain), ['rules', 'mount']);
 });
 
-// ── 4. 存量 PASS 选取：压低域集中度 ─────────────────────────────────────
-
+// 4. 存量 PASS 选取：压低域集中度
 test('存量 PASS 按域占比反比排序，quality 大域被压低', () => {
   // quality 40 个 vs small 3 个；need=2 ⇒ 应先拿 small 域（占比低）
   const units = [
@@ -229,8 +225,7 @@ test('放宽⇒变红：若不做域分散，10 个名额会被 quality 吃掉',
   assert.ok(strict.domainSpread.length === 2);
 });
 
-// ── 5. 自洽性：候选必须当场喂回判据层 ──────────────────────────────────
-
+// 5. 自洽性：候选必须当场喂回判据层
 test('候选方案当场喂回判据层：H1/H2/H3/H4 全过且合计 = 名额', () => {
   const units = [
     ...unitsByDomain({ quality: 20, rules: 5, mount: 8, eventbus: 6 }, 'PASS'),
@@ -286,8 +281,7 @@ test('域不够分时放宽同域，但仍受 cap 约束', () => {
   assert.equal(new Set(picked.map((x) => x.domain)).size, 1);
 });
 
-// ── 6. 渲染：不得把「不知道」印成 0 ───────────────────────────────────
-
+// 6. 渲染：不得把「不知道」印成 0
 test('渲染输出含四条约束与候选清单，且 H1 公式印的是 ⌈0.6 × fail⌉', () => {
   const units = [
     ...unitsByDomain({ quality: 20, rules: 5, mount: 8 }, 'PASS'),
@@ -315,8 +309,7 @@ test('渲染里 fail 探针上限与实际选中的数同时出现（可对账�
   assert.match(md, new RegExp(`存量 fail 探针 ${p.existing.failProbes.length} 个（上限 ${p.budget.failProbeCap}）`));
 });
 
-// ── 7. 端到端：真实 inventory.json ────────────────────────────────────
-
+// 7. 端到端：真实 inventory.json
 test('真实 inventory.json：提案自洽、四判据全过、合计 10', () => {
   const inv = JSON.parse(readFileSync(INVENTORY, 'utf8'));
   const units = Array.isArray(inv.units) ? inv.units : [];
@@ -379,8 +372,7 @@ test('只读纪律：提案过程不产生任何文件', async () => {
   const after = readdirSync(REPO_ROOT).map((f) => `${f}:${statSync(join(REPO_ROOT, f)).mtimeMs}`).sort().join('|');
   assert.equal(after, before, '⛔ 只读脚本不许在仓库根写/改任何东西');
 });
-// ── 8. H5：已入账 Frozen 只增不减（2026-10-09 修）────────────────────────
-
+// 8. H5：已入账 Frozen 只增不减（2026-10-09 修）
 test('⛔ 不放宽⇒变红：若把全员重置成 EVOLUTION 重选（2026-10-09 前的行为），H5 必须判违例', () => {
   const units = unitsByDomain({ quality: 10, rules: 6, diagnosis: 6, eventBus: 6, cron: 2, memory: 1 });
   const anchored = ['rules-00', 'diagnosis-00'];
@@ -431,8 +423,7 @@ test('热备槽位不计入名额合计，但确实存在（抵 H2 零余量）'
   assert.equal(p.totals.spare, 1);
 });
 
-// ── 9. 盲区解锁策略（blind-first）────────────────────────────────────────
-
+// 9. 盲区解锁策略（blind-first）
 test('解锁必须一次补齐：名额只够 1 个而该域缺 2 ⇒ 不给它槽位（投一半白花）', () => {
   const units = unitsByDomain({ quality: 10, rules: 6, memory: 1 });
   const dom = eligibleDomains(units);

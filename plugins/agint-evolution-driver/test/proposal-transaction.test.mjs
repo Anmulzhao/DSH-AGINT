@@ -38,7 +38,6 @@ function hooks(over = {}) {
   return { ...base, ...over, calls, _calls: calls };
 }
 
-// ── ① 全部通过 ────────────────────────────────────────────────────────
 {
   const h = hooks();
   const out = await executeProposalTransaction({ units: units(3), hooks: h });
@@ -52,7 +51,6 @@ function hooks(over = {}) {
   assert.equal(h._calls.record, 1);
 }
 
-// ── ② 前置阶段失败 ⇒ write 一次都不许发生 ──────────────────────────────
 for (const [phase, over] of [
   ['construct', { construct: async () => ({ ok: false, reason: 'llm judged not applicable' }) }],
   ['verify', { verify: async () => ({ ok: false, reason: 'SyntaxError' }) }],
@@ -68,7 +66,6 @@ for (const [phase, over] of [
   assert.equal(h._calls.restore, 0, '没写盘就不需要回滚');
 }
 
-// ── ③ 写盘中途失败 ⇒ 整组回滚 ──────────────────────────────────────────
 {
   let n = 0;
   const h = hooks({
@@ -86,7 +83,6 @@ for (const [phase, over] of [
   assert.equal(out.commits.length, 0, '⛔ 不许把前两个已落地的算成成功');
 }
 
-// ── ④ applicable=false ⇒ 跳过，其余照常 ────────────────────────────────
 {
   const h = hooks({
     construct: async ({ unit }) => (unit.id === 'f1.js'
@@ -99,7 +95,6 @@ for (const [phase, over] of [
   assert.deepEqual(out.skipped, ['f1.js']);
 }
 
-// ── ⑤ computePostimage 幻觉闸 ──────────────────────────────────────────
 {
   assert.equal(computePostimage({ text: 'a\na' }, { oldText: 'a', newText: 'b' }).ok, false,
     'oldText 不唯一必须拒');
@@ -110,7 +105,6 @@ for (const [phase, over] of [
   assert.equal(computePostimage({ kind: 'create' }, { content: 'export const x = 1;\n' }).ok, true);
 }
 
-// ── ⑥ 记账失败不回滚（改动已过全部闸门）────────────────────────────────
 {
   const h = hooks({ record: async () => { throw new Error('bus down'); } });
   const out = await executeProposalTransaction({ units: units(2), hooks: h });

@@ -178,8 +178,7 @@ test('导出契约：name / inject / apply / ConfigSchema', async () => {
   assert.deepEqual({ ...c.recommendWeights }, { ...schema.DEFAULT_WEIGHTS });
 });
 
-// ── 端到端：count-only 标定期 → 切 live ────────────────────────────────
-
+// 端到端：count-only 标定期 → 切 live
 function setup({ mode = 'count-only' } = {}) {
   const presetsDir = makePresetsDir({
     p1: [

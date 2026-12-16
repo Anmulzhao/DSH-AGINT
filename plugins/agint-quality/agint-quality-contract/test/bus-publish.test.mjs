@@ -58,8 +58,6 @@ function makeQuality(bus) {
   return { ctx, quality: ctx.get('agint.quality') };
 }
 
-// ─────────────────── 1. 违例必发 ───────────────────
-
 test('写 L0 冻结字段时发 quality.contract.violated，载荷可归因', async () => {
   const rec = recorder();
   const { quality } = makeQuality(rec);
@@ -91,8 +89,6 @@ test('不落 patch 的值（避免把配置内容抄进事件存储）', async (
   assert.deepEqual(env.payload.patchKeys, ['HARM']);
 });
 
-// ─────────────────── 2. 不造事件 ───────────────────
-
 test('L1 合法调参不发违例事件（否则变成 setConfig 调用计数）', async () => {
   const rec = recorder();
   const { quality } = makeQuality(rec);
@@ -101,8 +97,6 @@ test('L1 合法调参不发违例事件（否则变成 setConfig 调用计数）
   assert.equal(next.thresholds.autoDeploy, 0.85, 'L1 调参必须真的生效');
   assert.equal(rec.envelopes.length, 0, '合法调参不该产生违例事件');
 });
-
-// ─────────────────── 3. ⭐ 拒绝语义不变 ───────────────────
 
 test('红线：bus 缺席时仍然 throw 同一个 code + violations', async () => {
   const { quality } = makeQuality(null);
@@ -132,8 +126,6 @@ test('红线：publish 抛错时仍然 throw 同一个 code，且留下告警', 
     'publish 失败必须留下告警（K64：静默失败无人知晓）',
   );
 });
-
-// ───────────── 4. 探测形态（K63 回归防线） ─────────────
 
 test('伞键形态（agint.eventBus.publish 挂在对象上）也能发布', async () => {
   const rec = recorder();

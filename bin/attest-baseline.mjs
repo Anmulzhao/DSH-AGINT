@@ -113,7 +113,6 @@ function main() {
     process.exit(blocking ? 2 : 0);
   }
 
-  // ── --sign：以下每一步都在写盘之前 ───────────────────────────────────
   const target = flag('target');
   const by = flag('by');
   const mandate = flag('mandate');

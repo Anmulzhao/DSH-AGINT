@@ -157,7 +157,7 @@ export function createExecutor({ getTable, audit, publishEvent, effectiveConfig 
     return null;
   }
 
-  // ── archive（自动/人工共用）────────────────────────────────────────────
+  // archive（自动/人工共用）
   /**
    * @param {Object} args { skillName, reason, actor, dryRun, trigger, allowPinned }
    * @returns {Promise<{result:'success'|'skipped'|'failed', reason:string, skill?:Object}>}
@@ -251,7 +251,7 @@ export function createExecutor({ getTable, audit, publishEvent, effectiveConfig 
     }
   }
 
-  // ── unarchive（§9.1 L3：需人工确认，工具侧标注 ask）────────────────────
+  // unarchive（§9.1 L3：需人工确认，工具侧标注 ask）
   async function unarchive(args) {
     const cfg = effectiveConfig();
     const found = await findSkill(args.skillName);
@@ -289,7 +289,7 @@ export function createExecutor({ getTable, audit, publishEvent, effectiveConfig 
     return { result: 'success', reason: args.reason ?? 'manual unarchive', skill: updated, movedTo: moved.path };
   }
 
-  // ── pin / unpin ────────────────────────────────────────────────────────
+  // pin / unpin
   async function pin(args) {
     const found = await findSkill(args.skillName);
     const skill = found?.value;

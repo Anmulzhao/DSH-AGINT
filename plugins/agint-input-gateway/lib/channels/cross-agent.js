@@ -50,7 +50,6 @@ function saveState(state) {
   } catch { /* 软降级 */ }
 }
 
-// ── 会话文件命名（F5 收口 2026-10-19）：名字表与兜底逻辑的唯一真相源在 agint-session-source ──
 // 本文件原持的三名字表已删；self-observation.js 那份本地兜底仍在（未迁，见该文件）。
 import { findSessionLogFile } from '../../../agint-session-source/lib/index.mjs';
 
@@ -85,7 +84,6 @@ function scanWorkspaces(recentDays = 7) {
   return out;
 }
 
-// ── 子源 a：OpenViking 跨 Agent 检索（软依赖 agint.ovStrategy）───────────
 async function ovCrossAgentDiff(ctx, state) {
   const ov = typeof ctx?.get === 'function' ? ctx.get('agint.ovStrategy') : null;
   if (!ov || typeof ov.recall !== 'function') {
@@ -121,7 +119,6 @@ async function ovCrossAgentDiff(ctx, state) {
   };
 }
 
-// ── 子源 b：会话聚类（跨 workspace / 跨 preset 模式）──────────────────────
 function sessionClustering(recentDays = 7) {
   const workspaces = scanWorkspaces(recentDays);
   if (workspaces.length === 0) return { skipped: true, reason: 'no-sessions' };
@@ -139,7 +136,6 @@ function sessionClustering(recentDays = 7) {
   return { workspaces: active, totalSessions: total, patterns };
 }
 
-// ── 子源 c：跨 preset 同步差异概览（只读）─────────────────────────────────
 function crossPresetDiff(ovDiff) {
   if (!ovDiff || ovDiff.skipped) return null;
   const sources = {};

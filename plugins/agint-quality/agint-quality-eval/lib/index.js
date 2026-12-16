@@ -236,7 +236,7 @@ function apply(ctx, config) {
     const targets = [];
     const seen = new Set();
 
-    // ── 源 1：已挂载 plugin（0.3.5 新增，老板 2026-10-14 拍板方案 2）────────
+    // 源 1：已挂载 plugin（0.3.5 新增，老板 2026-10-14 拍板方案 2）
     // 权威名册 = ctx.loader.entries()。⚠️ 它不是数组、是迭代器 ——
     // agint-mascot v0.1.1 踩过（用 Array.isArray 判形状会把健康宿主读成 warn），
     // 照它的 toArray() 先例处理，不自创。
@@ -258,7 +258,7 @@ function apply(ctx, config) {
       }
     }
 
-    // ── 源 2：技能目录（0.3.3 起的既有行为，保持不变）──────────────────────
+    // 源 2：技能目录（0.3.3 起的既有行为，保持不变）
     const dshHome = process.env.DSH_HOME || join(process.env.HOME || '', '.dsh');
     const roots = cfg?.skillsDirs?.length
       ? cfg.skillsDirs
@@ -311,7 +311,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ── Service: agint.qualityEvaluator ──
+  // Service: agint.qualityEvaluator
   // 有效进化增量结果缓存（60s TTL）：决策路径会按 target 连调，每次都读两遍 JSONL 太浪费。
   let effectiveDeltaCache = null;
   const evaluator = {
@@ -325,7 +325,7 @@ function apply(ctx, config) {
         throw new Error(`agint-quality-eval: refusing to self-evaluate (id=${SELF_PLUGIN_ID})`);
       }
 
-      // ── Sprint 3.1: sandbox gate (D-QAF Phase 2 hook) ─────────────────
+      // Sprint 3.1: sandbox gate (D-QAF Phase 2 hook)
       // 老板拍板: sandbox 失败 → REJECT (safety 一票否决)
       const sandbox = ctx.get('agint.qualitySandbox');
       if (sandbox && typeof sandbox.runSmoke === 'function' && target.path) {
@@ -438,8 +438,7 @@ function apply(ctx, config) {
     /** 暴露维度键顺序 */
     dimensionKeys: DIMENSION_KEYS,
 
-    // ── 退化探测（Sprint 2 落地） ────────────────────────────────────
-
+    // 退化探测（Sprint 2 落地）
     /**
      * Run baseline-regression-suite: evaluate all BASELINE_TARGETS, compare
      * pass rate against the latest baseline snapshot stored in evolution.
@@ -533,8 +532,7 @@ function apply(ctx, config) {
       return { ...result, sampleSize: scores.length, scores };
     },
 
-    // ── D-QAF §5.3 有效进化增量（2026-10-26，D2 收口） ─────────────────
-
+    // D-QAF §5.3 有效进化增量（2026-10-26，D2 收口）
     /**
      * 有效进化增量 = Δ(任务完成率) / Δ(token + 步数 + 耗时)（evolution-framework.md §5.2）。
      *
@@ -578,7 +576,7 @@ function apply(ctx, config) {
   // 权重数据仍由 ctx.provide('agint.qualityEvaluator', evaluator) 的 evaluator.weights 暴露。
   // 恢复 = 加回该块并同步四份副本。
 
-  // ── Sprint 13 §3.3 部署预算护栏（weekly hook 每周 ≤3 次自动部署）────────
+  // Sprint 13 §3.3 部署预算护栏（weekly hook 每周 ≤3 次自动部署）
   // 数据源 = quality-policy 既有 audit 日志（agint.evolution evolution_log），不自建存储。
   // 最近一次护栏结果缓存在内存，供周复盘 / 巡检读取；不持久化（读侧可随时重算）。
   let lastDeployBudget = null;
@@ -612,7 +610,7 @@ function apply(ctx, config) {
     (lastDeployBudget?.exceeded ? lastDeployBudget.forcedDecision : null));
   ctx.provide('agint.qualityEval.deployGuardConfig', DEFAULT_DEPLOY_GUARD);
 
-  // ── Sprint 12 A1（T1 影子期）：订阅 evolution.proposed ─────────────────
+  // Sprint 12 A1（T1 影子期）：订阅 evolution.proposed
   // 设计稿 §A1：population → (bus) → quality-eval 的异步通路。
   // **直连路径完整保留**：上层仍可走 evaluator.runNow() / 内部调用；
   //   本 handler 是 **shadow ingestion** —— 接收 proposal 写入内部 ring
@@ -646,7 +644,7 @@ function apply(ctx, config) {
   // 暴露影子 ring（仅 host / driver / inspect 使用；不进 model 工具）
   ctx.provide('agint.qualityEval.shadowProposals', () => shadowProposals.slice());
 
-  // ── 注册周调度器（延迟到 apply 末尾，让所有 Service 已就绪） ──
+  // 注册周调度器（延迟到 apply 末尾，让所有 Service 已就绪）
   // 用 setImmediate / queueMicrotask 推迟到下一个 microtask，确保所有 sibling plugin 已 provide
   queueMicrotask(() => {
     if (disposed) return;
@@ -665,7 +663,7 @@ function apply(ctx, config) {
       // 只是从来没跑到它。把这 5 块提前到 early return 之前，targets=0 时也能出护栏。
       // ════════════════════════════════════════════════════════════════════
 
-      // ── D-QAF Phase 3：baseline-regression-suite（退化探测） ────
+      // D-QAF Phase 3：baseline-regression-suite（退化探测）
       let baselineReport = null;
       try {
         baselineReport = await evaluator.runBaselineSuite();
@@ -676,7 +674,7 @@ function apply(ctx, config) {
         console.error(`[agint-quality-eval] runBaselineSuite failed: ${err.message}`);
       }
 
-      // ── D-QAF Phase 3：stagnation-check（进化停滞） ─────────────
+      // D-QAF Phase 3：stagnation-check（进化停滞）
       let stagnationReport = null;
       try {
         stagnationReport = await evaluator.checkStagnation();
@@ -687,7 +685,7 @@ function apply(ctx, config) {
         console.error(`[agint-quality-eval] checkStagnation failed: ${err.message}`);
       }
 
-      // ── D-QAF §5.3 有效进化增量（2026-10-26，D2 收口）─────────────
+      // D-QAF §5.3 有效进化增量（2026-10-26，D2 收口）
       // 公式的分母此前只算得出「步数 + 时间」（token 项恒缺，见 F3）。
       // 现在 token 项接上后的三种结局都必须**出声**：
       //   effective / ineffective / unknown（token 覆盖率不足，护栏未生效）。
@@ -704,7 +702,7 @@ function apply(ctx, config) {
         effectiveDelta = { verdict: 'unknown', reason: 'compute-failed', value: null, line: `- 有效进化增量：计算失败（${err?.message ?? err}）` };
       }
 
-      // ── Sprint 13 §3.3 weekly hook 部署预算护栏（weeklyTask 末尾）────────
+      // Sprint 13 §3.3 weekly hook 部署预算护栏（weeklyTask 末尾）
       // 统计滚动 7 天 AUTO_DEPLOY 次数；超预算 → 后续 proposal 强制 PENDING_REVIEW
       // + 写 audit + 周复盘告警一行（reviewLine 由周复盘模板直接消费）。
       // 幂等（R1）：纯读 + 单次 audit 写；事件重复投递不产生重复决策、不污染计数。
@@ -717,7 +715,7 @@ function apply(ctx, config) {
         deployBudget = { error: err?.message ?? String(err), exceeded: false, forcedDecision: null, reviewLine: '- 部署预算：护栏执行失败（见日志）' };
       }
 
-      // ── Sprint 13 §4.5 模型更新主路径：weeklyTask 直连调 agint.selfModel.update ──
+      // Sprint 13 §4.5 模型更新主路径：weeklyTask 直连调 agint.selfModel.update
       // 不经由总线（对齐「主路径直连 / 影子消费 A6/A8」双轨原则）；self-model 未挂载
       // 时软降级跳过（不阻断 weeklyTask 其余产出）。T1 影子期 update 顺带 publish A11（publish-only）。
       try {
@@ -729,7 +727,7 @@ function apply(ctx, config) {
         console.warn(`[agint-quality-eval] self-model weekly update skipped: ${err?.message ?? err}`);
       }
 
-      // ── targets=0：跳过 evaluateAll + Phase 4 写入链，但护栏块已跑 ────
+      // targets=0：跳过 evaluateAll + Phase 4 写入链，但护栏块已跑
       if (targets.length === 0) {
         console.warn(`[agint-quality-eval] weekly: no targets to evaluate — 但护栏仍跑（baseline=${baselineReport?.regression?.severity ?? 'no-baseline'}, stagnation=${stagnationReport?.isStagnated ? 'STAGNATED' : 'active'}, effectiveDelta=${effectiveDelta?.verdict ?? '?'}, deployBudget=${deployBudget?.used ?? '?'}/${DEFAULT_DEPLOY_GUARD.budget}${deployBudget?.exceeded ? ' EXCEEDED' : ''}）`);
         return {
@@ -741,10 +739,10 @@ function apply(ctx, config) {
         };
       }
 
-      // ── targets > 0：跑 evaluateAll + Phase 4 写入链 ───────────────
+      // targets > 0：跑 evaluateAll + Phase 4 写入链
       const results = await evaluator.evaluateAll(targets);
 
-      // ── Phase 4 自动化：每个 EvalResult 写 evolution-log ─────────
+      // Phase 4 自动化：每个 EvalResult 写 evolution-log
       let loggedToEvo = 0;
       if (evo && typeof evo.logPhase4 === 'function') {
         for (const r of results) {
@@ -772,7 +770,7 @@ function apply(ctx, config) {
         }
       }
 
-      // ── 任务记忆（保持 v0.2 行为，向后兼容） ─────────────────────
+      // 任务记忆（保持 v0.2 行为，向后兼容）
       let persisted = 0;
       if (memory && typeof memory.write === 'function') {
         for (const r of results) {

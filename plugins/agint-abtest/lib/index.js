@@ -53,7 +53,7 @@ const Config = z.object({}).optional();
 
 const LIMITS = { ABTESTS: 50, SAMPLES: 10000 };
 
-// ── 内部 zod schema ───────────────────────────────────────────────────
+// 内部 zod schema
 const VariantSchema = z.object({
   promptId: z.string().min(1),
   version: z.string().min(1),
@@ -95,7 +95,7 @@ function randomId(prefix) {
 
 function nowIso() { return new Date().toISOString(); }
 
-// ── 实验生命周期事件发布（2026-10-26）──────────────────────────────────
+// 实验生命周期事件发布（2026-10-26）
 // 背景：本插件此前对事件总线零感知（check-wiring 查 E' 的 UNWIRED）——
 //   `agint.abtest.start / report` 的 A/B 结论**从未送达任何下游**。
 //
@@ -165,7 +165,7 @@ function apply(ctx, config) {
   const t_tests = () => table('abtests');
   const t_samples = () => table('samples');
 
-  // ── Service: start ───────────────────────────────────────────────
+  // Service: start
   async function start({ variantA, variantB, taskSuite, significanceThreshold = 0.05 }) {
     if (!variantA || !variantB) throw new Error('start: variantA + variantB 必填');
     if (!Array.isArray(taskSuite) || taskSuite.length < 10) {
@@ -197,7 +197,7 @@ function apply(ctx, config) {
     return { testId: entry.id, status: entry.status };
   }
 
-  // ── 配对取样（report / results 共享）────────────────────────────────
+  // 配对取样（report / results 共享）
   // 2026-11-18 v0.7.0：A/B 是同任务配对产出，独立样本检验违反独立性假设；
   // 按 taskId 配对取差值做单样本 t。只纳入 A、B 都有分的任务；孤儿不计入。
   async function collectPairs(testId) {
@@ -223,7 +223,7 @@ function apply(ctx, config) {
     return pairs;
   }
 
-  // ── Service: report ───────────────────────────────────────────────
+  // Service: report
   async function report({ testId }) {
     if (!testId) throw new Error('report: testId 必填');
     const tT = await t_tests();
@@ -259,7 +259,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── Service: listTests ────────────────────────────────────────────
+  // Service: listTests
   async function listTests() {
     const t = await t_tests();
     const tests = [...t.entries()].map(([, e]) => ({
@@ -268,7 +268,7 @@ function apply(ctx, config) {
     return { tests };
   }
 
-  // ── _internal: putSample（v0.7.0 新增，方案 v2.1 §三.1 / §九.4）─────
+  // _internal: putSample（v0.7.0 新增，方案 v2.1 §三.1 / §九.4）
   // FROZEN 服务签名（start/report/listTests）不动；注入入口挂 _internal，
   // 与 README 示例口径一致。确定性 id ⇒ 幂等：重跑覆盖同 id 不增行。
   async function putSample({ testId, variant, taskId, score }) {
@@ -295,7 +295,7 @@ function apply(ctx, config) {
     return { id, score: clamped };
   }
 
-  // ── _internal: abort（v0.7.0 新增，方案 v2.1 §九.4 崩溃恢复）────────
+  // _internal: abort（v0.7.0 新增，方案 v2.1 §九.4 崩溃恢复）
   async function abort({ testId, reason = 'unspecified' }) {
     if (!testId) throw new Error('abort: testId 必填');
     const tT = await t_tests();
@@ -307,7 +307,7 @@ function apply(ctx, config) {
     return { testId, status: 'aborted' };
   }
 
-  // ── _internal: listSamples（v0.7.0 新增，observe 续跑去重用）────────
+  // _internal: listSamples（v0.7.0 新增，observe 续跑去重用）
   async function listSamples({ testId }) {
     if (!testId) throw new Error('listSamples: testId 必填');
     const tS = await t_samples();
@@ -315,7 +315,7 @@ function apply(ctx, config) {
     return { samples };
   }
 
-  // ── _internal: results（v0.7.0 新增，policy 软取用）─────────────────
+  // _internal: results（v0.7.0 新增，policy 软取用）
   // 只读最新终态实验的结论：不标状态、不发事件、不写表（report 的副作用
   // 版本只允许 observe job 调一次；policy 每轮决策都读，必须无副作用）。
   async function results() {

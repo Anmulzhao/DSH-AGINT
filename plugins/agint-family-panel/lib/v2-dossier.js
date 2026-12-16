@@ -220,7 +220,7 @@ export function collectDossiers(dirs, opts = {}) {
     return { state: 'unavailable', byId: {}, order: [], observedAt, reason: clip((e && e.message) ?? e, 160) };
   }
 
-  // ── ① 枚举全部物理位置，按 id 归组 ────────────────────────────────
+  // ① 枚举全部物理位置，按 id 归组
   /** @type {Map<string, Array<object>>} */
   const byIdLocs = new Map();
   const addLoc = (id, root) => {
@@ -235,7 +235,7 @@ export function collectDossiers(dirs, opts = {}) {
     for (const u of codeRoots(topRoot)) addLoc(u.id, u.root); // 嵌套真身（含顶层自身，已去重）
   }
 
-  // ── ② 每 id 出档案 ────────────────────────────────────────────────
+  // ② 每 id 出档案
   const byId = Object.create(null);
   const order = [];
   for (const [id, locs] of byIdLocs) {

@@ -67,22 +67,18 @@ const COUNTER_METRIC_KEYS = {
   'quality.contract.violated': 'quality.contractViolatedCount',
   'abtest.started': 'abtest.startedCount',
   'abtest.concluded': 'abtest.concludedCount',
-  // ── 2026-12-13：策展失败终态（check-wiring 硬缺口 NO_SUBSCRIBER）──
   // 发布方 agint-cron/lib/event-trigger.js:93（字面量 topic）。
   // 失败此前只写进 job 的 lastError，metrics 侧没有锚点，无法回答
   // 「本周策展失败几次、失败在哪个触发源」。payload = { jobId, triggerTopic, error }。
   'curator.run-failed': 'curator.runFailedCount',
-  // ── 2026-11-19：observe 编排事件（check-wiring 唯一硬缺口 NO_SUBSCRIBER）──
   // 发布方 agint-abtest/lib/observe.js，payload 三形状：skip / abort / summary。
   // summary 的 winner/pValue/effectSize 随 meta 落库，实验结论证据不丢。
   'abtest.observe': 'abtest.observeCount',
-  // ── 2026-11-02（B1）：宿主事件桥的两条主题 ──
   // 生产者是 agint-event-bus/lib/host-bridge.js。接它们不是为了凑门禁绿，
   // 是因为「宿主的域被写了」与「工作流跑完了」在 AGINT 侧此前**零指标**：
   // 进化闭环能看见自己发了什么事件，却看不见自己**被写了什么**。
   'input.signal.host.domain-changed': 'host.domainChangedCount',
   'input.signal.host.workflow-end': 'host.workflowEndCount',
-  // ── 2026-11-11：子代理边界事件 + 工作流相位 ──
   // 生产已有 40 条 start / 35 条 end 且零订阅方（check-wiring 判 NO_SUBSCRIBER）。
   'input.signal.host.subagent-start': 'host.subagentStartCount',
   'input.signal.host.subagent-end': 'host.subagentEndCount',

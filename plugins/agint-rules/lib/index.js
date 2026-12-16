@@ -62,7 +62,7 @@ const ruleSchema = z.object({
   enabled: z.boolean().default(true),
   createdAt: z.string().default(() => new Date().toISOString()),
   updatedAt: z.string().default(() => new Date().toISOString()),
-  // ─── D-QAF frozenness 字段 (提案 a6ba79a3) ────────────────────────
+  // D-QAF frozenness 字段 (提案 a6ba79a3)
   // 决定谁能修改这条规则：L0=人类多签，L1=policy 可撤销(带冷却),
   // L2=Agent 全权(只记日志)。默认 L2-delegable 保证向后兼容。
   // 判定标准：违反后没有任何运行时缓解手段的 → L0。
@@ -71,7 +71,7 @@ const ruleSchema = z.object({
   lastChangedAt: z.string().optional(),
   /** L1 软删除倒计时(ISO 时间戳)，L0/L2 不用 */
   softDeleteDeadline: z.string().optional(),
-  // ─── 断言型护栏（epistemic guard, 2026-09-21）───────────────────────
+  // 断言型护栏（epistemic guard, 2026-09-21）
   // 与 pattern 是**互斥的两条匹配通道**：
   //   · pattern  → 正则打在工具参数文本上（动作层：别删这个文件）
   //   · claim    → 匹配面是**文本里的断言形状**（认知层：别说这句话除非你有证据）
@@ -174,7 +174,7 @@ const seedRules = [
     frozenness: 'L0-frozen',  // 必须 human multi-sign 才能修改这条规则
     reason: '禁止删除 evolution-log 历史记录 — 这是系统自进化的不可篡改审计日志。如果需要 rotate，请 mv 到 backup 目录（agint-rules 不拦截）。',
   },
-  // ── 护住规则引擎自身（2026-10-15，提案「护住规则引擎自身」A1/A2/A3）────
+  // 护住规则引擎自身（2026-10-15，提案「护住规则引擎自身」A1/A2/A3）
   // 起因（实测取证）：rule_check(rule_set_enabled, {id,enabled:false}) → NO_MATCH；
   //   rule_list 实况里无一条规则覆盖 rule_add / rule_remove / rule_set_enabled
   //   ⇒ 被门禁约束的 agent 可以把 deny 规则关掉 —— 系统既是改进者，又改得动
@@ -326,7 +326,7 @@ export function evaluateEpistemic(rule, text) {
   if (!rule || rule.claim !== true || rule.enabled === false) return null;
   if (typeof text !== 'string' || text.length === 0) return null;
 
-  // ── 豁免层（优先）：命中任一 → 不拦 ──────────────────────────────
+  // 豁免层（优先）：命中任一 → 不拦
   if (EVIDENCE_RE.test(text)) return null;   // 已带证据
   if (BENIGN_OBJECT_RE.test(text)) return null; // 权限/报错/时间等天然不可争议宾语
   if (QUESTION_RE.test(text)) return null;   // 疑问/推测
@@ -590,7 +590,7 @@ function apply(ctx) {
 
   const nowIso = () => new Date().toISOString();
 
-  // ── rules.changed 发布（2026-10-09，工作项 B1）────────────────────────
+  // rules.changed 发布（2026-10-09，工作项 B1）
   // 背景：agint-rules 此前对事件总线零感知（查 E' 的 UNWIRED 头名），而规则集被
   //   agint-evolve:234 / agint-metrics:47 以 `ctx.get('agint.rules')` 硬编码直连消费
   //   —— deny 门禁增删对下游不可见，只能等被调用时现场拉一次快照。
@@ -814,7 +814,7 @@ function apply(ctx) {
   }
 
   const agintRules = {
-    // ── deny 级规则不可变（2026-10-15，提案「护住规则引擎自身」）────────
+    // deny 级规则不可变（2026-10-15，提案「护住规则引擎自身」）
     // 起因（实测取证）：rule_check(rule_set_enabled, {id, enabled:false}) → NO_MATCH；
     //   rule_list 实况里无一条规则覆盖 rule_add / rule_remove / rule_set_enabled
     //   ⇒ 被门禁约束的 agent 可以把 deny 规则关掉 —— 与 RSI 综述同一类失效：
@@ -959,7 +959,7 @@ function apply(ctx) {
       return { rules: out, totals };
     },
 
-    // ── 断言型护栏公开接口（2026-09-21）───────────────────────────────
+    // 断言型护栏公开接口（2026-09-21）
     // 与 check() 平行：check 吃 (tool, args) 走动作层；checkClaims 吃自由文本
     // 走认知层。两者共用同一张规则表的 audit 计数。
     /**
@@ -1033,7 +1033,7 @@ function apply(ctx) {
       let any = false;
       for (const _ of t.entries()) { any = true; break; }
       const now = nowIso();
-      // ── 自保护规则无条件补种（2026-10-15，提案「护住规则引擎自身」A1/A2/A3）──
+      // 自保护规则无条件补种（2026-10-15，提案「护住规则引擎自身」A1/A2/A3）
       // 起因（实测取证）：本函数原本在「规则表非空」时第一行就 return ⇒ 老装机
       //   （实测生产规则表 11 条）永远拿不到这三条 ⇒ 写在代码里的门禁形同虚设。
       //   这正是 seedEpistemic 当初被拆出来的同一个坑，不能重蹈。
@@ -1078,8 +1078,7 @@ function apply(ctx) {
 
   ctx.provide('agint.rules', agintRules);
 
-  // -------- Event hooks: pre-execute (deny / ask) -------------------
-
+  // Event hooks: pre-execute (deny / ask)
   ctx.on('tools/pre-execute', async (exec, next) => {
     const rules = ctx.get('agint.rules');
     if (!rules) return next();
@@ -1109,7 +1108,7 @@ function apply(ctx) {
     const rules = ctx.get('agint.rules');
     if (!rules) return next();
 
-    // ── 通道 1：动作层 advisory（原有行为，字节级不变）───────────────
+    // 通道 1：动作层 advisory（原有行为，字节级不变）
     let check;
     try {
       check = await rules.check(exec.name, exec.arguments);
@@ -1129,7 +1128,7 @@ function apply(ctx) {
       fresh.push(a);
     }
 
-    // ── 通道 2：认知层断言护栏（2026-09-21 新增）─────────────────────
+    // 通道 2：认知层断言护栏（2026-09-21 新增）
     // 扫描对象 = 本插件所在 agent 平面上即将进入历史的消息文本。
     // ⚠️ 只在我们能明确读到文本时才扫；读不到就静默跳过（不猜、不编）。
     let claimHits = [];

@@ -49,7 +49,6 @@ function mockCtx() {
   };
 }
 
-// ── 工具：构造一个"曾被标准规则拒"的 pattern 入库（standardizable=false）────
 async function seedPattern(ctx, { id, toolSequence, paramSignature, occurrenceCount, successRate }) {
   const domain = await ctx.storageDomain.open();
   const tp = domain.table('task_patterns');

@@ -25,7 +25,6 @@ const { scanCodeTopics } = await import(pathToFileURL(SCRIPT).href);
 const registry = JSON.parse(readFileSync(REGISTRY_PATH, 'utf8'));
 const known = Object.keys(registry.topics || {});
 
-// ── 提取逻辑 ────────────────────────────────────────────────────────────────
 test('三种 topic 写法都要能提取到', () => {
   const dir = mkdtempSync(join(tmpdir(), 'topic-test-'));
   const f = join(dir, 'x.js');
@@ -58,7 +57,6 @@ test('模板串构造的 topic 提取不到 —— 这正是必须叠加生产�
   }
 });
 
-// ── 失效模式 1：动态发布的 topic 不能漏 ─────────────────────────────────────
 test('★ 清单必须包含只在生产侧出现的 topic（动态构造的发布方）', () => {
   // 这几个实测只在生产存储里出现，代码里扫不到字面量
   for (const t of ['ov.session.flushed', 'policy.deployed', 'metrics.snapshot']) {
@@ -79,14 +77,12 @@ test('清单规模合理（代码 29 ∪ 生产 30 → 并集量级应在 40 上
   assert.ok(known.length >= 40, `清单只有 ${known.length} 条，疑似某条证据来源失效`);
 });
 
-// ── 失效模式 2：测试占位不能混进来 ──────────────────────────────────────────
 test('★ 清单不得包含测试占位 topic', () => {
   const junk = ['evt.a', 'evt.b', 'evt.c', 'x', 'xxx', 'whatever', 'invalid', 'dl.test', 'iso.test', 'probe.topic'];
   const hit = junk.filter((t) => known.includes(t));
   assert.deepEqual(hit, [], `测试占位混进了事实清单：${hit.join(', ')}`);
 });
 
-// ── 清单治理 ────────────────────────────────────────────────────────────────
 test('清单声明了来源与生成方式（可追溯）', () => {
   assert.equal(registry.version, '1.0');
   assert.match(registry.generatedBy, /--update/);
@@ -94,7 +90,6 @@ test('清单声明了来源与生成方式（可追溯）', () => {
   assert.ok(registry.note && registry.note.length > 20);
 });
 
-// ── 端到端 ──────────────────────────────────────────────────────────────────
 test('真实仓库校验通过（退出 0）', () => {
   const r = spawnSync(process.execPath, [SCRIPT], { cwd: REPO_ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, `不该红，stderr: ${r.stderr}\nstdout: ${r.stdout}`);

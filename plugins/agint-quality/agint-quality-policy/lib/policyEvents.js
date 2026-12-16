@@ -110,7 +110,6 @@ export async function publishPolicyEvents({ ctx, decision, committeeStorage, dis
 
   try {
     if (decision.kind === 'AUTO_DEPLOY') {
-      // ── policy.deployed ──
       for (const t of decision.perTarget ?? []) {
         if (t?.kind !== 'AUTO_DEPLOY') continue;
         await _publishBus({
@@ -123,7 +122,6 @@ export async function publishPolicyEvents({ ctx, decision, committeeStorage, dis
         result.deployedCount += 1;
       }
     } else if (decision.kind === 'REJECT') {
-      // ── policy.rolledback（需先评估 rollback 触发条件）──
       const rbEval = evaluateRollback({ decision, committeeStorage });
       if (!rbEval.shouldRollback) return result;
       result.rollbackTarget = rbEval.rollbackTarget;

@@ -45,8 +45,7 @@ function sectionOf(md) {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// ── 1. 三态诚实 ──────────────────────────────────────────────────────
-
+// 1. 三态诚实
 test('⛔ 数据源缺席 ⇒ 印「本周未采到」，绝不印「0 个 FAIL」', () => {
   const lines = [];
   renderEvalFailAttribution(lines, undefined);
@@ -76,16 +75,14 @@ test('⛔ 产物解析失败 ⇒ 明说数据不可信，不退化成 0', () => 
   assert.doesNotMatch(text, /FAIL \*\*0\*\*/);
 });
 
-// ── 2. 覆盖率的 null 语义 ────────────────────────────────────────────
-
+// 2. 覆盖率的 null 语义
 test('coverage 为 null（无 total 可算）⇒ 印 N/A 而不是 0%', () => {
   const lines = [];
   renderEvalFailAttribution(lines, { total: 6, attributed: 0, coverage: null, coverageMin: 0.8, byCategory: {} });
   assert.match(lines.join('\n'), /覆盖率 \*\*N\/A\*\*/);
 });
 
-// ── 3. 五类都在表里，计数为 0 也要印 ────────────────────────────────
-
+// 3. 五类都在表里，计数为 0 也要印
 test('五类都要出现在表里，哪怕计数为 0（否则「0 条 REAL_DEFECT」会被漏读）', () => {
   const lines = [];
   renderEvalFailAttribution(lines, attribution);
@@ -127,8 +124,7 @@ test('0 条 REAL_DEFECT 时明写「无」的方向（不静默）', () => {
   assert.match(text, /REAL_DEFECT（真产品缺陷） \| 0/);
 });
 
-// ── 4. 盲区与真缺陷必须明写 ─────────────────────────────────────────
-
+// 4. 盲区与真缺陷必须明写
 test('归因盲区 > 0 ⇒ 明写条数并点名未归因单元', () => {
   const lines = [];
   renderEvalFailAttribution(lines, {
@@ -162,8 +158,7 @@ test('⛔ 章节必须带「不许为全绿放宽判据」的护栏', () => {
   assert.match(lines.join('\n'), /不许.*放宽判据/);
 });
 
-// ── 5. findings 三态 ────────────────────────────────────────────────
-
+// 5. findings 三态
 test('findings：无 eval 数据时不得凭空造 eval finding', () => {
   const findings = findingsFromSnapshot(base);
   assert.equal(findings.filter((f) => f.key.startsWith('eval.')).length, 0);
@@ -203,8 +198,7 @@ test('findings：全归因且无真缺陷 ⇒ 不产生 eval warn', () => {
   assert.equal(f.filter((x) => x.key.startsWith('eval.fail.')).length, 0);
 });
 
-// ── 6. 章节在整份报告里的位置 ───────────────────────────────────────
-
+// 6. 章节在整份报告里的位置
 test('固定章节出现在「二·A」之前，且是独立一级章节', () => {
   const md = buildReport({ date: '2026-10-03', snapshot: { ...base, evalFailAttribution: attribution }, findings: [] });
   const iB = md.indexOf('## 二·B、eval 存量 FAIL 归因');
@@ -233,7 +227,7 @@ test('sectionOf 提取的章节内容完整（含护栏）', () => {
   assert.match(sec, /attribute-eval-fails\.mjs/);
 });
 
-// ── 7. 路径推导（K141：调用前提）─────────────────────────────────────
+// 7. 路径推导（K141：调用前提）
 //
 // ⛔ 2026-10-04 部署位实测修正：这两条原先**只按仓库布局**断言
 //   （`new URL('../../../')` 必须含 eval/），拷到部署位后必红——
@@ -325,7 +319,7 @@ test('⛔ 端到端：快照带 pathUnresolved ⇒ 周报全文必须印「路�
   assert.match(md, /evalAttributionPath/, '端到端：必须给可执行修法');
 });
 
-// ── 8. 真·端到端（起真插件 → 调生产 dataSnapshot → 喂 buildReport）──────
+// 8. 真·端到端（起真插件 → 调生产 dataSnapshot → 喂 buildReport）
 //
 // ⛔ 为什么要这一节：前面所有判据都是「喂手写快照给 report.js」。
 //   那样测不到生产代码**有没有真的设标志位** ——

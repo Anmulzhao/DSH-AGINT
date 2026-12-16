@@ -29,8 +29,7 @@ import { z } from 'zod';
 const name = 'agint-population';
 const inject = ['storageDomain'];
 
-// ── 入参 schemas ─────────────────────────────────────────────────────────
-
+// 入参 schemas
 const IngestInputSchema = z.object({
   proposal: z.unknown(),                              // 来自 mutator.propose() 的完整 MutationProposal
   parent_variant_id: z.string().min(1).nullable().optional(),
@@ -48,8 +47,7 @@ const RollbackInputSchema = z.object({
   trigger_detail: z.unknown().optional(),
 });
 
-// ── helpers ─────────────────────────────────────────────────────────────
-
+// helpers
 function softDep(ctx, key) {
   return (ctx.get && typeof ctx.get === 'function') ? ctx.get(key) : null;
 }
@@ -141,8 +139,7 @@ function writeTrafficLog(ctx, tLog, variantId, fromPct, toPct, reason, trigger) 
   return tLog.put(entry.id, entry);
 }
 
-// ── apply(ctx) ──────────────────────────────────────────────────────────
-
+// apply(ctx)
 function apply(ctx) {
   let domain = null;
   let domainError = null;
@@ -169,7 +166,7 @@ function apply(ctx) {
   const t_log = () => table('traffic_log');
   const t_gen = () => table('generation_log');
 
-  // ── Service: ingest ─────────────────────────────────────────────────
+  // Service: ingest
   async function ingest(input) {
     const parsed = IngestInputSchema.safeParse(input || {});
     if (!parsed.success) throw new Error(`ingest: invalid input: ${parsed.error.issues[0]?.message}`);
@@ -279,7 +276,7 @@ function apply(ctx) {
     return unpackVariant(entry);
   }
 
-  // ── Service: promote ────────────────────────────────────────────────
+  // Service: promote
   async function promote(input) {
     const parsed = PromoteInputSchema.safeParse(input || {});
     if (!parsed.success) throw new Error(`promote: invalid input: ${parsed.error.issues[0]?.message}`);
@@ -313,7 +310,7 @@ function apply(ctx) {
     return { variant: unpackVariant(updated), promoted: true, reason: 'OK', nextStage: decision.nextStage };
   }
 
-  // ── Service: cull（强制 mutator.rollback + failure_pattern tag=population-cull）──
+  // Service: cull（强制 mutator.rollback + failure_pattern tag=population-cull）
   async function cull(inputOrId, opts) {
     // 兼容两种调用形式：(variant_id, opts) 或 ({ variant_id, reason })
     let variant_id, reason;
@@ -353,7 +350,7 @@ function apply(ctx) {
     return { variant: unpackVariant(updated), rollback: rollbackResult, rollbackError: rollbackError?.message || null, failurePattern: fp };
   }
 
-  // ── Service: fixate（取固化凭据 + baseline 更新 + 同 scope 其余 → FROZEN_OBSERVE）──
+  // Service: fixate（取固化凭据 + baseline 更新 + 同 scope 其余 → FROZEN_OBSERVE）
   async function fixate(input) {
     const parsed = FixateInputSchema.safeParse(input || {});
     if (!parsed.success) throw new Error(`fixate: invalid input: ${parsed.error.issues[0]?.message}`);
@@ -420,7 +417,7 @@ function apply(ctx) {
     return { variant: unpackVariant(updated), frozen: frozenIds, commitInfo, memory };
   }
 
-  // ── Service: rollback（紧急回滚：safety_violation>0 / 全局回滚 avg<0.5）──
+  // Service: rollback（紧急回滚：safety_violation>0 / 全局回滚 avg<0.5）
   async function rollback(input) {
     const parsed = RollbackInputSchema.safeParse(input || {});
     if (!parsed.success) throw new Error(`rollback: invalid input: ${parsed.error.issues[0]?.message}`);
@@ -450,7 +447,7 @@ function apply(ctx) {
     return { variant: unpackVariant(updated), rollback: rollbackResult, rollbackError: rollbackError?.message || null, failurePattern: fp };
   }
 
-  // ── Service: stats（host-side） ─────────────────────────────────────
+  // Service: stats（host-side）
   async function stats() {
     const tv = await t_variants();
     const tf = await t_fit();
@@ -473,7 +470,7 @@ function apply(ctx) {
     };
   }
 
-  // ── Helper: recordEvaluation（host-side：把 fitness 评估写入 fitness_history） ──
+  // Helper: recordEvaluation（host-side：把 fitness 评估写入 fitness_history）
   async function recordEvaluation(variantId, raw, baseline, generation) {
     const tv = await t_variants();
     const v = findVariant(tv, variantId);
@@ -499,7 +496,7 @@ function apply(ctx) {
     return { variant: unpackVariant(updated), evaluation: { score: fit.score, eligible: fit.eligible, reason: fit.reason } };
   }
 
-  // ── Service: publishProposed（Sprint 12 A1 T1 影子期） ─────────────────
+  // Service: publishProposed（Sprint 12 A1 T1 影子期）
   // 目的：把 "mutation / fix / cull / rollback / fitness-update" 这类 proposal
   //   通过 agint.eventBus 发布为 evolution.proposed 事件，让订阅方
   //   (agint-quality-eval / agint-evolution-memory) 走异步通路。
@@ -547,7 +544,7 @@ function apply(ctx) {
     }
   }
 
-  // ── Provide Services ────────────────────────────────────────────────
+  // Provide Services
   ctx.provide('agint.population.ingest', ingest);
   ctx.provide('agint.population.promote', promote);
   ctx.provide('agint.population.cull', cull);
@@ -566,7 +563,7 @@ function apply(ctx) {
   });
   ctx.provide('agint.population.checkLimit', checkLimit);
 
-  // ── umbrella 键（2026-09-24 补）──────────────────────────────────────
+  // umbrella 键（2026-09-24 补）
   // cordis service store 扁平：只有全名子键时 ctx.get('agint.population') 恒 undefined。
   // agint-quality-static 的 L0 隔离检查正是按命名空间取的（恒空 = 检查形同虚设）。
   // 纯加法，全名子键一个不动。

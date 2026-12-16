@@ -46,8 +46,6 @@ function makeTableFn() {
 let idSeq = 0;
 const randomIdFn = () => `m-${++idSeq}`;
 
-// ─────────────────── 1. 主题覆盖（不能漏） ───────────────────
-
 test('订阅覆盖全部主题，且每条都有独立 metric key', () => {
   // 2026-11-02（B1）新增两条宿主事件桥主题。刻意继续用**字面量列表**而不是
   // `assert.ok(SUBSCRIBED_TOPICS.length >= 5)` —— 后者对「悄悄删掉一条」完全无感。
@@ -132,8 +130,6 @@ test('新补的三条宿主主题各自落一条计数，key 不串、payload �
     assert.equal(meta.payload.stopReason, 'completed');
   }
 });
-
-// ─────────────────── 2. 落库（handler 真的写了吗） ───────────────────
 
 test('abtest.observe summary 落计数，winner/pValue 证据随 meta 不丢', async () => {
   const tableFn = makeTableFn();
@@ -220,8 +216,6 @@ test('meta 超长载荷被截断到 1024（存储预算）', async () => {
   assert.ok(rec.meta.length <= 1024, `meta 未截断：${rec.meta.length}`);
 });
 
-// ─────────────────── 3. attach 契约（订阅配置对不对） ───────────────────
-
 test('attach 用正确的订阅配置，并把 handler 交给 bus', () => {
   let captured = null;
   const unsubscribe = () => {};
@@ -254,8 +248,6 @@ test('attach 出去的 handler 收到 envelope 后真的落库', async () => {
   const keys = tableFn.tbl.entries().map((r) => r.key).sort();
   assert.deepEqual(keys, ['abtest.concludedCount', 'rules.changedCount']);
 });
-
-// ─────────────────── 4. 软降级红线 ───────────────────
 
 test('红线：subscribeFn 缺失 / 非函数时返回 null，不抛', () => {
   assert.equal(attachEventCounterSubscription({ subscribeFn: null, tableFn: makeTableFn(), randomIdFn }), null);

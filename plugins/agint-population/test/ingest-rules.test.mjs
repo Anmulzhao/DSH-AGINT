@@ -25,8 +25,6 @@ function makeProposal(overrides = {}) {
   };
 }
 
-// ── Ingest: 5 类 expectedEffect/rollbackCondition 边界 ──────────────────
-
 test('ingest: expectedEffect 字符串形式（≥5 字符）→ 通过', async () => {
   const ctx = setup({ 'agint.qualityPolicy': { decide: async () => ({ decision: 'PENDING_REVIEW' }) } });
   const p = makeProposal({ expectedEffect: 'baseline 通过率 >= 95% 在 7 天' });
@@ -76,8 +74,6 @@ test('ingest: generation 透传', async () => {
   assert.equal(r.generation, 7);
 });
 
-// ── Ingest: 3 类 source 枚举覆盖 ────────────────────────────────────────
-
 for (const source of ['attribution-driven', 'dream-random', 'evolution-reversed']) {
   test(`ingest: source='${source}' → 创 variant 保留 source 字段`, async () => {
     const ctx = setup({ 'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) } });
@@ -86,8 +82,6 @@ for (const source of ['attribution-driven', 'dream-random', 'evolution-reversed'
   });
 }
 
-// ── Ingest: 3 类 mutation_kind 枚举覆盖 ─────────────────────────────────
-
 for (const kind of ['PROMPT_MUTATION', 'TOOL_SYNTHESIS', 'STRATEGY_REWRITE']) {
   test(`ingest: kind='${kind}' → 创 variant 保留 kind 字段`, async () => {
     const ctx = setup({ 'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) } });
@@ -95,8 +89,6 @@ for (const kind of ['PROMPT_MUTATION', 'TOOL_SYNTHESIS', 'STRATEGY_REWRITE']) {
     assert.equal(r.mutation_kind, kind);
   });
 }
-
-// ── Ingest: traffic_log 必须写入 ────────────────────────────────────────
 
 test('ingest: AUTO_DEPLOY 写 traffic_log (INGEST reason)', async () => {
   const ctx = setup({ 'agint.qualityPolicy': { decide: async () => ({ decision: 'AUTO_DEPLOY' }) } });

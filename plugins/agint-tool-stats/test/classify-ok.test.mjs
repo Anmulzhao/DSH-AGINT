@@ -15,8 +15,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyOk } from '../lib/aggregate.js';
 
-// ── ① isError 在场：它说了算 ─────────────────────────────────────────
-
 test('isError=false ⇒ ok，即使文案里含 Error:', () => {
   const msg = {
     role: 'tool',
@@ -38,8 +36,6 @@ test('嵌套 message.isError 也认（旧 emit 形态）', () => {
   assert.equal(classifyOk({ message: { isError: true } }), false);
   assert.equal(classifyOk({ message: { isError: false } }), true);
 });
-
-// ── ② isError 缺席：回退文本启发式，行为不得回归 ──────────────────────
 
 test('无 isError ⇒ 文本启发式照旧（v3 会话路径）', () => {
   assert.equal(classifyOk({ content: 'exit code: 1' }), false);

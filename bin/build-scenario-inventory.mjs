@@ -380,7 +380,7 @@ const DEFAULT_KIND = 'integration';
  */
 const DEFAULT_EXTERNAL_DEPS = ['dsh-runtime'];
 
-// ── 参数 ────────────────────────────────────────────────────────────────────
+// 参数
 const argv = process.argv.slice(2);
 const STATIC_ONLY = argv.includes('--static-only');
 const CHECK_ONLY = argv.includes('--check');
@@ -399,7 +399,7 @@ const EMIT_TIERING = emitArg
     : TIERING_PATH
   : null;
 
-// ── 小工具 ──────────────────────────────────────────────────────────────────
+// 小工具
 function fail(msg) {
   console.error(`[build-scenario-inventory] ${msg}`);
   process.exit(1);
@@ -463,7 +463,7 @@ function parseUnits(absPath) {
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-// ── 跑 driver 取实测状态 ────────────────────────────────────────────────────
+// 跑 driver 取实测状态
 const RESULT_RE = /^(✓ PASS|✗ FAIL|⊘ SKIP)  (.*)$/;
 const SUMMARY_RE = /^=== (\d+) passed, (\d+) failed, (\d+) skipped \(of (\d+)\) ===$/;
 
@@ -570,7 +570,7 @@ function loadDedicatedRunners() {
   return map;
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
+// 主流程
 function build() {
   const allFiles = collectFiles(SCENARIOS_DIR);
 
@@ -621,7 +621,7 @@ function build() {
     }
   }
 
-  // ── 三层标签：从 sidecar 挂到 unit 上（⛔ 绝不写进 scenario JSON）──────────
+  // 三层标签：从 sidecar 挂到 unit 上（⛔ 绝不写进 scenario JSON）
   // 写进场景文件的后果：`contentHash` 是对单元内容算的，加两个字段会让 123 个
   // hash 全部变化 ⇒ 「Frozen 集防篡改基线」这条不变量自毁。判据必须与被评对象
   // 不同池（与 R2 技能金标同构：判据在 eval/skills/，被改的只有 SKILL.md）。
@@ -758,7 +758,7 @@ function build() {
     }
   }
 
-  // ── 三层判据（Phase 0.1：让隔离从文档变成代码里生效的约束）────────────────
+  // 三层判据（Phase 0.1：让隔离从文档变成代码里生效的约束）
   // H5「只增不减」要比对上一版入仓清单里的 Frozen 名单；fail 数也取那里的实测值
   // （静态门禁不跑 driver，但 H1/H3 的算术需要 fail 数，取上一版是唯一可信来源）。
   const prev = existsSync(OUT_PATH) ? JSON.parse(readFileSync(OUT_PATH, 'utf8')) : null;
@@ -792,7 +792,7 @@ function build() {
   });
   const tierSummary = summarizeTiers(units);
 
-  // ── 对账（设计 §2.2.2：reconciliation 是本交付物的诚实性核心）────────────
+  // 对账（设计 §2.2.2：reconciliation 是本交付物的诚实性核心）
   const CLAIMED = { total: 104, pass: 92, fail: 12 };
   const CLAIM_SOURCE = 'Sprint12-设计稿 .md:159 / AGINT‐智进.md:9 / 路线图.md:188';
 
@@ -874,7 +874,7 @@ function build() {
       unitsPerFile,
       domainCounts: countBy(units, 'domain'),
       kindCounts: countBy(units, 'kind'),
-      // ── 三层计数（Phase 0.1）：加总必须等于 totalUnits ──
+      // 三层计数（Phase 0.1）：加总必须等于 totalUnits
       tierCounts: tierSummary.tierCounts,
       tierSum: tierSummary.tierSum,
       labelAuthorityCounts: criteria.observed.labelAuthorityCounts,
@@ -885,7 +885,7 @@ function build() {
 
     units,
 
-    // ── 三层基线（Frozen 防篡改的落账源）───────────────────────────────────
+    // 三层基线（Frozen 防篡改的落账源）
     tierBaseline: {
       tieringFile: TIERING_PATH === join(REPO_ROOT, 'eval', 'tiers', 'agint-tiering.json')
         ? 'eval/tiers/agint-tiering.json'
@@ -943,7 +943,7 @@ function build() {
       driverSummaryLine: driverSummary
         ? `${driverSummary.pass} passed, ${driverSummary.fail} failed, ${driverSummary.skipped} skipped (of ${driverSummary.total})`
         : null,
-      // ── FAIL 差集对账（12 → 5 的 −7 逐项溯源，2026-10-02 实测）─────────────
+      // FAIL 差集对账（12 → 5 的 −7 逐项溯源，2026-10-02 实测）
       // 为什么单独一段：+19 的总数差有完整 git 溯源，但「12 个 fail 只剩 5 个」
       // 若只写「部分已修复」就与 +19 的严谨度不匹配，而它直接决定 Phase 1
       // 交付物 4（H1 配额）的对象。这里给出能确定的部分与**不能确定的边界**。
@@ -954,7 +954,7 @@ function build() {
     },
   };
 
-  // ── --check：只校验不写盘（⛔ 必须早于写盘，否则是自证循环）────────────────
+  // --check：只校验不写盘（⛔ 必须早于写盘，否则是自证循环）
   if (CHECK_ONLY) {
     const errors = [...criteria.errors];
 
@@ -1028,7 +1028,7 @@ function build() {
 
   writeFileSync(OUT_PATH, `${JSON.stringify(inventory, null, 2)}\n`, 'utf8');
 
-  // ── 输出与退出码 ──────────────────────────────────────────────────────────
+  // 输出与退出码
   console.log(`[build-scenario-inventory] 已写入 ${OUT_PATH}`);
   console.log(
     `  单元总数 ${inventory.summary.totalUnits}（${inventory.summary.fileCount} 个文件）` +

@@ -22,7 +22,6 @@ const ALLOWLIST_PATH = join(REPO_ROOT, 'docs', 'zero-deps-allowlist.json');
 
 const { classify, extractSpecifiers, stripComments } = await import(pathToFileURL(SCRIPT).href);
 
-// ── 分类逻辑 ────────────────────────────────────────────────────────────────
 test('本地相对路径永远合法', () => {
   assert.equal(classify('./lib/x.mjs'), 'LOCAL');
   assert.equal(classify('../y.js'), 'LOCAL');
@@ -56,7 +55,6 @@ test('★ 真第三方包必须被判为违规 —— 这条红了就说明门�
   }
 });
 
-// ── 提取逻辑 ────────────────────────────────────────────────────────────────
 test('四种 import 形态都要提取到', () => {
   const src = `
 import x from 'a-pkg';
@@ -76,7 +74,6 @@ test('模板串占位不参与判定（测试文件里的假包名是已知误�
   assert.equal(extractSpecifiers(src).length, 0);
 });
 
-// ── 注释不是代码（2026-10-27：门禁曾长期红在两条不存在的依赖上）─────────────
 //
 // 实机症状：outcome-measurer.js 的写法说明里举了 `import x from 'a'`、
 // v2-data.js 的对照说明里写了 `separates "a checkout" from "a deployed copy"`，
@@ -113,7 +110,6 @@ test('去注释后行号不变（报错定位靠它）', () => {
   );
 });
 
-// ── 白名单治理（G5：没门禁的排除名单就是后门）──────────────────────────────
 test('白名单每一条都必须写明 reason', () => {
   const list = JSON.parse(readFileSync(ALLOWLIST_PATH, 'utf8'));
   const entries = [...(list.allowPrefixes || []), ...(list.allowExact || [])];
@@ -131,7 +127,6 @@ test('白名单不得包含典型 npm 第三方包（否则门禁形同虚设）
   }
 });
 
-// ── 白名单治理升级：通用 npm 包名要豁免，必须留下可核的证据 ────────────────
 // 为什么加这条：`yaml` 这类名字在 npm 上是通用第三方包，本仓库却由 dsh 宿主提供。
 // 一旦允许"看起来像 npm 的包"进白名单，最容易的滥用就是顺手加一个进去 ——
 // 所以豁免的门槛不是"我记得它是宿主提供的"，而是**把证据写进 checked-in 文件**。
@@ -167,7 +162,6 @@ test('★ 通用 npm 包名进白名单时必须带 evidence 数组（豁免要�
   }
 });
 
-// ── 端到端：真实仓库 ────────────────────────────────────────────────────────
 test('当前仓库跑门禁：退出码 0 且 stdout 非空（两条都要验，只验退出码会被假绿骗过）', () => {
   const r = spawnSync(process.execPath, [SCRIPT], { cwd: REPO_ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, `门禁红了，stderr: ${r.stderr}`);

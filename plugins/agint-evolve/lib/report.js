@@ -35,7 +35,7 @@ export function findingsFromSnapshot(snapshot) {
   const nowMs = Date.parse(String(s.collectedAt ?? ''));
   const thresholds = s.thresholds ?? {};
 
-  // ---- cron: blind spots (the 21-day blind-spot accident guard) ----
+  // cron: blind spots (the 21-day blind-spot accident guard)
   const cron = s.cron;
   if (cron && Array.isArray(cron.issues) && cron.issues.length > 0) {
     for (const issue of cron.issues) {
@@ -52,7 +52,7 @@ export function findingsFromSnapshot(snapshot) {
     out.push({ level: 'warn', key: 'cron.staleInactive', message: `定时任务久未活动：${issue.id}（${issue.reason ?? '未知原因'}）` });
   }
 
-  // ---- wiki: knowledge health ----
+  // wiki: knowledge health
   const wiki = s.wiki;
   if (wiki) {
     const broken = Array.isArray(wiki.brokenLinks) ? wiki.brokenLinks.length : 0;
@@ -63,7 +63,7 @@ export function findingsFromSnapshot(snapshot) {
     if (orphans > 0) out.push({ level: 'info', key: 'wiki.orphans', message: `Wiki 有 ${orphans} 个孤岛条目（未被引用，考虑合并或归档）` });
   }
 
-  // ---- rules: adherence + redundancy ----
+  // rules: adherence + redundancy
   const rules = s.rules;
   if (rules) {
     const totals = rules.totals ?? {};
@@ -79,7 +79,7 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
-  // ---- memory: scale + confidence ----
+  // memory: scale + confidence
   const memory = s.memory;
   if (memory) {
     if ((memory.total ?? 0) > 50) {
@@ -90,7 +90,7 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
-  // ---- input gateway: external signals + security (v0.7.2) ----
+  // input gateway: external signals + security (v0.7.2)
   const ig = s.inputGateway;
   if (ig) {
     const channels = Array.isArray(ig.channels) ? ig.channels : [];
@@ -148,7 +148,7 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
-  // ---- metrics trends (when a metrics summary exists) ----
+  // metrics trends (when a metrics summary exists)
   const metrics = s.metrics;
   if (metrics && Array.isArray(metrics.metrics)) {
     for (const m of metrics.metrics) {
@@ -162,7 +162,7 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
-  // ---- eval 存量 FAIL 归因（A4 / 路线图 1.4）----
+  // eval 存量 FAIL 归因（A4 / 路线图 1.4）
   // ⛔ 这里只报「有没有归因盲区」和「有没有真缺陷」，不报「fail 数减少」
   //   （fail 数变化是 driver 口径问题，误报会让人以为产品在变好）。
   const ev = s.evalFailAttribution;
@@ -192,7 +192,7 @@ export function findingsFromSnapshot(snapshot) {
     }
   }
 
-  // ---- 测试：长期红的归属（2026-12-02，A2 的产物是本条的输入源）----
+  // 测试：长期红的归属（2026-12-02，A2 的产物是本条的输入源）
   // 判据是「红了多久 + 有没有人认领」，**不是**「红了几条」：
   // 新坏的东西由 `bin/run-tests.mjs` 的门禁当场拦（新增红即 exit 1），周报只负责
   // 那种「红了很久、既没人修也没人标」的静默欠账 —— 这正是路线图里
@@ -292,7 +292,7 @@ function renderSnapshotTable(s) {
   if (s.sessions) {
     rows.push(snapshotRow('会话', s.sessions.count !== undefined ? `${s.sessions.count} 个历史会话` : '（sessionQuery 未接入）'));
   }
-  // ── A4：eval 存量 FAIL 归因（固定章节的数据行）────────────────────
+  // A4：eval 存量 FAIL 归因（固定章节的数据行）
   // ⛔ 三态诚实：没采到 ≠ 0 个 fail。缺席时整行不印，不印「0 个」。
   if (s.evalFailAttribution) {
     const e = s.evalFailAttribution;

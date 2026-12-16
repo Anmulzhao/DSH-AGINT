@@ -286,7 +286,7 @@ export function apply(ctx, rawConfig) {
 
   const storeReady = store.init().catch((err) => noteError('store.init', err));
 
-  // ── 与 agint-self-model 的协同：降级前问一句「这个域我做不到吗」────────────
+  // 与 agint-self-model 的协同：降级前问一句「这个域我做不到吗」
   const SELF_MODEL_TTL_MS = 30_000;
   /** @type {{at:number, snapshot:object}|null} snapshot() 每次都要读全表，30s 内复用 */
   let selfModelCache = null;
@@ -524,7 +524,7 @@ export function apply(ctx, rawConfig) {
     }
   }
 
-  // ── 写入路径：会话事件流（设计 §5.2「turn 是完整执行单元，只有到结束才知道总消耗」）──
+  // 写入路径：会话事件流（设计 §5.2「turn 是完整执行单元，只有到结束才知道总消耗」）
   ctx.on('session/event', (session, event) => {
     try {
       const sid = session?.id ?? 'unknown';
@@ -622,7 +622,7 @@ export function apply(ctx, rawConfig) {
     }
   });
 
-  // ── 读取路径 A：新提示入队（此刻 step 尚未固化，改动能落到本 turn 第一个 step）──
+  // 读取路径 A：新提示入队（此刻 step 尚未固化，改动能落到本 turn 第一个 step）
   ctx.on('agent/inbox/inserted', (payload) => {
     try {
       const agent = payload?.agent;
@@ -668,7 +668,7 @@ export function apply(ctx, rawConfig) {
     }
   });
 
-  // ── 读取路径 B：每个 step 的准入点。必须交回控制流（waterfall 契约）──
+  // 读取路径 B：每个 step 的准入点。必须交回控制流（waterfall 契约）
   // err-scope: waterfall-next —— 决策失败不得拦住 pre-step 链。
   //   cordis 4.2 起 emit/waterfall 的监听器抛错不再被吞：抛了就断链。
   ctx.on('agent/pre-step', async (payload, next) => {
@@ -680,7 +680,7 @@ export function apply(ctx, rawConfig) {
     return next();
   });
 
-  // ── 服务出口 ──
+  // 服务出口
   const service = {
     async status() {
       await storeReady;
@@ -758,14 +758,14 @@ export function apply(ctx, rawConfig) {
   };
   ctx.provide('agint.budgetPrior', service);
 
-  // ── model-visible 工具（host 平面注册 ⇒ 每个 preset 都可见）──
+  // model-visible 工具（host 平面注册 ⇒ 每个 preset 都可见）
   try {
     ctx.tools.register(createReportTool({ store, audit, cfg: () => cfg }));
   } catch (err) {
     noteError('tools.register', err);
   }
 
-  // ── 启动期维护：清 tmp 残留 + 归档稀疏条目（都走 storeReady 之后，失败只记日志）──
+  // 启动期维护：清 tmp 残留 + 归档稀疏条目（都走 storeReady 之后，失败只记日志）
   void (async () => {
     try {
       await storeReady;

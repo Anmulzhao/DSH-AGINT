@@ -97,7 +97,6 @@ async function waitForLines(path, n, timeoutMs = 3000) {
 const SAMPLE_EXEC = { name: 'bash', arguments: { command: 'ls -la /tmp' }, time: 1000 };
 const SAMPLE_RESULT = { time: 1200, message: 'ok' };
 
-// ──────────────────────────────────────────────────────────────────────
 test('real lib exists', () => {
   assert.ok(existsSync(REAL_LIB), `real lib must exist: ${REAL_LIB}`);
 });
@@ -108,7 +107,7 @@ test('Config: storeArgs 默认 false（参数指纹化默认关）', () => {
   assert.equal(Config.parse({ storeArgs: true }).storeArgs, true);
 });
 
-// ── ① storeArgs:false ⇒ 无 args 键，有 argsBytes / argsPreview ────────
+// ① storeArgs:false ⇒ 无 args 键，有 argsBytes / argsPreview
 test('① storeArgs:false ⇒ 行内无 args 键，含 argsBytes 与 argsPreview', async () => {
   const dir = await tmpDir();
   try {
@@ -148,7 +147,7 @@ test('①b argsPreview 超 120 字符截断（argsBytes 记全长）', async () 
   }
 });
 
-// ── ② storeArgs:true ⇒ 含 args（行为与旧版一致）─────────────────────
+// ② storeArgs:true ⇒ 含 args（行为与旧版一致）
 test('② storeArgs:true ⇒ 行内含 args', async () => {
   const dir = await tmpDir();
   try {
@@ -164,7 +163,7 @@ test('② storeArgs:true ⇒ 行内含 args', async () => {
   }
 });
 
-// ── ⑥⑦ apply 级：配置真的接到了写盘路径 ──────────────────────────────
+// ⑥⑦ apply 级：配置真的接到了写盘路径
 test('⑥ apply(storeArgs:false) ⇒ 事件写入的行不带 args', async () => {
   const dir = await tmpDir();
   try {
@@ -198,7 +197,7 @@ test('⑦ apply(storeArgs:true) ⇒ 事件写入的行带 args', async () => {
   }
 });
 
-// ── ③ prune：删超期、留 30 天内、rollup 行数正确 ──────────────────────
+// ③ prune：删超期、留 30 天内、rollup 行数正确
 test('③ prune 删超期行、保留 30 天内的行、rollup 行数正确', async () => {
   const dir = await tmpDir();
   try {
@@ -289,7 +288,7 @@ test('③c prune 不动 30 天内的行（存量行不回填改写）', async ()
   }
 });
 
-// ── ④ dryRun：只算不删不写 ───────────────────────────────────────────
+// ④ dryRun：只算不删不写
 test('④ dryRun:true ⇒ 不产生任何文件变化', async () => {
   const dir = await tmpDir();
   try {
@@ -325,7 +324,7 @@ test('④ dryRun:true ⇒ 不产生任何文件变化', async () => {
   }
 });
 
-// ── ⑧ provider 接线 + toolStats.pruned 事件 ───────────────────────────
+// ⑧ provider 接线 + toolStats.pruned 事件
 test('⑧ apply 后 ctx.get("agint.toolStats.prune") 可用，且发 toolStats.pruned', async () => {
   const dir = await tmpDir();
   try {
@@ -406,7 +405,7 @@ test('⑧c 总线抛错时 prune 也不抛错', async () => {
   }
 });
 
-// ── ⑤ 读侧降级：没有 args 的记录，repeatPatterns 不抛错 ───────────────
+// ⑤ 读侧降级：没有 args 的记录，repeatPatterns 不抛错
 test('⑤ 读侧降级：无 args 的记录 repeatPatterns 不抛错且标注 argsUnavailable', () => {
   const rows = [
     { ts: 1000, tool: 'bash', ok: true, latencyMs: 5, argFingerprint: 'abc', sessionId: 's1' },

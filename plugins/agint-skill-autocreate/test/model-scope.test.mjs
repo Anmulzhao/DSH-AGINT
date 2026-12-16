@@ -46,8 +46,7 @@ const KNOWN = buildModelScope([
 
 const byCode = (findings, code) => findings.find((f) => f.code === code);
 
-// ── ① 判据 ──────────────────────────────────────────────────────────────
-
+// ① 判据
 test('buildModelScope：从事件取到模型，按消息数降序、share 重算', () => {
   assert.equal(KNOWN.status, 'known');
   assert.equal(KNOWN.models.length, 2);
@@ -130,8 +129,7 @@ test('normalizeModelScope：剥掉不合法字符（防注入到 frontmatter）'
   assert.ok(!s.models[0].provider.includes(': '));
 });
 
-// ── ②b 防注入（安全不变量）────────────────────────────────────────────
-
+// ②b 防注入（安全不变量）
 test('【安全】含 YAML 危险字符的模型名被剥成空，不进 frontmatter 清单', () => {
   // safeToken 是白名单（[\w.@:/+-]）⇒ 危险字符在到达 yamlScalar 之前就没了。
   // 这条断言守的是「不许出现 observed + 空清单」这种自相矛盾形态。
@@ -161,8 +159,7 @@ test('【安全】合法模型名（含 / . -）原样保留', () => {
   assert.deepEqual(renderModelFrontmatter(s)['verified-on'], ['minimax-cn/MiniMax-M3.1-Flash-Preview']);
 });
 
-// ── ② 渲染：frontmatter ─────────────────────────────────────────────────
-
+// ② 渲染：frontmatter
 test('renderModelFrontmatter：known → 扁平键 verified-on 是可 grep 的串', () => {
   const fm = renderModelFrontmatter(KNOWN);
   assert.equal(fm['model-scope'], 'observed');
@@ -180,8 +177,7 @@ test('renderModelFrontmatter：unknown → 显式 unknown + 明确说明（不�
   assert.match(fm['verified-on-note'], /未经任何模型验证/);
 });
 
-// ── ③ 渲染：正文段 ─────────────────────────────────────────────────────
-
+// ③ 渲染：正文段
 test('renderModelSection：known → 列出模型 + 写跨模型复用注意', () => {
   const md = renderModelSection(KNOWN);
   assert.match(md, /^## 适用模型/);
@@ -221,8 +217,7 @@ test('renderModelSection：模型多于 4 个时截断展示并指路 manifest',
   assert.match(md, /manifest\.json/);
 });
 
-// ── ④ 判据：checkModelScope ────────────────────────────────────────────
-
+// ④ 判据：checkModelScope
 test('checkModelScope：单模型 + 正文有该段 → 零 finding', () => {
   const single = buildModelScope([assistantMsg('p1', 'm1')]);
   const f = checkModelScope({ scope: single, body: renderModelSection(single) });
@@ -295,8 +290,7 @@ test('modelScopeWarningsOf 只取 warn', () => {
   assert.equal(modelScopeWarningsOf(f).length, f.length);
 });
 
-// ── ⑤ 审计摘要 ─────────────────────────────────────────────────────────
-
+// ⑤ 审计摘要
 test('summarizeModelScope：unknown 显式写出来（不留白会被读成「没这项」）', () => {
   const s = summarizeModelScope(unknownModelScope());
   assert.equal(s.status, 'unknown');

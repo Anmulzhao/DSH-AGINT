@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { normalizeOracle, aggOracle, readOracleFile } from '../lib/v2-data.js';
 import { collectOracle } from '../lib/index.js';
 
-// ── 生产形状夹具 ──────────────────────────────────────────────────────
+// 生产形状夹具
 const CARD = (topic, occurredAt, score, extra = {}) => ({
   topic,
   envelopeId: `${topic}-env`,
@@ -103,7 +103,7 @@ const base = () => normalizeOracle({
   observedAt: '2026-10-21T09:00:00.000Z',
 });
 
-// ── ① 生产形状：三段齐 → ok，判词取 daily，历史降序 ───────────────────
+// ① 生产形状：三段齐 → ok，判词取 daily，历史降序
 {
   const o = base();
   assert.equal(o.state, 'ok');
@@ -128,7 +128,7 @@ const base = () => normalizeOracle({
   assert.equal(o.observedAt, '2026-10-21T09:00:00.000Z');
 }
 
-// ── ② Δ 口径：基线无 formulaVersion → 数值照算，但一律标不可比 ────────
+// ② Δ 口径：基线无 formulaVersion → 数值照算，但一律标不可比
 {
   const o = base();
   assert.equal(o.latest.delta, -8.5, '66.9 - 75.4143 四舍五入到 1 位小数');
@@ -171,7 +171,7 @@ const base = () => normalizeOracle({
   assert.match(o4.history[0].deltaReason, /r2/);
 }
 
-// ── ③ 同 topic 多卡取最新；卡缺 daily 时判词退到 weekly ───────────────
+// ③ 同 topic 多卡取最新；卡缺 daily 时判词退到 weekly
 {
   const o = normalizeOracle({
     cards: [
@@ -189,7 +189,7 @@ const base = () => normalizeOracle({
   assert.equal(onlyWeekly.latest.topic, 'oracle.weekly', '无 daily 时判词退到 weekly，不显示「无判词」');
 }
 
-// ── ④ 缺段不装绿：三段全缺 → unavailable 且带原因 ────────────────────
+// ④ 缺段不装绿：三段全缺 → unavailable 且带原因
 {
   const o = normalizeOracle({});
   assert.equal(o.state, 'unavailable');
@@ -205,7 +205,7 @@ const base = () => normalizeOracle({
   assert.equal(onlyState.stateRow.baseline.score, 75.4143);
 }
 
-// ── ⑤ 落盘口径：文件在 / 不在 / 坏 JSON 三种形态 ─────────────────────
+// ⑤ 落盘口径：文件在 / 不在 / 坏 JSON 三种形态
 const storages = mkdtempSync(join(tmpdir(), 'panel-oracle-'));
 const writeDomain = (target, tables) => {
   mkdirSync(target, { recursive: true });
@@ -246,7 +246,7 @@ writeDomain(storages, {
   assert.match(o.reason, /解析失败/);
 }
 
-// ── ⑥ collectOracle：服务面优先 / 卡片回落落盘 / 服务面挂掉 ──────────
+// ⑥ collectOracle：服务面优先 / 卡片回落落盘 / 服务面挂掉
 const svcFull = {
   cards: async () => CARDS_PROD,
   history: async () => BROADCASTS_PROD,

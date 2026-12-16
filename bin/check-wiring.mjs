@@ -117,7 +117,7 @@ const allFiles = walk(join(REPO_ROOT, 'plugins')).map((f) => ({
   rel: relative(REPO_ROOT, f),
 }));
 
-// ─────────────────────────── 查 A：空壳服务 ───────────────────────────
+// 查 A：空壳服务
 const provided = new Map(); // name -> [{file,line}]
 const consumed = new Map(); // name -> [{file,line}]
 const prodSources = []; // 查 A2 用：生产文件全文（已 stripComments）
@@ -227,7 +227,7 @@ for (const [name, regs] of [...provided].sort()) {
   else weakServices.push({ name, registeredAt: regs, evidence: ev, level: ev.level });
 }
 
-// ─────────────────────── 查 A2：DEAD_METHOD（命名空间在，方法从没被碰）───────────
+// 查 A2：DEAD_METHOD（命名空间在，方法从没被碰）
 /**
  * 为什么需要这一查（2026-10-31 立，源自 mutator.commit 取证）：
  *
@@ -264,7 +264,7 @@ try {
   deadBaseline = {};
 }
 
-// ── 非生产消费面（2026-12-13 补）────────────────────────────────────────
+// 非生产消费面（2026-12-13 补）
 // 查 A2 原判据只认 `.method(` 形态，且只在 plugins/*/lib（生产路径）里找。
 // 但 AGINT 的服务是**平铺 key**（ctx.provide('agint.mutator.commit')），
 // 真实消费方常在别处：eval 驱动用 env.services['全名'](…)、场景清单写
@@ -363,7 +363,7 @@ if (UPDATE_BASELINE) {
   deadKnown = deadMethods;
 }
 
-// ─────────────────────────── 查 B：主题发布/订阅 ───────────────────────────
+// 查 B：主题发布/订阅
 const publishers = new Map(); // topic -> [{file,line}]
 const subscribers = new Map(); // topic -> [{file,line}]
 
@@ -410,7 +410,7 @@ for (const { abs, rel } of allFiles) {
   });
 }
 
-// ─────────────────────────── 查 C：生产数据对账 ───────────────────────────
+// 查 C：生产数据对账
 let prodCounts = null;
 let prodTotal = 0;
 let prodDead = 0;
@@ -459,7 +459,7 @@ for (const t of [...allTopics].sort()) {
   });
 }
 
-// ─────────────── 查 D：存储域通电（挂载了但从没写过 = 从未真正运行） ───────────────
+// 查 D：存储域通电（挂载了但从没写过 = 从未真正运行）
 // 判据：插件用 defineDomain({ name: 'agint_xxx' }) 声明了独占存储域，
 //       但 $DSH_HOME/storages/ 里连 agint_xxx.json 都没有 —— 说明这个插件挂上后
 //       一次都没被真正调用过（存储域是「首次写」才落盘的）。
@@ -513,7 +513,7 @@ for (const [dom, info] of [...domains].sort()) {
 const deadReal = neverEnergized.filter((d) => !d.exemption);
 const deadExempt = neverEnergized.filter((d) => d.exemption);
 
-// ──────── 查 E'：总线零感知（已挂载 + 提供跨插件服务，却从不碰事件总线）────────
+// 查 E'：总线零感知（已挂载 + 提供跨插件服务，却从不碰事件总线）
 // ⭐ 这一查专门堵**上面所有查法共同的结构性盲区**。
 //
 // 查 B/C 以 **topic 字符串**为索引：从订阅注册与 publish 调用点两侧收集 topic，
@@ -602,7 +602,7 @@ for (const { id, entry } of mountedPlugins) {
 const unwiredReal = busBlind.filter((p) => p.verdict === 'UNWIRED');
 const unwiredExempt = busBlind.filter((p) => p.verdict === 'EXEMPTED');
 
-// ───────── 查 F：命名空间错配（取了「没注册过的名字」= 恒 undefined） ─────────
+// 查 F：命名空间错配（取了「没注册过的名字」= 恒 undefined）
 // ⭐⭐⭐ 本仓最隐蔽的一类断链，机制见 plugins/agint-curriculum/lib/index.js:121-124：
 //   cordis 的 service store 是**扁平的**（按确切键名查），
 //   所以 ctx.provide('agint.mutator.propose') 之后，
@@ -635,7 +635,7 @@ for (const [name, calls] of [...consumed].sort()) {
   missingServices.push({ name, calls: prodCalls });
 }
 
-// ─────── 查 G：TS 源与产物一致性（只改 lib/*.js 会被下次 build 静默回退） ──────
+// 查 G：TS 源与产物一致性（只改 lib/*.js 会被下次 build 静默回退）
 // K78：有 src/*.ts 的插件，lib/*.js 是 tsc 产物。只改产物 = 改动活到下次 build 为止。
 // 这里对账两边 provide 出来的服务键集合 —— 源里少了哪把钥匙，build 后就会消失。
 const tsDrift = [];
@@ -672,7 +672,7 @@ const tsDrift = [];
   }
 }
 
-// ───────────── 查 E：多副本一致性（各部署位逐字节一致） ─────────────
+// 查 E：多副本一致性（各部署位逐字节一致）
 // 背景：插件在本机有多份物理拷贝 —— bundle 位 + 每个 profile 的镜像位。
 // preset 的 tools 行**若**指向镜像位，而服务插件走 bundle 位 → 走偏（只同步一处）时
 // preset 加载的 tools.js 与 bundle 里的服务插件是两个模块实例，模块级状态
@@ -707,7 +707,7 @@ function sha(s) {
   return createHash('sha1').update(s).digest('hex').slice(0, 12);
 }
 
-// ───────────── 插件发现：兼容分组目录（嵌套）、根入口插件、lib 内 .mjs ─────────────
+// 插件发现：兼容分组目录（嵌套）、根入口插件、lib 内 .mjs
 // 2026-10-26 实测的三类盲区（此前查 E / 查 H 只扫 `root/<名>/lib/*.js` 一层）：
 //   1) 分组目录：plugins/agint-quality/ 本身不是插件，下面才挂着 contract / eval /
 //      policy / report / sandbox 五个真插件 —— 只扫一层会把它们整批漏掉。
@@ -844,7 +844,7 @@ if (STATIC_ONLY) {
 }
 const dupOk = dup.divergent.length === 0 && dup.mirrorMissing.length === 0;
 
-// ───────────── 查 H：仓库 ↔ 部署位漂移（改了没上线 / 线上比仓库新） ─────────
+// 查 H：仓库 ↔ 部署位漂移（改了没上线 / 线上比仓库新）
 // MEMORY 三层之痛：仓库有代码 ≠ 部署到宿主 ≠ 挂载生效。
 // 查 E 只对比两份部署位，覆盖不到「改了仓库但忘了跑 install」——
 // 而 umbrella 键那次就是这么差点漏验收的（02:20 部署，宿主 00:35 就起来了）。
@@ -908,7 +908,7 @@ if (STATIC_ONLY) {
 }
 const driftOk = drift.repoNewer.length === 0 && drift.hostOnly.length === 0;
 
-// ───────── 查 I：漂移插件 smoke 验证（文件一致 ≠ 代码可用） ─────────
+// 查 I：漂移插件 smoke 验证（文件一致 ≠ 代码可用）
 // 背景（2026-09-27 复盘收录）：同步 ov-strategy 时哈希/语法全过、门禁 PASS，
 // 上线后 smoke 12/16 红 —— 根因是 lib 与 smoke 契约漂移（status().observe vs
 // observer、apply 未初始 ensureObserver）。哈希一致只证明字节相同，不证明可用。
@@ -959,7 +959,7 @@ for (const plugin of [...driftPlugins].sort()) {
 }
 const smokeIOk = smokeI.fail.length === 0;
 
-// ─────────────────────────── 输出 ────────────────────────────────────────
+// 输出
 const fails = [
   ...shellServices.filter((s) => !exempService.has(s.name)).map((s) => ({ kind: 'SHELL_SERVICE', name: s.name })),
   // 查 A2：命名空间有人取、但方法名生产代码零出现 ⇒ 新增死方法。基线内的不算缺口（标 DEBT）。

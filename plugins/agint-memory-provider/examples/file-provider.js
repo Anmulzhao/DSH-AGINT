@@ -70,8 +70,6 @@ class FileProvider extends ExternalProvider {
     return abs;
   }
 
-  // ── 必须实现 ───────────────────────────────────────────────────────────
-
   /**
    * 只做本地检查（目录存在或可创建 + 可写），**不发网络请求**（§9.2 约束 6）。
    * @returns {boolean}
@@ -116,8 +114,6 @@ class FileProvider extends ExternalProvider {
       },
     ];
   }
-
-  // ── 可选实现（这里全部 override，作为示例）──────────────────────────────
 
   systemPromptBlock() {
     return `[${this._name}] 外部记忆已启用（本地文件存储：${this._dir}）`;
@@ -204,8 +200,6 @@ class FileProvider extends ExternalProvider {
     const hits = this._match(args?.query ?? '').slice(0, limit);
     return JSON.stringify({ ok: true, source: this._name, count: hits.length, items: hits });
   }
-
-  // ── 内部 ───────────────────────────────────────────────────────────────
 
   _load() {
     this.memories = [];

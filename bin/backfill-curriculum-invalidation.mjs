@@ -97,7 +97,6 @@ function makeFacility() {
   return new DomainFacility(ctx, { backend: 'file', routes: {} });
 }
 
-// ── CLI 参数 ──────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const out = { commit: false, ids: [], actor: '', reason: '' };
   for (let i = 0; i < argv.length; i += 1) {
@@ -123,7 +122,6 @@ if (!args.actor.startsWith('human:')) {
 }
 if (!args.reason.trim()) { console.error('--reason 必填（留痕）'); process.exit(2); }
 
-// ── 执行 ──────────────────────────────────────────────────────────────────
 const facility = makeFacility();
 const domain = await facility.open(curriculumSpec);
 const attemptsTable = domain.table('attempts');

@@ -12,8 +12,7 @@
 
 import { z } from 'zod';
 
-// ── 上限（设计稿 §4.2–§4.5）─────────────────────────────────────────────
-
+// 上限（设计稿 §4.2–§4.5）
 export const LIMITS = Object.freeze({
   TASK_PATTERNS: 500,   // 超限 warn，不自动 prune（策展人 P0-2 接手）
   CANDIDATES: 200,      // 超限 warn
@@ -21,8 +20,7 @@ export const LIMITS = Object.freeze({
   AUDIT_LOG: 1000,      // 超限自动滚动清理最旧的（唯一例外）
 });
 
-// ── 枚举（设计稿 §3.2 状态机 / §4.2 §4.3 §4.5）──────────────────────────
-
+// 枚举（设计稿 §3.2 状态机 / §4.2 §4.3 §4.5）
 /** task_patterns.status（设计稿 §4.2） */
 export const PATTERN_STATUSES = Object.freeze([
   'active', 'candidate', 'proposed', 'released', 'dismissed',
@@ -55,8 +53,7 @@ export const NON_STANDARDIZABLE_ROOT_CAUSES = Object.freeze([
   'REASONING_ERROR', 'PLANNING_FAILURE', 'ENVIRONMENT_SHIFT', 'UNCERTAIN',
 ]);
 
-// ── FROZEN data schema（设计稿 §4.2 / §4.3 / §4.5）──────────────────────
-
+// FROZEN data schema（设计稿 §4.2 / §4.3 / §4.5）
 export const TaskPatternSchema = z.object({
   toolSequence: z.array(z.string().min(1)).min(1),
   paramSignature: z.record(z.string()),
@@ -64,7 +61,7 @@ export const TaskPatternSchema = z.object({
   // 渲染「参数参考」与触发器；修复 K45.4 静默丢字段——此前未声明被 zod strip）。
   // 存量行无此字段 → default({}) 保证向后 parse 安全。
   sampleArgs: z.record(z.any()).default({}),
-  // ── 模型归属（2026-10-03；判据与渲染的所有者是 lib/model-scope.js）──────
+  // 模型归属（2026-10-03；判据与渲染的所有者是 lib/model-scope.js）
   // 这条 pattern 的经验**产生自哪些模型**。取自源会话的 assistant/message
   // `.data.message.source.{provider,model}`（实测只在 v4 会话里有，v3 无）。
   // 形状与 model-scope 的返回一致：`{status, models[], providers[], dominant,
@@ -92,7 +89,7 @@ export const TaskPatternSchema = z.object({
     // 将来接上宿主模型清单时不用破 schema。
     unverifiedOn: z.array(z.string()).default([]),
   }).nullable().default(null),
-  // ── Phase 2：语义窗口锚点（2026-09-17 分治架构设计 §5.2）─────────────────
+  // Phase 2：语义窗口锚点（2026-09-17 分治架构设计 §5.2）
   // 提案层据此回查会话日志、用本地文本窗口填 `## 为什么` / `## 避坑`。
   // **必须在此声明**——未声明字段会被 zod .parse() 静默 strip（K45.4 的教训）。
   // 存量行/无锚点场景 → null，提案降级为纯模板（不阻断）。
@@ -126,7 +123,7 @@ export const SkillDraftSchema = z.object({
     description: z.string(),
     triggers: z.array(z.string()),
     tools: z.array(z.string()),
-    // ── 模型归属（2026-10-03）─────────────────────────────────────────
+    // 模型归属（2026-10-03）
     // 证据来自 taskPattern.modelScope 的拷贝（**快照**：生成那一刻的观测，
     // 不回查 pattern——pattern 的模型清单会随新会话继续增长，而技能已定稿）。
     // 形态见 lib/model-scope.js `buildModelScope`。存量草稿无此字段 → null。
@@ -190,15 +187,14 @@ export const AuditLogSchema = z.object({
   reason: z.string().nullable().default(null),
 });
 
-// ── 配置（设计稿 §8.1）───────────────────────────────────────────────────
-
+// 配置（设计稿 §8.1）
 export const ConfigSchema = z.object({
   // 检测阈值
   min_occurrence_count: z.number().int().min(2).default(3),
   param_similarity_threshold: z.number().min(0).max(1).default(0.8),
   min_standardizable_confidence: z.number().min(0).max(1).default(0.6),
 
-  // ── 成功率准入门（2026-09-13 新增；Hermes 对照 §六ter 建议 B）───────────
+  // 成功率准入门（2026-09-13 新增；Hermes 对照 §六ter 建议 B）
   // 目的：堵住「把反复失败的固化成技能」。次数门槛只证明「经常发生」，
   // 不证明「做对了」——一个稳定失败的序列重复 3 次同样会跨过
   // min_occurrence_count，而这恰恰是最不该被沉淀的东西。
@@ -207,7 +203,7 @@ export const ConfigSchema = z.object({
   // 被拦下的模式**照常入库**（可观测），只是不成候选；拦截写审计留痕。
   min_pattern_success_rate: z.number().min(0).max(1).default(0.6),
 
-  // ── A1 特异性门（2026-09-18；质量门方案 §2 A1 + K51「可回滚 > 可审批」）──
+  // A1 特异性门（2026-09-18；质量门方案 §2 A1 + K51「可回滚 > 可审批」）
   // 判据（lib/detector.js `classifySpecificity`）：工具序列里既无领域工具
   // 也无未知工具（= 纯脚手架，如 `glob → read → pwsh`）→ 拦下：仍入库留痕，
   // 但不发 pattern-detected、不生成候选。
@@ -218,7 +214,7 @@ export const ConfigSchema = z.object({
   // 置 false 整门关闭，退回 2026-09-17 及之前的行为。
   pattern_specificity_gate_enabled: z.boolean().default(true),
 
-  // ── 检测层信息量门（提案 2f5c70ce；与 A1 特异性门同判据层，信息半）──────
+  // 检测层信息量门（提案 2f5c70ce；与 A1 特异性门同判据层，信息半）
   // 判据（lib/detector.js `passesInformationGate`）：过了 A1 的模式，其参数签名
   // 至少要有一个参数键，否则视为"非脚手架但零信息"（如业务工具被零参数重复调用），
   // 不成候选、照常入库留痕。默认 **开**；置 false 整门关闭，退回只靠 A1 的行为。
@@ -238,14 +234,14 @@ export const ConfigSchema = z.object({
   // 关掉：置 false（退回「只靠 A1 入口门」的行为）。
   release_specificity_gate_enabled: z.boolean().default(true),
 
-  // ── 语义准入总开关（2026-09-13 新增；P2-2 §六ter 建议 A + C）───────────
+  // 语义准入总开关（2026-09-13 新增；P2-2 §六ter 建议 A + C）
   // 默认 **开**——这是「防垃圾」的门，不是可选增强（与 Hermes 那边"更聪明的
   // 机制默认关"相反：那是放大错误的，这个是拦错误的）。
   // 置 false 可整体退回旧行为（仅走 quality-static 的安全/格式四族）。
   // 规则词表与判据见 lib/semantics.js，改动均有单测覆盖。
   semantics_check_enabled: z.boolean().default(true),
 
-  // ── A3 信息量门（2026-09-17 Phase 2；质量门方案 §2 A3）────────────────────
+  // A3 信息量门（2026-09-17 Phase 2；质量门方案 §2 A3）
   // 四判据：non-informative-body / no-concrete-value / tool-recap-only /
   //         one-off-narrative（详见 lib/semantics.js）。
   // 与 semantics_check_enabled 的分工：后者管整段语义检查的**总开关**，
@@ -254,7 +250,7 @@ export const ConfigSchema = z.object({
   // 而不丢掉安全向的既有四条。
   semantics_quality_gate_enabled: z.boolean().default(true),
 
-  // ── [4] 可标准化判断（2026-09-09 补齐；详见 lib/standardizable.js）──────
+  // [4] 可标准化判断（2026-09-09 补齐；详见 lib/standardizable.js）
   // 硬否决阈值：低于任一即判定「明确不可标准化」
   standardizable_min_steps: z.number().int().min(1).default(2),
   standardizable_min_distinct_tools: z.number().int().min(1).default(2),
@@ -266,7 +262,7 @@ export const ConfigSchema = z.object({
   phase2_min_success_improvement: z.number().default(0.1),
   phase3_min_harm_increment: z.number().default(0.5),
 
-  // ── Sprint 15 T1/T3/T4：评估层运行参数（设计稿 §7.3）────────────────────
+  // Sprint 15 T1/T3/T4：评估层运行参数（设计稿 §7.3）
   // Q2 拍板：E0（无可执行物 / 沙箱证据不足）也放行，provisional 标记留给
   // Sprint 16 观察期；phase3_evidence_gate 恒 'E0'（未来收紧改配置即可）
   phase3_evidence_gate: z.enum(['E0', 'E1']).default('E0'),
@@ -276,7 +272,7 @@ export const ConfigSchema = z.object({
   max_eval_attempts: z.number().int().min(1).default(3),
   // staging 终态后 TTL 清理天数（设计稿 §5.1：7 天）
   staging_ttl_days: z.number().int().min(1).default(7),
-  // ── skills_root 孤儿清理（2026-09-21 新增，见 release-manager.sweepSkillOrphans）──
+  // skills_root 孤儿清理（2026-09-21 新增，见 release-manager.sweepSkillOrphans）
   // 背景：发布失败时 catch 只把 `.<name>.tmp-<ts>` **改名**成 `...failed-<ts2>`，
   // **从不删除**；而宿主技能发现只跳过 `.system`，这些目录会被当成技能 → 污染技能目录。
   // 出厂即开（K51：自进化新能力默认开 + 可一键关）。
@@ -292,7 +288,7 @@ export const ConfigSchema = z.object({
   observation_period_days: z.number().int().min(1).default(14),
   rollback_threshold: z.number().min(0).max(1).default(0.2),
 
-  // ── Sprint 16 发布层（设计稿 §5；2026-09-09 老板拍板 3 项）──────────────
+  // Sprint 16 发布层（设计稿 §5；2026-09-09 老板拍板 3 项）
   // 门 1 总开关（独立于 auto_create_enabled）
   release_enabled: z.boolean().default(true),
   // 2026-10-23（提案 2f7c834c C2）：证据级别门。
@@ -359,7 +355,7 @@ export const ConfigSchema = z.object({
   ),
   aggregate_window_hours: z.number().int().min(1).default(24),
 
-  // ── Phase 1 数据源切换（2026-09-17 分治架构设计 §4 Pipe A）──────────────
+  // Phase 1 数据源切换（2026-09-17 分治架构设计 §4 Pipe A）
   // 背景：tool_stats.jsonl 是会话日志的二级派生物，靠 04:30 backfill 回填；
   // 回填一挂 → unmatched 丢弃 → 静默漏检。会话日志本身已含 turn/step/args，
   // 直读可彻底消除这条隐式时序依赖（静默漏检头号来源）。
@@ -371,7 +367,7 @@ export const ConfigSchema = z.object({
   ),
   session_source: z.enum(['session', 'tool_stats', 'both']).default('session'),
 
-  // ── Phase 2：本地语义窗口（2026-09-17 分治架构设计 §5.2）────────────────
+  // Phase 2：本地语义窗口（2026-09-17 分治架构设计 §5.2）
   // 提案层拿 pattern 的 sampleAnchor 回查会话日志，用「本地文本窗口」填
   // `## 为什么` / `## 避坑` 两段——零 LLM 调用，不依赖 dream 的通路
   // （dream 的 Deep/LLM 通路至今 promoted=0，未证实，不能押注）。
@@ -382,7 +378,7 @@ export const ConfigSchema = z.object({
   // 喂给提案器的窗口文本总字符上限（防单个大会话把草稿撑爆）
   semantic_window_max_chars: z.number().int().min(200).default(4000),
 
-  // ── LLM 接入（2026-09-18 LLM 接入 autocreate 方案 §6）─────────────────
+  // LLM 接入（2026-09-18 LLM 接入 autocreate 方案 §6）
   // 两个接入点：判定闸门（要不要固化）+ 提案生成（怎么写）。**默认全 off
   // ⟹ 合入即零行为变化**——off 时 judgeViaLLM 根本不被调用（不是调了再忽略）。
   //
@@ -420,7 +416,7 @@ export const ConfigSchema = z.object({
   // 提案生成是否要求判定先通过（默认 true：判定说不要，就不浪费一次撰写）
   llm_authoring_requires_judge: z.boolean().default(true),
 
-  // ── 跨会话聚合（2026-09-17 提案 d5124051；老板拍板走完整 preflight）────
+  // 跨会话聚合（2026-09-17 提案 d5124051；老板拍板走完整 preflight）
   // 背景：原实现 key = (sessionId, turn)，跨会话重复的工作流被切成 N 份
   // x1，min_occurrence_count 几乎跨不过去。13.5 天 / 9088 条数据回放：
   //   session+turn: 11 个跨门槛模式；跨会话: 21 个（+91%）。
@@ -435,7 +431,7 @@ export const ConfigSchema = z.object({
   cross_session_idle_ms: z.number().int().min(1000).default(30_000),
   cross_session_max_sessions_per_task: z.number().int().min(1).default(20),
 
-  // ── 模型归属标注（2026-10-03；lib/model-scope.js）───────────────────────
+  // 模型归属标注（2026-10-03；lib/model-scope.js）
   // 目的：让每条技能都能回答「这段经验是在哪个模型上积累的、在别的模型上
   // 有什么风险」。**只标注不拦截**（K51：本族无 blocker，见 model-scope.js
   // 文件头「边界」——v3 会话与 tool-stats 源取不到模型，升级成门会全量拒收）。
@@ -497,7 +493,7 @@ export const RUNTIME_CONFIG_KEYS = Object.freeze([
   'llm_authoring_requires_judge',
 ]);
 
-// ── D4：数据来源黑名单（三处副本之一）─────────────────────────────────────
+// D4：数据来源黑名单（三处副本之一）
 //
 // Sprint14 §2.1 D2：curriculum 的挑战执行是「同一类任务反复练」，天然命中
 // 本插件的「工具序列全等 + 累计 ≥3 次」判定。不过滤的话 Sprint 14 结束后
@@ -538,8 +534,7 @@ export function isExcludedRecord(record) {
   return false;
 }
 
-// ── 自我评估禁止（设计稿 §9.4）───────────────────────────────────────────
-
+// 自我评估禁止（设计稿 §9.4）
 const SELF_REF_RE = /autocreate|auto-create|自动创建|skill-autocreate/i;
 
 /** 技能草稿名/描述命中自我指涉关键词 → true（不得生成候选，防递归自改） */

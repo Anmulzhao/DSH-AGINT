@@ -132,7 +132,6 @@ test('collectSubscriptions：同契约回归（旧出口不能因本批改动退
   assert.equal(collectSubscriptions({ get: () => { throw new Error('x'); } }).state, 'error');
 });
 
-// ── collectDeliveryHistory（方案 A：全历史跨重启口径，2026-10-05）──────────
 const okHist = {
   generatedAt: '2026-10-05T14:00:00.000Z',
   scope: 'events-table',

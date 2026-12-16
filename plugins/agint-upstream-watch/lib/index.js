@@ -162,7 +162,7 @@ function apply(ctx, config) {
       meta = got.meta;
     }
 
-    // ── 段 1：事实（永不失败，除非代码坏） ──
+    // 段 1：事实（永不失败，除非代码坏）
     // ⛔ 扫描根不能用 `process.cwd()` 兜底：插件跑在 dsh 进程里，cwd 常是人的家目录，
     //    扫不到 plugins/ 就得到空依赖面 ⇒ 每个版本都判「无包受影响」，一次静默假绿。
     const agintRoot = resolveAgintRoot();
@@ -205,7 +205,7 @@ function apply(ctx, config) {
       console.warn(`[${name}] releases.put failed: ${e?.message ?? e}`);
     }
 
-    // ── 段 2：结论（可失败） ──
+    // 段 2：结论（可失败）
     let llmStatus = 'not-needed';
     let llmReason = null;
     let verdictObj = null;
@@ -233,7 +233,7 @@ function apply(ctx, config) {
       }
     }
 
-    // ── 产提案（只有拿到结论才产；且一律不可自动执行） ──
+    // 产提案（只有拿到结论才产；且一律不可自动执行）
     const proposalIds = [];
     if (llmStatus === 'judged' && cfg.autoPropose && verdictObj?.proposals?.length) {
       const evolve = getEvolve();
@@ -325,7 +325,7 @@ function apply(ctx, config) {
     return { ok: true, digest: rec, via };
   }
 
-  // ── v0.3 判读质量仪器：升级发生后回填对拍 ──
+  // v0.3 判读质量仪器：升级发生后回填对拍
   /**
    * 扫一遍：哪些已判读版本「已经真的装上了」，给它们各做一次对拍并落 outcomes。
    *
@@ -481,7 +481,7 @@ function apply(ctx, config) {
           updatedAt: r.updatedAt,
         }));
 
-      // ── 落后情况 ──
+      // 落后情况
       // 「落后几个 release」不能用 digests 条数糊出来（判读是按需的，不是每个版本都判过）。
       // 口径：本机版本 vs 上游最新 tag，用与判读同一套版本语义比一次。
       const installed = readInstalledDshVersion();
@@ -517,7 +517,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ── 订阅上游发行信号 ──
+  // 订阅上游发行信号
   void ready.then(async (d) => {
     if (disposed || !d) return;
 
@@ -574,7 +574,7 @@ function apply(ctx, config) {
     }
   });
 
-  // ── Service ──
+  // Service
   ctx.provide('agint.upstreamWatch', {
     status,
     digest,
@@ -595,7 +595,7 @@ function apply(ctx, config) {
     backfill: (opts = {}) => backfillOutcomes({ force: opts.force === true }),
   });
 
-  // ── 工具 ──
+  // 工具
   registerTools(ctx, {
     status,
     digest,

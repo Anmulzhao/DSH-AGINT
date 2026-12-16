@@ -42,8 +42,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..');
 const INVENTORY = join(REPO_ROOT, 'eval', 'scenarios', 'inventory.json');
 
-// ── 1. 根因类是封闭集 ────────────────────────────────────────────────
-
+// 1. 根因类是封闭集
 test('根因类恰好 5 个且不含占位值（2026-10-20 加入 EXPECTED_RED）', () => {
   assert.deepEqual(
     [...FAIL_CATEGORIES],
@@ -128,8 +127,7 @@ test('⛔ 负控状态未知（null / UNKNOWN）⇒ NOT_ATTRIBUTED', () => {
   }
 });
 
-// ── 2. 权威读数：不硬编码 ─────────────────────────────────────────────
-
+// 2. 权威读数：不硬编码
 test('readDefaultJobIds 取到真实 job 数（不是脚本里写死的数）', async () => {
   const { ids, count } = await readDefaultJobIds();
   assert.equal(ids.length, count);
@@ -153,8 +151,7 @@ test('readPolicyWeightsAndThresholds 能取到权重与阈值（阈值读不到�
   assert.ok(thresholds === null || (thresholds.autoDeploy > 0 && thresholds.pendingReview > 0));
 });
 
-// ── 3. 探针：断言漂移 ─────────────────────────────────────────────────
-
+// 3. 探针：断言漂移
 test('defaultJobs 探针：场景漏列新 job ⇒ ASSERT_DRIFT + 列出漏了谁', () => {
   const unit = { expected: [{ expectedIds: ['a', 'b'] }] };
   const live = { ids: ['a', 'b', 'c', 'd'], count: 4 };
@@ -207,8 +204,7 @@ test('statsLimits 探针：完全一致 ⇒ NOT_ATTRIBUTED', () => {
   assert.equal(r.category, 'NOT_ATTRIBUTED');
 });
 
-// ── 4. 探针：policy 决策漂移 ──────────────────────────────────────────
-
+// 4. 探针：policy 决策漂移
 test('policyDecision 探针：按权威权重实算，与场景期望不符 ⇒ ASSERT_DRIFT', () => {
   const unit = {
     input: [{
@@ -266,8 +262,7 @@ test('policyDecision 探针：den=0（无有效维度）⇒ NOT_ATTRIBUTED', () 
   assert.equal(r.category, 'NOT_ATTRIBUTED');
 });
 
-// ── 5. 探针：HARNESS_GAP vs REAL_DEFECT 的分界 ────────────────────────
-
+// 5. 探针：HARNESS_GAP vs REAL_DEFECT 的分界
 test('tableFull 探针：fake table 缺 size ⇒ HARNESS_GAP（不是 REAL_DEFECT）', () => {
   const unit = { input: [{ args: { annotationsCount: 200, failurePatternCount: 20 } }], expected: [{ kind: 'throws' }] };
   const r = attributeThrowsOnTableFull(unit, { ANNOTATIONS: 200 }, { found: true, hasSize: false, hasEntries: true });
@@ -299,8 +294,7 @@ test('tableFull 探针：cold-start 会先拦时要把守门顺序印出来', ()
   assert.match(r.evidence.join('\n'), /cold-start\(failure_pattern<10\)/);
 });
 
-// ── 6. 探针：前提被推翻的断言 ─────────────────────────────────────────
-
+// 6. 探针：前提被推翻的断言
 test('umbrellaKey 探针：伞键已补上 ⇒ ASSERT_DRIFT，且不许建议删断言', () => {
   const unit = { expected: [{ expectedKeys: ['publishDoesNotUseUmbrellaKey=true'] }] };
   const r = attributeUmbrellaKeyProbe(unit, { hasUmbrellaProvide: true, umbrellaProvidesPublish: true });
@@ -321,8 +315,7 @@ test('umbrellaKey 探针：场景不含该断言 ⇒ NOT_ATTRIBUTED', () => {
   assert.equal(r.category, 'NOT_ATTRIBUTED');
 });
 
-// ── 7. 端到端：真实 inventory ────────────────────────────────────────
-
+// 7. 端到端：真实 inventory
 test('真实 inventory：6 个 FAIL 全部归因到类，覆盖率 100% ≥ 80%', async () => {
   const inv = JSON.parse(readFileSync(INVENTORY, 'utf8'));
   const fails = inv.units.filter((u) => u.lastKnownStatus === 'FAIL');
@@ -398,8 +391,7 @@ test('⛔ 分母口径变更必须在渲染里显式声明（防止「数字突�
   assert.match(md, /不是归因能力提升/, '⛔ 必须明写「不是因为能力提升」');
 });
 
-// ── 8. 渲染纪律 ─────────────────────────────────────────────────────
-
+// 8. 渲染纪律
 test('渲染：4 个根因类都要印出来（哪怕计数为 0）', async () => {
   const inv = JSON.parse(readFileSync(INVENTORY, 'utf8'));
   const md = renderAttribution(await attributeAll({ units: inv.units }));

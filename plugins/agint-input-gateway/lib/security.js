@@ -17,7 +17,6 @@
  *   强制步骤（不依赖下游自觉），命中附加审计信息，防"注入进记忆"。
  */
 
-// ── 规则集 ────────────────────────────────────────────────────────────────
 // 每条规则 = 正则 + 标签。正则覆盖中英文常见注入模式。
 // 注意：这些正则只匹配"指令控制转移"的文本模式，不是普通闲聊。
 
@@ -83,7 +82,6 @@ export function checkExternalText(text) {
   return { verdict: matches.length > 0 ? 'flagged' : 'clean', matches };
 }
 
-// ── payload → 文本（浅递归收集 string 值，截断防止超大 payload）───────────
 const MAX_SCAN_BYTES = 16 * 1024;
 
 function collectStrings(value, out, budget) {

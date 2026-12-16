@@ -111,7 +111,7 @@ function apply(ctx, config) {
     if (effectiveConfig().debug_mode) console.log(`[${name}] ${msg}`);
   };
 
-  // ── 事件发布（软依赖 event-bus，降级不抛；与 skill-autocreate 同策略）────
+  // 事件发布（软依赖 event-bus，降级不抛；与 skill-autocreate 同策略）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -124,7 +124,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 持久化回调（供 manager/registry 写表；表名 → pack 映射）─────────────
+  // 持久化回调（供 manager/registry 写表；表名 → pack 映射）
   const PACKERS = {
     provider_config: packProviderConfig,
     activation_log: packActivationLog,
@@ -158,8 +158,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 组装 registry / builtin / manager ──────────────────────────────────
-
+  // 组装 registry / builtin / manager
   const registry = new ProviderRegistry({ debug });
 
   const builtin = new BuiltinProvider({
@@ -186,8 +185,7 @@ function apply(ctx, config) {
     tools: ctx.tools ?? null,
   });
 
-  // ── Service 出口（设计稿 §5.3）─────────────────────────────────────────
-
+  // Service 出口（设计稿 §5.3）
   /** 列出所有已注册 provider 及其可用性快照 */
   async function listProviders() {
     const list = registry.describe();
@@ -399,8 +397,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── 对话循环入口（§3.1 [5]）：供 preset / dsh 集成层调用 ────────────────
-
+  // 对话循环入口（§3.1 [5]）：供 preset / dsh 集成层调用
   /** 每轮开始：琐碎过滤 + 召回（§3.1 [5]） */
   async function beginTurn(query, opts = {}) {
     return manager.beginTurn(query, opts);
@@ -555,7 +552,7 @@ function apply(ctx, config) {
     };
   };
 
-  // ── 启动激活（§3.1 [2]-[4]）────────────────────────────────────────────
+  // 启动激活（§3.1 [2]-[4]）
   // 不在 apply 同步段 await：cordis fiber 不允许阻塞挂载。域就绪后再激活，
   // 失败已在 manager 内部降级到 builtin（不抛）。
   void ready.then(() => {

@@ -63,7 +63,6 @@ const factsOf = (over = {}) => ({
   ...over,
 });
 
-// ── 1. 预测清单 ──
 test('buildPrediction 只收有使用面的包，并留下符号名', () => {
   const p = buildPrediction(factsOf());
   assert.equal(p.packages.length, 2);
@@ -82,7 +81,6 @@ test('buildPrediction 对空 facts 不炸（阴性对照）', () => {
   assert.equal(p.targetVersion, null);
 });
 
-// ── 2. 回填时机 ──
 test('findBackfillTargets 只在「已装版本精确等于该判读目标」时命中', () => {
   const digests = [
     { tag: 'dsh-v0.2.2-alpha.2', targetVersion: '0.2.2-alpha.2' },
@@ -98,7 +96,6 @@ test('findBackfillTargets 只在「已装版本精确等于该判读目标」时
   assert.equal(findBackfillTargets('0.2.2-alpha.2', digests, new Set(['dsh-v0.2.2-alpha.2'])).length, 0);
 });
 
-// ── 3. 对拍四分支 ──
 test('漏报：当时判 additive，升级后 AGINT 用到的符号没了', () => {
   const inst = fakeInstall({
     pkgs: {
@@ -168,7 +165,6 @@ test('成立：当时判 elsewhere，升级后符号都在（阴性对照的另�
   } finally { inst.cleanup(); }
 });
 
-// ── 4. 不下结论的三种情形 ──
 test('版本不匹配 ⇒ unknown，不当成「预测正确」', () => {
   const inst = fakeInstall({ pkgs: { '@deepseek-ai/dsh-tools': { dts: 'export declare function defineTool(): void;' } } });
   try {
@@ -224,7 +220,6 @@ test('只有动态 import（~dynamic）⇒ 不可判，不硬凑', () => {
   } finally { inst.cleanup(); }
 });
 
-// ── 5. 汇总口径 ──
 test('summarizeCalibration：两个比率都用「包」做分母，且分开给', () => {
   const s = summarizeCalibration({
     digests: [{ tag: 'a' }, { tag: 'b' }, { tag: 'c' }],
@@ -251,7 +246,6 @@ test('零样本 ⇒ 比率为 null，state=pending/empty（阴性对照：不是
   assert.equal(pending.pending, 1);
 });
 
-// ── 6. 交给 quality-eval 的形态 ──
 test('calibrationForQuality 无样本时明说 insufficient，不给分', () => {
   const q = calibrationForQuality(summarizeCalibration({}));
   assert.equal(q.available, false);
@@ -270,7 +264,6 @@ test('calibrationForQuality 有漏报时出 warn（漏报比误报严重）', ()
   assert.match(warn.message, /漏报/);
 });
 
-// ── 7. 扫描根解析（防「依赖面恒为空」的静默假绿）──
 test('resolveAgintRoot 优先 AGINT_REPO_ROOT，且校验是真根', () => {
   // 正例必须用**本机真实存在**的仓库根：写死 /home/kylin/… 在别的机器上不可达，
   // isRoot 校验会否掉 env，直接回落 self-path（本机实测 'self-path' !== 'env'）。

@@ -26,8 +26,6 @@ import {
   SAMPLE_MAX,
 } from '../lib/cluster-aggregator.js';
 
-// ── helpers ──────────────────────────────────────────────────────────────
-
 /**
  * mock evolution.queryFailures：按 substring 反查固定 fixture 表。
  * 入参 query 命中 fixture.pattern（lowercase substring）。
@@ -54,15 +52,11 @@ const FIXTURE_TOOLGAP_5 = [
   { id: 'f-5', pattern: 'tool unavailable: gamma_tool', evidence: '' },
 ];
 
-// ── Case 1: 空 failurePatterns → 返回 [] ────────────────────────────────
-
 test('空 failurePatterns → []', async () => {
   const evo = makeMockEvolution([]);
   const r = await aggregateClusters({ failurePatterns: [], evolution: evo });
   assert.deepEqual(r, []);
 });
-
-// ── Case 2: failurePatterns 给出 → 按 substring 聚类成功 ─────────────────
 
 test('failurePatterns 给出 → substring 聚类成功', async () => {
   const evo = makeMockEvolution(FIXTURE_TOOLGAP_5);
@@ -76,8 +70,6 @@ test('failurePatterns 给出 → substring 聚类成功', async () => {
   }
 });
 
-// ── Case 3: 5 条 failure_pattern 同 substring 命中 → count=5 ──────────────
-
 test('5 条 failure_pattern 同 substring 命中 → count=5', async () => {
   const evo = makeMockEvolution(FIXTURE_TOOLGAP_5);
   const r = await aggregateClusters({ failurePatterns: FIXTURE_TOOLGAP_5, evolution: evo });
@@ -87,8 +79,6 @@ test('5 条 failure_pattern 同 substring 命中 → count=5', async () => {
   assert.equal(toolCluster.count, 5, '5 条 fixture 全命中 tool substring → count=5');
   assert.equal(toolCluster.sampleFailureIds.length, 5);
 });
-
-// ── Case 4: 截断到 maxClusters=2 ────────────────────────────────────────
 
 test('截断 maxClusters=2', async () => {
   // 准备 5 个不同 substring 的 fixture
@@ -103,8 +93,6 @@ test('截断 maxClusters=2', async () => {
   const r = await aggregateClusters({ failurePatterns: fixture, evolution: evo, maxClusters: 2 });
   assert.ok(r.length <= 2, `截断到 maxClusters=2 → ${r.length} ≤ 2`);
 });
-
-// ── Case 5: 去重（两个 substring 命中同一组 → 合并成 1 cluster）──────────
 
 test('去重合并：两个 substring 命中同一组 → 1 cluster', async () => {
   // 3 条 fixture，所有都包含 "alpha" 和 "beta" 两个 ≥3 字符 token
@@ -125,8 +113,6 @@ test('去重合并：两个 substring 命中同一组 → 1 cluster', async () =
   assert.deepEqual(r[0].sampleFailureIds, ['a', 'b', 'c']);
 });
 
-// ── Case 6: pattern 字段 <3 字符不作为 substring 候选 ─────────────────────
-
 test('pattern <3 字符 token 不作 substring 候选', async () => {
   // "ab" 和 "or" 长度 < 3 → 不应成为 cluster.pattern
   const fixture = [
@@ -144,8 +130,6 @@ test('pattern <3 字符 token 不作 substring 候选', async () => {
   assert.equal(r.some((c) => c.pattern === 'or'), false);
 });
 
-// ── Case 7: sampleFailureIds ≤ 5 ────────────────────────────────────────
-
 test('sampleFailureIds ≤ SAMPLE_MAX (5)', async () => {
   // 10 条 fixture 全命中 "pattern" substring → sampleFailureIds 应截断到 5
   const fixture = new Array(10).fill(0).map((_, i) => ({
@@ -161,16 +145,12 @@ test('sampleFailureIds ≤ SAMPLE_MAX (5)', async () => {
   assert.equal(merged.sampleFailureIds.length, SAMPLE_MAX, `sampleFailureIds 截断到 ${SAMPLE_MAX}`);
 });
 
-// ── Case 8: 空 evolution queryFailures 结果 → [] ─────────────────────────
-
 test('空 evolution（queryFailures 返回 []） → []', async () => {
   const evo = makeMockEvolution([]);  // queryFailures 永远返回 []
   const fixture = [{ id: 'a', pattern: 'something interesting' }];
   const r = await aggregateClusters({ failurePatterns: fixture, evolution: evo });
   assert.deepEqual(r, []);
 });
-
-// ── Case 9: tokenizeSubstrings 切词边界 ──────────────────────────────────
 
 test('tokenizeSubstrings: 空格 / 逗号 / 分号 / 中文逗号 都切', () => {
   assert.deepEqual(tokenizeSubstrings('tool not found'), ['tool', 'not', 'found']);
@@ -182,8 +162,6 @@ test('tokenizeSubstrings: 空格 / 逗号 / 分号 / 中文逗号 都切', () =>
   assert.deepEqual(tokenizeSubstrings(null), []);
 });
 
-// ── Case 10: sampleIds + idsKey 内部 helper 直接验 ────────────────────────
-
 test('sampleIds / idsKey 内部 helper', () => {
   // sampleIds: 去重 + 截断
   assert.deepEqual(sampleIds(['a', 'b', 'a', 'c']), ['a', 'b', 'c']);
@@ -194,8 +172,6 @@ test('sampleIds / idsKey 内部 helper', () => {
   assert.equal(idsKey(new Set(['a', 'b', 'c'])), idsKey(new Set(['c', 'a', 'b'])));
   assert.notEqual(idsKey(new Set(['a', 'b'])), idsKey(new Set(['a', 'b', 'c'])));
 });
-
-// ── Case 11: collectFailureIdsFromAnnotations ────────────────────────────
 
 test('collectFailureIdsFromAnnotations: 去重 failureId', async () => {
   // 构造一个 mock table（entries() 返回 [id, entry] 元组迭代器）
@@ -212,16 +188,12 @@ test('collectFailureIdsFromAnnotations: 去重 failureId', async () => {
   assert.deepEqual([...ids].sort(), ['f-1', 'f-2']);
 });
 
-// ── Case 12: evolution service 缺失抛错 ──────────────────────────────────
-
 test('evolution service 缺失 → throw', async () => {
   await assert.rejects(
     () => aggregateClusters({ failurePatterns: [{ id: 'a', pattern: 'b' }], evolution: null }),
     /evolution service.*不可用/,
   );
 });
-
-// ── Case 13: maxClusters 上限默认 = LIMITS.CLUSTERS=50 ─────────────────────
 
 test('默认 maxClusters = LIMITS.CLUSTERS = 50', async () => {
   // 即便不传 maxClusters，返回的 cluster 数组长度 ≤ 50

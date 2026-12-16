@@ -105,7 +105,7 @@ function apply(ctx, config) {
     if (effectiveConfig().debug_mode) console.log(`[${name}] ${msg}`);
   };
 
-  // ── 事件总线（软依赖，缺失降级为仅计数）────────────────────────────────
+  // 事件总线（软依赖，缺失降级为仅计数）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -144,8 +144,7 @@ function apply(ctx, config) {
     debug,
   });
 
-  // ── Service 出口（FROZEN 6 + 非 FROZEN 2，§4.1/§4.2）────────────────────
-
+  // Service 出口（FROZEN 6 + 非 FROZEN 2，§4.1/§4.2）
   async function checkpoint(input) {
     return engine.checkpoint(input ?? {});
   }
@@ -196,8 +195,7 @@ function apply(ctx, config) {
     config: configApi,
   });
 
-  // ── 挂载后异步初始化（不阻塞 cordis fiber）──────────────────────────────
-
+  // 挂载后异步初始化（不阻塞 cordis fiber）
   void ready.then(async () => {
     if (disposed) return;
     await loadPersistedConfig();
@@ -229,8 +227,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── B 档：session/event 过滤 compaction/*（唯一主战场）──────────────────
-
+  // B 档：session/event 过滤 compaction/*（唯一主战场）
   function wireBuiltinTier() {
     if (typeof ctx.on !== 'function') {
       console.warn(`[${name}] ctx.on 不可用，B 档未接线（C 档仍可用）`);
@@ -300,8 +297,7 @@ function apply(ctx, config) {
     try { await engine.bumpCounters(delta); } catch { /* ignore */ }
   }
 
-  // ── 事件总线订阅：P1-1 路径审计 + pending 回填（§5.1）────────────────────
-
+  // 事件总线订阅：P1-1 路径审计 + pending 回填（§5.1）
   function wireEventBusSubscriptions() {
     const subscribe = typeof ctx.get === 'function'
       ? ctx.get('agint.eventBus.subscribe')
@@ -393,8 +389,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── Q6：InsightProvider(apiVersion=2) 注册（不激活，shadow 观察档）───────
-
+  // Q6：InsightProvider(apiVersion=2) 注册（不激活，shadow 观察档）
   function wireProviderBridge() {
     const memoryProvider = typeof ctx.get === 'function' ? ctx.get('agint.memoryProvider') : null;
     if (!memoryProvider || typeof memoryProvider.registerProvider !== 'function') {
@@ -419,8 +414,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── §6.2 检索兜底：装饰 agint.memory.search（单次、单向、不回写）─────────
-
+  // §6.2 检索兜底：装饰 agint.memory.search（单次、单向、不回写）
   function wireFallback() {
     const memory = ctx['agint.memory'];
     if (!memory || typeof memory.search !== 'function') return;

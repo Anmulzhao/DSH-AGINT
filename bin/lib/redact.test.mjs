@@ -9,8 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generalizePaths, scanSensitive, scanSensitiveDeep, redactText, PATH_RULES, SENSITIVE_PATTERNS } from './redact.mjs';
 
-// ── D2 路径泛化 ─────────────────────────────────────────────────────────────
-
+// D2 路径泛化
 test('D2: Windows DSH_HOME 路径被泛化', () => {
   const r = generalizePaths('配置文件在 C:\\Users\\Administrator\\.dsh\\storages\\agint_evolution.json');
   assert.equal(r.count, 1);
@@ -73,8 +72,7 @@ test('D2: 多个路径全部泛化，计数正确', () => {
   assert.equal(r.count, 3, `三个路径都要泛化，applied=${JSON.stringify(r.applied)}`);
 });
 
-// ── D3 敏感扫描 ─────────────────────────────────────────────────────────────
-
+// D3 敏感扫描
 test('D3: AWS access key 命中', () => {
   const r = scanSensitive('key=AKIAIOSFODNN7EXAMPLE');
   assert.ok(r.sensitive);
@@ -158,8 +156,7 @@ test('D3: 非字符串输入不炸（number / null / 对象）', () => {
   }
 });
 
-// ── 深度扫描 ────────────────────────────────────────────────────────────────
-
+// 深度扫描
 test('深度扫描：对象树里的嵌套字符串能被扫到，且报出路径', () => {
   const rec = {
     id: 'x',
@@ -185,8 +182,7 @@ test('深度扫描：路径用点号 + 方括号，可直接定位到字段', ()
   assert.ok(r.paths.some((p) => p === 'a.b[0].c'), `paths=${JSON.stringify(r.paths)}`);
 });
 
-// ── 组合 ────────────────────────────────────────────────────────────────────
-
+// 组合
 test('redactText: 先泛化后扫描（顺序有意义）', () => {
   const r = redactText('凭据在 C:\\Users\\Bob\\.dsh\\x.json，邮箱 a@b.com');
   assert.ok(r.pathCount >= 1);
@@ -201,8 +197,7 @@ test('redactText: 干净文本两条计数都是 0', () => {
   assert.equal(r.sensitive, false);
 });
 
-// ── 表本身的纪律 ────────────────────────────────────────────────────────────
-
+// 表本身的纪律
 test('每条敏感规则都有 id 与 why（D5 报告要按 id 记账）', () => {
   for (const p of SENSITIVE_PATTERNS) {
     assert.equal(typeof p.id, 'string', '缺 id ⇒ 脱敏报告无法按规则记账');
@@ -223,7 +218,7 @@ test('所有敏感规则都带 g 标志（否则只命中第一处 = 漏报）',
   }
 });
 
-// ── ⭐ 回归钉：两个曾让规则「静默失效」的正则坑 ──────────────────────────────
+// ⭐ 回归钉：两个曾让规则「静默失效」的正则坑
 // 这两条不是形式化断言，是**具体 bug 的回归钉**。删掉它们等于允许 bug 回来。
 
 const WIN_FWD = 'C:/Users/Bob/.dsh/storages/x.json';

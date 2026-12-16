@@ -27,7 +27,6 @@ const inject = ['storageDomain', 'agint.qualitySandbox'];
 function apply(ctx, config = {}) {
     let disposed = false;
     const disposers = [];
-    // ── lifecycle hook：plugin dispose 时清理全部资源 ──
     ctx.effect(() => () => {
         disposed = true;
         for (const d of disposers) {
@@ -37,7 +36,6 @@ function apply(ctx, config = {}) {
             catch { /* 单个 dispose 失败不影响其它 */ }
         }
     });
-    // ── 解析路径 ──
     // 2026-10-21 边界修正（见 docs/capability-boundary.md §4 F6）：
     //   原先写 `ctx.get('dshHome')` 与 `ctx.get('profilesDir')` —— 这两个键
     //   **在 dsh 的服务面上不存在**（实测：全 306 个包 grep
@@ -61,7 +59,6 @@ function apply(ctx, config = {}) {
         // DSH_HOME 未设 → 退化为测试模式（paths 留空，orchestrator 不依赖路径也能跑契约校验）
         paths = null;
     }
-    // ── 构造 MountContext 适配层 ──
     const mountCtx = {
         dshHome: paths?.dshHome,
         getService: (n) => (typeof ctx.get === 'function' ? ctx.get(n) : null),
@@ -92,7 +89,6 @@ function apply(ctx, config = {}) {
         // runShell / requestRestart / awaitHmrSettle 由生产 dsh host 注入；
         // 骨架阶段留空，orchestrator 会因软依赖缺失走 fallback（如 sleep 1s）
     };
-    // ── 打开 storage domain ──
     const ready = ctx.storageDomain.open(spec).then((d) => {
         if (disposed) {
             try {
@@ -113,7 +109,6 @@ function apply(ctx, config = {}) {
         return null;
     });
     disposers.push(() => { void ready.then((d) => d?.close?.()).catch(() => { }); });
-    // ── 启动续接钩子（v0.7.0）：跨进程续接 4 态路径 ──
     // 旧 dsh 在 RESTART_REQUESTED 阶段触发重启后退出；新 dsh 在这里捡起未完成的 ticket 继续。
     // 普通启动（无 RESTART_REQUESTED ticket）时为 no-op；失败不阻断主流程。
     ready.then(async (d) => {
@@ -126,7 +121,6 @@ function apply(ctx, config = {}) {
             console.warn(`[agint-mount] resume-on-boot 失败：${e?.message ?? e}`);
         }
     });
-    // ── 注册 3 Service（mount 业务：request / status / rollback） ──
     ctx.provide('agint.mount.request', async (input) => mountRequest(mountCtx, input));
     ctx.provide('agint.mount.status', async (ticketId) => mountStatus(mountCtx, ticketId));
     ctx.provide('agint.mount.rollback', async (input) => mountRollback(mountCtx, input));

@@ -23,7 +23,6 @@ function buildEnv({ deps = null } = {}) {
 // 通用 propose() 软依赖 mock（happy 路径必须满足 #3 propose 的 annotate / report / queryFailures）
 const PROPOSE_DEPS = { diagnosis: { annotate: async () => [], report: async () => ({}) }, evolution: { queryFailures: async () => [] } };
 
-// ── attributionDriven ──
 test('attributionDriven happy PROMPT_DEFICIENCY + trajectory→ok:true+proposal 落库', async () => {
   const { services, tables } = buildEnv({ deps: { ...PROPOSE_DEPS, diagnosis: { ...PROPOSE_DEPS.diagnosis, annotate: async () => ({ rootCause: 'PROMPT_DEFICIENCY', evidence: 'agint-mutator 调用' }) } } });
   const out = await services['agint.mutator.attributionDriven']({ failureId: 'f-1', trajectory: { metadata: { targetPlugin: 'agint-mutator' } } });
@@ -62,7 +61,6 @@ test('attributionDriven degrade 缺 failureId→降级', async () => {
   assert.equal(out.ok, false); assert.equal(out.reason, 'root-cause-uncertain');
 });
 
-// ── dreamRandom ──
 test('dreamRandom happy seed=42→1-3 个 proposal+source=dream-random', async () => {
   const { services, tables } = buildEnv({ deps: { ...PROPOSE_DEPS, dream: { sweep: async () => ({}), status: async () => ({}) } } });
   const out = await services['agint.mutator.dreamRandom']({ seed: 42, context: 'agint-mutator meta' });
@@ -82,7 +80,6 @@ test('dreamRandom degrade 缺 seed→Date.now() 兜底仍出 proposal', async ()
   assert.equal(out.ok, true); assert.ok(out.proposals.length >= 1);
 });
 
-// ── evolutionReversed ──
 test('evolutionReversed happy failure_pattern category=integration→ok:true+TOOL_SYNTHESIS', async () => {
   const { services, tables } = buildEnv({ deps: { ...PROPOSE_DEPS, evolution: { ...PROPOSE_DEPS.evolution, queryFailures: async () => [{ id: 'fp-1', pattern: 'stubs 太长 TOOL_GAP', category: 'integration', evidence: 'in agint-diagnosis' }] } } });
   const out = await services['agint.mutator.evolutionReversed']({ patternSubstring: 'TOOL_GAP' });
@@ -116,7 +113,6 @@ test('evolutionReversed degrade 缺 patternSubstring→降级', async () => {
   assert.equal(out.ok, false); assert.ok(/缺 patternSubstring/.test(out.finding.message));
 });
 
-// ── 0 数据冒烟（设计稿 §二.4 末段验收） ──
 test('降级冒烟：3 条 Service 全 0 数据（所有软依赖 null）→ 全部 ok:false 不抛错，finding 落库', async () => {
   const { services, tables } = buildEnv({ deps: { diagnosis: null, dream: null, evolution: null } });
   const r1 = await services['agint.mutator.attributionDriven']({ failureId: 'f', trajectory: {} });
@@ -128,7 +124,6 @@ test('降级冒烟：3 条 Service 全 0 数据（所有软依赖 null）→ 全
   assert.equal(tables.findings.size, 3); assert.equal(tables.proposals.size, 0);
 });
 
-// ── 模块级 pure helpers 独立可测 ──
 test('_deriveTargetPlugin: 4 优先序覆盖', () => {
   assert.equal(plugin._deriveTargetPlugin({ metadata: { targetPlugin: 'agint-mutator' }, trajectory: 'agint-diagnosis' }), 'agint-mutator');
   assert.equal(plugin._deriveTargetPlugin({ targetPlugin: 'agint-mutator' }), 'agint-mutator');

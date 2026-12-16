@@ -314,7 +314,7 @@ test('dispose 取消挂起 timer 与订阅，之后不再触发', async () => {
   assert.equal(h.calls.length, 0);
 });
 
-// ── 2026-12-15：假失败回归（生产已累积 45 条 curator.run-failed，全部是误报）──
+// 2026-12-15：假失败回归（生产已累积 45 条 curator.run-failed，全部是误报）
 test('outcomeOf：runOne 无返回值 ⇒ 包装层必须自造 {ok}，不能恒判失败', () => {
   // runOne 的 finally 之后没有 return ⇒ 旧写法 `return runOne(job)` 恒 undefined。
   // 这条用例把「job 状态 → 桥返回值」的换算钉住，防止再退回直接透传。

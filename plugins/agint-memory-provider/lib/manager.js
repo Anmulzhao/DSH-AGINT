@@ -236,7 +236,7 @@ class MemoryManager {
     /** 最近一次激活结果，供 status 查询 */
     this.lastActivation = null;
 
-    // ── 阶段 2：运行时降级状态（§3.1 [6]，全内存态，重启还原）─────────────
+    // 阶段 2：运行时降级状态（§3.1 [6]，全内存态，重启还原）
     /** 降级态：null = 未降级；否则记被降级的 provider 名 */
     this.degradedProvider = null;
     /** 连续失败计数（成功一次即清零） */
@@ -255,8 +255,7 @@ class MemoryManager {
     this.unhealthyStreaks = {};
   }
 
-  // ── 内部工具 ───────────────────────────────────────────────────────────
-
+  // 内部工具
   cfg() {
     return this.configFn();
   }
@@ -273,8 +272,7 @@ class MemoryManager {
     return this.getActiveProviderName() === BUILTIN_PROVIDER;
   }
 
-  // ── 生命周期：initialize（§3.1 [4]）────────────────────────────────────
-
+  // 生命周期：initialize（§3.1 [4]）
   /**
    * 会话启动：激活配置指定的 provider（默认 builtin）。
    * 激活失败 → 降级到 builtin，不抛错（§9.1 L1：不中断对话）。
@@ -314,7 +312,7 @@ class MemoryManager {
     // 仅在调用方**显式**给出时采纳，undefined 表示「沿用当前会话」。
     if (opts.sessionId !== undefined) this.sessionId = opts.sessionId ?? null;
 
-    // ── builtin：始终可用（§9.1 L0）────────────────────────────────────
+    // builtin：始终可用（§9.1 L0）
     if (requested === BUILTIN_PROVIDER) {
       const t0 = Date.now();
       await this.builtin.initialize(sessionId, kwargs);
@@ -355,7 +353,7 @@ class MemoryManager {
       return { ...this.lastActivation };
     }
 
-    // ── 外部 provider：存在性 → 可用性 → initialize ─────────────────────
+    // 外部 provider：存在性 → 可用性 → initialize
     const provider = this.registry.get(requested);
     if (!provider) {
       return this.failActivation(requested, `provider '${requested}' 未注册`, sessionId, actor, reason);
@@ -485,8 +483,7 @@ class MemoryManager {
     return { ...result, previousProvider: previous };
   }
 
-  // ── 召回阶段（§3.1 [5]）────────────────────────────────────────────────
-
+  // 召回阶段（§3.1 [5]）
   /**
    * 每轮开始：onTurnStart → 琐碎过滤 → prefetch → recallStatus → 发事件。
    *
@@ -601,8 +598,7 @@ class MemoryManager {
     return this.lastRecall ? { ...this.lastRecall } : null;
   }
 
-  // ── 同步阶段（§3.1 [5]）────────────────────────────────────────────────
-
+  // 同步阶段（§3.1 [5]）
   /**
    * 每轮结束：非阻塞写入记忆（§3.1 [5]）。
    * 失败不抛（不影响对话），并计入运行时降级（阶段 2）。
@@ -639,8 +635,7 @@ class MemoryManager {
     }
   }
 
-  // ── pause / resume（内存态，重启还原）──────────────────────────────────
-
+  // pause / resume（内存态，重启还原）
   pause(actor = 'human') {
     this.paused = true;
     this.debug('[manager] PAUSED（跳过召回与同步）');
@@ -657,8 +652,7 @@ class MemoryManager {
     }).then(() => ({ ok: true, paused: false }));
   }
 
-  // ── 会话边界（§3.1 [7] / §5.1 hooks）───────────────────────────────────
-
+  // 会话边界（§3.1 [7] / §5.1 hooks）
   /** 会话切换：/resume, /branch, /reset, /new, compression（§5.1） */
   async onSessionSwitch(newSessionId, options = {}) {
     const provider = this.activeProvider ?? this.builtin;
@@ -697,8 +691,7 @@ class MemoryManager {
     return { ok: true, shutdownProvider: name };
   }
 
-  // ── 阶段 2：运行时降级（§3.1 [6] / §9.1 L1）────────────────────────────
-
+  // 阶段 2：运行时降级（§3.1 [6] / §9.1 L1）
   /**
    * 处理一次外部 provider 运行时失败。
    *
@@ -942,8 +935,7 @@ class MemoryManager {
     };
   }
 
-  // ── 阶段 2：pre_compress 检查点（§3.2 / §9.1 L5 fail-closed）───────────
-
+  // 阶段 2：pre_compress 检查点（§3.2 / §9.1 L5 fail-closed）
   /**
    * 压缩前检查点编排（§3.2）。
    *
@@ -1101,8 +1093,7 @@ class MemoryManager {
     });
   }
 
-  // ── 阶段 2：provider 工具暴露（§3.3）───────────────────────────────────
-
+  // 阶段 2：provider 工具暴露（§3.3）
   /**
    * 注册当前激活 provider 暴露的工具（§3.3 [1]-[2]）。
    *
@@ -1345,8 +1336,7 @@ class MemoryManager {
     return raw ?? null;
   }
 
-  // ── 阶段 2：连接测试（§5.3 testConnection）─────────────────────────────
-
+  // 阶段 2：连接测试（§5.3 testConnection）
   /**
    * 测试 provider 可用性（§5.3 / §6 memory_provider_test）。
    *
@@ -1417,8 +1407,7 @@ class MemoryManager {
     return out;
   }
 
-  // ── 阶段 3：定期健康检查（设计稿 §12.3）───────────────────────────────
-
+  // 阶段 3：定期健康检查（设计稿 §12.3）
   /**
    * 对所有已注册 provider 做一次健康检查，逐条落 `health_checks` 表（§4.7）。
    *
@@ -1594,8 +1583,7 @@ class MemoryManager {
     }).catch(() => {});
   }
 
-  // ── 后续 Sprint 接力：显式抛错，绝不静默（真实 > 讨好）─────────────────
-
+  // 后续 Sprint 接力：显式抛错，绝不静默（真实 > 讨好）
   notImplemented(stage, sprint = 'Sprint 17（设计稿 §12.3）') {
     throw new Error(
       `agint.memoryProvider: ${stage} 未实现（${sprint} 交付）；` +

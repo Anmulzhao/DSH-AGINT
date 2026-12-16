@@ -33,8 +33,6 @@ function pattern(opt = {}) {
 
 const llmV = (standardizable, confidence, rationale = 'r') => ({ standardizable, confidence, rationale });
 
-// ── ① 硬否决优先于 LLM ───────────────────────────────────────────────────
-
 test('硬否决优先：LLM 说 true，但空序列/元工具仍必须 false', () => {
   const cases = [
     { p: { toolSequence: [], paramSignature: {} }, want: VERDICT_REASONS.EMPTY_SEQUENCE },
@@ -69,8 +67,6 @@ test('hardVetoOf 与 judgeStandardizable 的硬否决同源（预筛不会与判
     }
   }
 });
-
-// ── ② shadow 档：只观测，不改结论 ────────────────────────────────────────
 
 test('shadow：LLM 说 false 但规则通过 → 结论仍是 true，分歧写进 signals.llmShadow', () => {
   const p = pattern();
@@ -115,8 +111,6 @@ test('shadow：一致时 agree=true（正样本，防「永远 agree=false」的
   assert.equal(shadowed.signals.llmShadow.agree, true);
 });
 
-// ── ③ LLM 缺失 → 回落轨道 B，行为逐字不变 ────────────────────────────────
-
 test('不传 llmVerdict 与传 null 的结果与引入本特性前完全一致', () => {
   const p = pattern();
   const plain = judgeStandardizable(p);
@@ -138,8 +132,6 @@ test('llmVerdict 形状非法（confidence 非数字 / standardizable 非布尔�
       `should fall back for ${JSON.stringify(bad)}`);
   }
 });
-
-// ── ④ primary：采用 LLM 判定，同一把尺 ──────────────────────────────────
 
 test('primary：LLM true → OK_LLM；LLM false → LLM_REJECT（route=llm）', () => {
   const p = pattern();
@@ -182,8 +174,6 @@ test('primary：阈值对两侧同尺 —— 同一个分数在两条轨道上�
   assert.ok(strongScore >= 0.6, `fixture 规则分 ${strongScore} 应过线`);
   assert.equal(judgeStandardizable(pattern(), { llmVerdict: llmV(true, strongScore) }).standardizable, true);
 });
-
-// ── ⑤ LLM 失败 = 需人工（无降级，K59）───────────────────────────────────
 
 test('llmFailed：直接判 null（需人工），⛔ 不回落轨道 B', () => {
   const failed = judgeStandardizable(pattern(), { llmFailed: 'llm verdict timeout (60000ms)' });

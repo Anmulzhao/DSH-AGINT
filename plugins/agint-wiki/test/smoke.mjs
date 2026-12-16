@@ -22,14 +22,12 @@ import { apply, Config, inject, name } from '../lib/index.js';
 
 console.log(`[smoke] module=${name} inject=${JSON.stringify(inject)}`);
 
-// ── 1. import ──
 assert.equal(name, 'agint-wiki', 'name must be "agint-wiki"');
 assert.deepEqual(inject, [], 'host service has no inject deps');
 assert.equal(typeof apply, 'function', 'apply must be a function');
 assert.equal(typeof Config.parse, 'function', 'Config must be a zod schema');
 console.log('[smoke] import ✓');
 
-// ── 2. apply ──
 const tmpRoot = await mkdtemp(join(tmpdir(), 'agint-wiki-smoke-'));
 console.log(`[smoke] tmp root = ${tmpRoot}`);
 
@@ -48,7 +46,6 @@ for (const fn of ['read', 'write', 'remove', 'list', 'search', 'lint']) {
 }
 console.log('[smoke] apply ✓ (provides=agint.wiki, methods=read/write/remove/list/search/lint)');
 
-// ── 3. round-trip + Windows path regression ──
 let pass = 0;
 let fail = 0;
 
@@ -89,7 +86,6 @@ assert.ok(hits.length >= 1, `search("hello") should hit`);
 assert.equal(hits[0].path, 'hello.md', 'top hit should be hello.md');
 console.log(`[smoke] search "hello" → ${hits[0].path}:${hits[0].line} ✓`);
 
-// ── 3b. lint: 「条目自相矛盾」 vs 「作者警告」 must be told apart ──
 // Positive sample: a ⚠️ line sitting in a correction/contradiction context
 //   (two mutually conflicting claims) → must be RED.
 // Negative sample: an author warning line that states no conflict at all —
@@ -149,7 +145,6 @@ console.log(
   `[smoke] lint: checked=${lintReport.checked} broken=${lintReport.brokenLinks.length} contradictions=${lintReport.contradictions.length} warnings=${lintReport.warnings.length} ✓`,
 );
 
-// ── 4. negative case: still rejects path-escape attempts ──
 let escapeBlocked = 0;
 for (const evil of ['../escape.md', '../../etc/passwd.md']) {
   try {
@@ -169,11 +164,9 @@ for (const evil of ['../escape.md', '../../etc/passwd.md']) {
 assert.equal(escapeBlocked, 2, 'must block both ../ and ../../ escape attempts');
 console.log('[smoke] path-escape negative tests ✓');
 
-// ── cleanup ──
 await rm(tmpRoot, { recursive: true, force: true });
 console.log(`[smoke] cleaned tmp root: ${tmpRoot}`);
 
-// ── summary ──
 const sep_ = sep; // platform native separator (used only for display)
 console.log(`[smoke] separator=${sep_} pass=${pass} fail=${fail} escape-blocked=${escapeBlocked}`);
 if (fail > 0) {

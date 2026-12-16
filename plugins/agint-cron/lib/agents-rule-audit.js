@@ -66,8 +66,7 @@ const HOST_SPECIFIC_POSIX = /^\/(?:home|Users|root|mnt|media|Volumes|opt\/(?:app
 const SEV_ORDER = { block: 0, warn: 1, info: 2 };
 export const DEFAULT_RULE_FILE = 'AGENTS.md';
 
-// ── 真源索引 ───────────────────────────────────────────────────────────────
-
+// 真源索引
 function readText(p) {
   try { return readFileSync(p, 'utf8'); } catch { return ''; }
 }
@@ -128,8 +127,7 @@ function buildContext(repoRoot, fileLabel) {
   };
 }
 
-// ── 规则抽取 ───────────────────────────────────────────────────────────────
-
+// 规则抽取
 const RULE_LINE = /^\s*(?:[-*+]\s+|\d+\.\s+|>\s*|\|)/;
 
 /**
@@ -183,7 +181,7 @@ function stripPunct(s) {
   return s.replace(/[，。；：、）】」』"'!?,;:)\]}]+$/g, '').replace(/^[（【「『"'([]+/g, '');
 }
 
-// ── 检查器 ─────────────────────────────────────────────────────────────────
+// 检查器
 // 约定：每个 checker 收到 (token, rule, ctx, out) 并把 finding push 进 out。
 // finding() 需要 ctx 只为标注「哪份文件第几行」，所以一路透传，不做全局态。
 
@@ -342,8 +340,7 @@ function categoryFor(check) {
   return 'correctness';
 }
 
-// ── 记忆证据（可选）────────────────────────────────────────────────────────
-
+// 记忆证据（可选）
 /** 记忆表在运行时存储域里；这里只读快照，读不到就明说，不猜路径 */
 export function defaultMemoryFile() {
   const home = process.env.AGINT_DATA_HOME || process.env.DSH_HOME || join(homedir(), '.dsh');
@@ -386,8 +383,7 @@ function checkMemoryEvidence(rules, ctx, out, memory) {
     `样例 ${sample}${misses.length > 8 ? ' …' : ''}`, ctx));
 }
 
-// ── 入口 ───────────────────────────────────────────────────────────────────
-
+// 入口
 /**
  * 审计入口（纯函数、只读）。
  * @param {{repoRoot: string, file?: string, memory?: boolean, memoryFile?: string}} opts

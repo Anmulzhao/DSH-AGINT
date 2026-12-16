@@ -54,7 +54,6 @@ export async function runSmoke(pluginPath) {
   }
   pass('plugin-exists', pluginPath);
 
-  // —— 技能(skill) 分支：纯 SKILL.md 目录，没有插件结构 ——
   // AGINT 的自动生成技能是 纯 SKILL.md（无 package.json / lib/index.js），
   // 旧 smoke 只认 plugin 契约（要求 lib/index.js + 导出 Config/apply/inject/name），
   // 会对技能天然失败 → 质量门 safety=0 → policy 否决 → 自动技能永远挂不上。

@@ -70,7 +70,7 @@ const DEFAULT_CONFIG = Object.freeze({
   // 工具名随服务端升级重同步（OV README 明说），故暴露可覆盖
   writeTool: 'mcp__openviking__write',
   searchTool: 'mcp__openviking__search',
-  // ── 提案 v1.2 §8.3 纳入的三个工具（2026-12-05）────────────────────────
+  // 提案 v1.2 §8.3 纳入的三个工具（2026-12-05）
   // 判据只有「运行时 tools.get(name) 存在与否」；版本范围与包号都不作判据（§8.5）。
   ruleTool: 'mcp__openviking__rule_search',
   skillTool: 'mcp__openviking__add_skill',
@@ -96,7 +96,7 @@ const DEFAULT_CONFIG = Object.freeze({
   toolNamePattern: 'viking|openviking',
 });
 
-// ── 计数器（内存级，status() 出口；重启清零，够用）────────────────────────
+// 计数器（内存级，status() 出口；重启清零，够用）
 function makeCounters() {
   return {
     attempted: 0, succeeded: 0, failed: 0, recalled: 0, retried: 0,
@@ -106,7 +106,7 @@ function makeCounters() {
   };
 }
 
-// ── topic payload → 记忆文本（自动沉淀策略，设计稿 §4）────────────────────
+// topic payload → 记忆文本（自动沉淀策略，设计稿 §4）
 // 返回 { scope, text, traceId } 或 null（不记）。
 function dreamSummary(payload) {
   const p = payload || {};
@@ -137,7 +137,7 @@ const TOPIC_SUMMARIZERS = {
   'diagnosis.completed': diagnosisSummary,
 };
 
-// ── 失败分类（1.0.1 下没有 HTTP status 可判）──────────────────────────────
+// 失败分类（1.0.1 下没有 HTTP status 可判）
 // MCP 工具失败由 dsh-mcp-client 抛 Error（isError 结果 → throw）。文本形态两类：
 //   ① 业务错误带大写码前缀：`INVALID_URI: Invalid URI: …` / `NOT_FOUND: …`（确定性）
 //   ② 参数校验：`Error executing tool write: 1 validation error for writeArguments`（确定性）
@@ -163,7 +163,7 @@ function errorCode(err) {
   return 'unknown';
 }
 
-// ── 投影 URI 与正文 ──────────────────────────────────────────────────────
+// 投影 URI 与正文
 // 幂等键 = scope + (traceId | sha256(text) 前 12 位)；日期只进文件名 ⇒ **同日内** replace
 // 幂等（跨天重投影会落第二份，边界见 README）。为什么不全用日期做目录：每天一个目录会
 // 按天膨胀，且与既有 ~/resources/dsh-agint/ 的平铺习惯不一致（存储规约 §6 是「主题在前、
@@ -209,7 +209,7 @@ function renderProjectionDoc({ scope, text, key, traceId, at }) {
   ].join('\n');
 }
 
-// ── MCP 工具返回值 → 文本 ────────────────────────────────────────────────
+// MCP 工具返回值 → 文本
 // 实测：write/search 的 outputSchema 是 {result:string} ⇒ dsh 侧 value 形如
 //   { content:[{type:'text',text}], structuredContent:{ result: '…', error?: {code,…} } }
 // read 这类没有 outputSchema 的工具则只有 content。
@@ -234,7 +234,7 @@ function valueError(value) {
   return { code: typeof e.code === 'string' ? e.code : 'unknown', message: typeof e.message === 'string' ? e.message : '' };
 }
 
-// ── 召回结果解析（XML 风格标签，不是 JSON）─────────────────────────────────
+// 召回结果解析（XML 风格标签，不是 JSON）
 // 实测 mode:'context' 返回形如：
 //   <memory uri="…" type="resources" score="0.98" detail="uri" />
 //   <memory uri="…" type="events" score="0.98" detail="full">\n# 标题\n正文…\n</memory>
@@ -288,7 +288,7 @@ function apply(ctx, config) {
     unsubscribers.length = 0;
   });
 
-  // ── 工具面取用：调用时取，绝不缓存（OV 工具表随服务端升级重同步）─────────
+  // 工具面取用：调用时取，绝不缓存（OV 工具表随服务端升级重同步）
   const toolsService = () => (typeof ctx.get === 'function' ? ctx.get('tools') : null);
 
   /** @returns {{def?: object, reason?: string}} */
@@ -334,7 +334,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 观测出口（软依赖 event-bus，降级不抛；与全仓消费方同策略）──────────
+  // 观测出口（软依赖 event-bus，降级不抛；与全仓消费方同策略）
   async function publishEvent(topic, payload) {
     const p = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
     if (typeof p !== 'function') return false;
@@ -389,7 +389,7 @@ function apply(ctx, config) {
     }
   }
 
-  // ── 核心：经验沉淀写入（§3.1）───────────────────────────────────────────
+  // 核心：经验沉淀写入（§3.1）
   async function remember(input) {
     counters.attempted += 1;
     const fail = async (reason, extra = {}) => {
@@ -452,7 +452,7 @@ function apply(ctx, config) {
     });
   }
 
-  // ── 策略侧召回（§3.2）：软失败是契约（R3）────────────────────────────────
+  // 策略侧召回（§3.2）：软失败是契约（R3）
   async function recall(query) {
     if (disposed) return { ok: false, reason: 'disposed' };
     if (!cfg.enabled) return { ok: false, reason: 'disabled' };
@@ -482,7 +482,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── 规则检索（提案 v1.2 §8.3）：静态体检升级为服务端口径 ────────────────
+  // 规则检索（提案 v1.2 §8.3）：静态体检升级为服务端口径
   // 用途：`bin/agents-rule-audit.mjs` 现在只读本地文件判 6 类；这里给出 OV 侧
   // 「按任务上下文取适用规则」的正式通道。
   // ⚠️ 返回的是**约束**不是证据：消费方必须逐条判 applies_when / exception 再采用。
@@ -508,7 +508,7 @@ function apply(ctx, config) {
     return { ok: true, digest: digest || null };
   }
 
-  // ── 技能包安装（提案 v1.2 §8.3）：add_skill 是 OV 上创建/替换技能的唯一入口 ──
+  // 技能包安装（提案 v1.2 §8.3）：add_skill 是 OV 上创建/替换技能的唯一入口
   // 为什么必须走它：用 write 往 skills/ 里写会让 abstract/overview/来源元数据一起失真。
   // 为什么只收 `data` 形态：`path` 形态返回的是「上传指令 + 一次 HTTP POST」，
   // 那等于自建传输，违反 R4。要装本地目录的调用方先自己读成 SKILL.md 文本再传进来。
@@ -547,7 +547,7 @@ function apply(ctx, config) {
     return { ok: true, digest: digest || null };
   }
 
-  // ── 凭据目录（提案 v1.2 §8.3「只读侧」）────────────────────────────────
+  // 凭据目录（提案 v1.2 §8.3「只读侧」）
   // privacy_tree 只返回引用与配置标志，**从不返回值**（工具自身承诺），
   // 所以可以放心透出给消费方做「这个 PAT 存没存」的判断。
   async function privacyTree(category) {
@@ -568,7 +568,7 @@ function apply(ctx, config) {
     return { ok: true, digest: digest || null };
   }
 
-  // ── 凭据解引用（默认拒绝）─────────────────────────────────────────────
+  // 凭据解引用（默认拒绝）
   // ⛔ 返回值是**明文**。开了这个口子，`agint.ovStrategy` 就成了凭据分发通道，
   //    R1 单缝也就名存实亡。所以默认 `allowPrivacyResolve:false` 直接拒。
   // ⛔ 拿到 value 的调用方：不得写日志、不得进事件载荷、不得回显到对话。
@@ -586,7 +586,7 @@ function apply(ctx, config) {
     return { ok: true, value: value || null };
   }
 
-  // ── 状态出口（§3.3）──────────────────────────────────────────────────────
+  // 状态出口（§3.3）
   function toolsAvailable() {
     const tools = toolsService();
     const has = (n) => {
@@ -623,7 +623,7 @@ function apply(ctx, config) {
     };
   }
 
-  // ── 总线自动沉淀（§4）：async 订阅（sync 配额 ≤3 属门禁边，本插件不占）──
+  // 总线自动沉淀（§4）：async 订阅（sync 配额 ≤3 属门禁边，本插件不占）
   // 2026-10-07 修：agint-ov-strategy 与 agint-event-bus 的 apply 顺序不保证 ——
   // bus 缺席时静默 return，订阅此后再也不会建立（实测梦 sweep 投影 0 触发）。
   // 对齐 R3「全软依赖，调用时取，不许缓存」：幂等 + 由 ensureLateAttach 反复补挂。

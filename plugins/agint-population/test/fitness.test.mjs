@@ -8,8 +8,6 @@ import * as schema from '../lib/schema.js';
 
 const BASELINE = { success_rate: 0.85, error_rate: 0.05, latency_p99: 5000, token_cost: 100 };
 
-// ── 6 维度归一化（含 gate 触发） ────────────────────────────────────────
-
 test('fitness: 6 维度归一化（baseline 健康）', () => {
   const r = fitness.evaluate({
     success_rate: 0.85, error_rate: 0.05, latency_p99: 5000,
@@ -81,8 +79,6 @@ test('fitness: user_satisfaction < 2.0 → gate 触发 fitness=0', () => {
   assert.equal(r.dimensions.gates.user_satisfaction, false);
 });
 
-// ── user_satisfaction 缺失 → 权重重分配 ────────────────────────────────
-
 test('fitness: user_satisfaction 缺失 → 权重从 success_rate + safety 重分配', () => {
   const r = fitness.evaluate({
     success_rate: 0.85, error_rate: 0.05, latency_p99: 5000,
@@ -98,8 +94,6 @@ test('fitness: user_satisfaction 缺失 → 权重从 success_rate + safety 重�
   // 缺失时 gate.user_satisfaction 应为 true（不阻断）
   assert.equal(r.dimensions.gates.user_satisfaction, true);
 });
-
-// ── HARM 4 维映射 ─────────────────────────────────────────────────────
 
 test('fitness: HARM 4 维映射（H/A/R/M）', () => {
   const r = fitness.evaluate({
@@ -141,8 +135,6 @@ test('fitness: HARM H 无 baseline 时使用默认 σ=0.3', () => {
   assert.ok(r.dimensions.harm.H >= 0 && r.dimensions.harm.H <= 1);
 });
 
-// ── safetyHardGateBreached 快速预检 ────────────────────────────────────
-
 test('safetyHardGateBreached: violations>0 → true', () => {
   assert.equal(fitness.safetyHardGateBreached({ safety_violations: 0 }), false);
   assert.equal(fitness.safetyHardGateBreached({ safety_violations: 1 }), true);
@@ -150,8 +142,6 @@ test('safetyHardGateBreached: violations>0 → true', () => {
   assert.equal(fitness.safetyHardGateBreached(null), false);
   assert.equal(fitness.safetyHardGateBreached({}), false);
 });
-
-// ── FROZEN FitnessDimensionsSchema 验证（evaluate 输出必须能 parse） ───
 
 test('fitness: evaluate 输出能通过 FitnessDimensionsSchema.parse', () => {
   const r = fitness.evaluate({

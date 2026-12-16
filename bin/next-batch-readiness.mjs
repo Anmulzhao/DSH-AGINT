@@ -51,11 +51,9 @@ export function buildReadiness({
 } = {}) {
   const sw = switchOn === null ? readSwitch(env) : switchOn === true;
 
-  // ── 冻结基准（B1 的 G2、C2 的真值都依赖它） ──────────────────────────────
   const baseline = verifyBaseline(setsDir);
   const frozen = baseline.usableFrozenLabels; // { value, reason, sampleSize }
 
-  // ── 判尺标注（B2） ───────────────────────────────────────────────────────
   const oracleOk = oracle && oracle.ok === true;
   // ⛔ oracleEvidence 的第二参数是 domainStatus（形如 { agint_aesthetic_oracle: { ok, reason } }）。
   //    漏传会让整组指标走 unavailable ⇒ 把「查过 N 周、0 标注」谎报成「没测过」，
@@ -67,7 +65,6 @@ export function buildReadiness({
   const overallWeeks = oracleMetrics ? oracleMetrics.annotatedOverallWeeks : noData('ORACLE_DOMAIN_UNAVAILABLE: 读不到 agint_aesthetic_oracle 存储域');
   const independentWeeks = oracleMetrics ? oracleMetrics.independentWeeks : noData('ORACLE_DOMAIN_UNAVAILABLE');
 
-  // ── B1：五闸实跑一次「候选处方」 ─────────────────────────────────────────
   // 用最有利的合法参数（目标白名单内、有可证伪预测、有撤销窗口、无人否决），
   // 只把外部锚定留成真实现状 ⇒ 若这样都拒，就不是参数没配好，而是真值确实缺。
   const candidateLabel = frozen.value === 0 ? 'UNSET' : (frozen.value === null ? null : EXTERNAL_AUTHORITIES[0]);
@@ -97,7 +94,6 @@ export function buildReadiness({
   }, '放宽的是「受控自动投递」，不是判定权；五闸默认拒绝且刻意不读任何分数字段。'
     + `开关环境变量 ${AUTONOMOUS_WRITE_SWITCH_ENV} 须为字面量 on 才可能放行。`);
 
-  // ── B2：判尺自标定的两个门槛 ─────────────────────────────────────────────
   const b2Blockers = [];
   if (verdictWeeks.value === null) b2Blockers.push(`ANNOTATION_UNKNOWN: ${verdictWeeks.reason}`);
   else if (verdictWeeks.value < FIT_GATES.thresholds) {
@@ -118,7 +114,6 @@ export function buildReadiness({
     weightsGate: overallWeeks.value === null ? noData(overallWeeks.reason) : ok(overallWeeks.value >= FIT_GATES.weights, overallWeeks.value),
   }, '0 标注是查过的真 0，不是「没测过」。并列最优多组时不得挑一个当答案。');
 
-  // ── C2：judge 通道的前置 ────────────────────────────────────────────────
   const c2Blockers = [
     'C1 仅重启到阶段 1（纯函数，不挂载不建域）；阶段 2/3 的 D1–D5 尚未拍板',
     '无外部冻结真值 ⇒ judge 没有可对照的金标，自评只能当假设生成器、不能当裁判',

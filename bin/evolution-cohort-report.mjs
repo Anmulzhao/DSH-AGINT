@@ -197,7 +197,7 @@ export function summarize(events, { gapSec = DEFAULT_EPISODE_GAP_SEC, sinceTs = 
     ? { value: num / den, num, den, pct: Number(((num / den) * 100).toFixed(1)) }
     : { value: null, num: 0, den: 0, reason: 'NO_SAMPLES' });
 
-  // ── 按 ISO 周（UTC）──────────────────────────────────────────────────
+  // 按 ISO 周（UTC）
   const weekMap = new Map();
   for (const t of ticks) {
     const key = isoWeekKey(t.ts);
@@ -238,7 +238,7 @@ export function summarize(events, { gapSec = DEFAULT_EPISODE_GAP_SEC, sinceTs = 
     if (!w.missing && w.ok > 0) { run += 1; longestRun = Math.max(longestRun, run); } else { run = 0; }
   }
 
-  // ── L2 提案漏斗（按 proposalId 配对）────────────────────────────────
+  // L2 提案漏斗（按 proposalId 配对）
   const ids = (topic) => inWindow
     .filter((e) => e.topic === topic)
     .map((e) => e.payload?.proposalId)

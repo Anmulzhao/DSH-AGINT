@@ -25,8 +25,6 @@ import {
   anchorRejectionMessage,
 } from '../lib/anchor-gate.js';
 
-// ── 抽取：与 driver extractRepoPaths 同宽 ──────────────────────────────
-
 test('抽取①：整段反引号就是一个路径', () => {
   assert.deepEqual(
     extractAnchorPaths('修 `plugins/agint-cron/lib/jobs.js` 的 schema'),
@@ -79,8 +77,6 @@ test('抽取：路径可带行号后缀', () => {
   );
 });
 
-// ── 归一化：与 driver normalizeRepoPath 同口径 ─────────────────────────
-
 test('归一化：四类部署位壳都能剥回仓库相对路径', () => {
   assert.equal(
     normalizeAnchorPath('~/.dsh/.agint-bundle/plugins/agint-evolve/lib/index.js:793'),
@@ -105,8 +101,6 @@ test('归一化：剥完还不认识就原样返回（不猜）', () => {
   assert.equal(normalizeAnchorPath(''), '');
 });
 
-// ── 弱门：无 IO，拦住「正文一条路径都没写」────────────────────────────
-
 test('弱门：正文没写任何路径 ⇒ 拒（生产 11 条就是这一类）', () => {
   const v = checkAnchor({
     title: '修 agint-rules 工具 schema',
@@ -130,8 +124,6 @@ test('弱门：仓库清单是空数组也当「拿不到」（不是「仓库�
   assert.equal(v.ok, true, '空清单不能等价于「一条都不存在」');
   assert.equal(v.level, 'weak');
 });
-
-// ── 强门：有仓库清单 ──────────────────────────────────────────────────
 
 const REPO = [
   'plugins/agint-cron/lib/jobs.js',
@@ -171,8 +163,6 @@ test('强门：新建资产意图 ⇒ 豁免（新建类提案的路径本来就
   assert.ok(v.newAsset.length > 0);
 });
 
-// ── 后缀兜底：歧义不猜 ────────────────────────────────────────────────
-
 test('后缀兜底：多个候选 ⇒ null（改错文件比不改更糟）', () => {
   assert.equal(
     matchAnchorFile(['lib/index.js'], ['plugins/a/lib/index.js', 'plugins/b/lib/index.js']),
@@ -191,16 +181,12 @@ test('后缀兜底：单段路径太泛，不参与（`index.js` 能匹配半个
   assert.equal(matchAnchorFile(['index.js'], ['plugins/a/index.js']), null);
 });
 
-// ── 拒信：两条出路都写出来 ────────────────────────────────────────────
-
 test('拒信：同时给出「写路径」与「声明 manual」两条出路', () => {
   const v = checkAnchor({ body: '没有路径' }, null);
   const msg = anchorRejectionMessage(v);
   assert.match(msg, /仓库相对路径/);
   assert.match(msg, /execMode: "manual"/);
 });
-
-// ── 负向对照（K151）：门必须真的会拒 ─────────────────────────────────
 
 test('负控：把门判据换成「永远放行」时，上面那条拒的用例必须失败', () => {
   // 这条不测生产代码，测的是**测试本身有没有牙**：
@@ -210,8 +196,6 @@ test('负控：把门判据换成「永远放行」时，上面那条拒的用�
   assert.equal(typeof v.reason, 'string');
   assert.ok(v.reason.length > 0);
 });
-
-// ── 新建意图检测：与 driver scope.js 同形 ─────────────────────────────
 
 test('新建意图：四条信号都能命中', () => {
   assert.ok(detectNewAssetIntent('抽一份共用的判据出来').length > 0);

@@ -41,7 +41,7 @@ const SKILL_TOOL = 'mcp__openviking__add_skill';
 const PRIVACY_TOOL = 'mcp__openviking__privacy_tree';
 const RESOLVE_TOOL = 'mcp__openviking__privacy_resolve';
 
-// ── Mock 工具面：与 dsh 侧回调同形（execute(args, exec) → canonical value）──
+// Mock 工具面：与 dsh 侧回调同形（execute(args, exec) → canonical value）
 function okWrite(args) {
   return {
     content: [{ type: 'text', text: `Wrote ${args.content.length} bytes to ${args.uri} (mode=${args.mode}).` }],
@@ -120,7 +120,7 @@ function makeMockTools(handlers = {}) {
   };
 }
 
-// ── Mock host ctx：provides 表 + effect 捕获 + 可选服务 ─────────────────────
+// Mock host ctx：provides 表 + effect 捕获 + 可选服务
 function makeMockCtx({ tools = null, services = {} } = {}) {
   const provides = new Map();
   const effects = [];
@@ -174,7 +174,7 @@ function loadPlugin(ctx, config) {
   return ctx.provides.get('agint.ovStrategy');
 }
 
-// ── T1 ───────────────────────────────────────────────────────────────────────
+// T1
 test('T1: tools 服务缺失 → tools-unavailable（remember 与 recall 都不抛）', async () => {
   const { ctx } = makeMockCtx({ tools: null });
   const svc = loadPlugin(ctx);
@@ -190,7 +190,7 @@ test('T1: tools 服务缺失 → tools-unavailable（remember 与 recall 都不�
   });
 });
 
-// ── T2 ───────────────────────────────────────────────────────────────────────
+// T2
 test('T2: 工具名缺失 → tool-missing:<name>，与「服务缺失」分开', async () => {
   const tools = makeMockTools();
   tools.remove(WRITE_TOOL);
@@ -211,7 +211,7 @@ test('T2: 工具名缺失 → tool-missing:<name>，与「服务缺失」分开'
   });
 });
 
-// ── T3 ───────────────────────────────────────────────────────────────────────
+// T3
 test('T3: kill-switch env AGINT_OV_STRATEGY=off → disabled，零工具调用', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -229,7 +229,7 @@ test('T3: kill-switch env AGINT_OV_STRATEGY=off → disabled，零工具调用',
   assert.equal(loadPlugin(ctx2).status().enabled, true, 'env 缺省 = 开');
 });
 
-// ── T4 ───────────────────────────────────────────────────────────────────────
+// T4
 test('T4: 正常写入 → 投影 URI 落 projectionRoot/<scope>/，replace + wait', async () => {
   const tools = makeMockTools();
   const bus = makeMockBus();
@@ -262,7 +262,7 @@ test('T4: 正常写入 → 投影 URI 落 projectionRoot/<scope>/，replace + wa
   assert.ok(remembered[0].payload.bytes > 0);
 });
 
-// ── T5 ───────────────────────────────────────────────────────────────────────
+// T5
 test('T5: 确定性失败不重试；非确定性失败重试 maxRetries 次', async () => {
   // ① 业务错误码前缀 = 确定性 ⇒ 只调 1 次
   const det = makeMockTools({ write: () => { throw new Error('INVALID_URI: Invalid scope \'nope\''); } });
@@ -298,7 +298,7 @@ test('T5: 确定性失败不重试；非确定性失败重试 maxRetries 次', a
   assert.doesNotMatch(failed[0].payload.reason, /bundle-unavailable/, '旧枚举不得再出现');
 });
 
-// ── T6 ───────────────────────────────────────────────────────────────────────
+// T6
 test('T6: 守卫链——scope 白名单 / 短文本 / 长文本 / 坏入参，零工具调用', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -311,7 +311,7 @@ test('T6: 守卫链——scope 白名单 / 短文本 / 长文本 / 坏入参，�
   assert.equal(tools.calls.length, 0);
 });
 
-// ── T7 ───────────────────────────────────────────────────────────────────────
+// T7
 test('T7: recall 解析 XML 三种形态；失败软返回；bad-query', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -348,7 +348,7 @@ test('T7: recall 解析 XML 三种形态；失败软返回；bad-query', async (
   assert.equal((await svc.recall('  ')).reason, 'bad-query');
 });
 
-// ── T8 ───────────────────────────────────────────────────────────────────────
+// T8
 test('T8: bus 订阅——dream promoted>0 才记 / =0 不记；diagnosis 恒记', async () => {
   const tools = makeMockTools();
   const bus = makeMockBus();
@@ -377,7 +377,7 @@ test('T8: bus 订阅——dream promoted>0 才记 / =0 不记；diagnosis 恒记
   assert.ok(svc.status().counters.succeeded >= 2);
 });
 
-// ── T9 ───────────────────────────────────────────────────────────────────────
+// T9
 test('T9: status() 暴露 api / toolsAvailable / projectionRoot 与计数', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -402,7 +402,7 @@ test('T9: status() 暴露 api / toolsAvailable / projectionRoot 与计数', asyn
   assert.equal(s1.counters.recalled, 1);
 });
 
-// ── T10 ──────────────────────────────────────────────────────────────────────
+// T10
 test('T10: 卸载——解绑订阅；disposed 后软失败；无 runtime 包装钩子', async () => {
   const tools = makeMockTools();
   const bus = makeMockBus();
@@ -420,7 +420,7 @@ test('T10: 卸载——解绑订阅；disposed 后软失败；无 runtime 包装
   assert.equal(svc.status().disposed, true);
 });
 
-// ── T11 ──────────────────────────────────────────────────────────────────────
+// T11
 test('T11: 通路 A——OV 工具调用 → ov.tool.called；恒 next() 放行', async () => {
   const tools = makeMockTools();
   const bus = makeMockBus();
@@ -450,7 +450,7 @@ test('T11: 通路 A——OV 工具调用 → ov.tool.called；恒 next() 放行'
   assert.equal(svc.status().counters.observedTool, 1);
 });
 
-// ── T12 ──────────────────────────────────────────────────────────────────────
+// T12
 test('T12: 配置覆盖——projectionRoot / excludeOwnProjection / waitForIndex / maxRetries', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -470,7 +470,7 @@ test('T12: 配置覆盖——projectionRoot / excludeOwnProjection / waitForInde
   assert.deepEqual(tools.calls[1].args.exclude_uris, ['viking://~/memories/events/2026/12/04']);
 });
 
-// ── T13 ──────────────────────────────────────────────────────────────────────
+// T13
 test('T13: 规则检索——0 命中不算错；阈值透传；缺失与失败软返回', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -508,7 +508,7 @@ test('T13: 规则检索——0 命中不算错；阈值透传；缺失与失败�
   assert.equal((await loadPlugin(c4).rules('任意足够长的任务上下文')).reason, 'rule-search-failed:not-found');
 });
 
-// ── T14 ──────────────────────────────────────────────────────────────────────
+// T14
 test('T14: 技能安装——只收 data 形态；frontmatter 校验；目标根白名单', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -545,7 +545,7 @@ test('T14: 技能安装——只收 data 形态；frontmatter 校验；目标根
   assert.equal((await loadPlugin(c2).installSkill({ data: VALID_SKILL_MD })).reason, `tool-missing:${SKILL_TOOL}`);
 });
 
-// ── T15 ──────────────────────────────────────────────────────────────────────
+// T15
 test('T15: 凭据——privacyTree 只出引用；privacyResolve 默认拒绝', async () => {
   const tools = makeMockTools();
   const { ctx } = makeMockCtx({ tools });
@@ -578,7 +578,7 @@ test('T15: 凭据——privacyTree 只出引用；privacyResolve 默认拒绝', 
   assert.equal((await svc2.privacyResolve('  ')).reason, 'bad-reference');
 });
 
-// ── 附加：导出的纯函数契约 ───────────────────────────────────────────────────
+// 附加：导出的纯函数契约
 test('附加: 纯函数契约（inject / 幂等键 / 解析 / 失败分类）', () => {
   assert.deepEqual(inject, [], '全软依赖');
   assert.equal(isDeterministicError(new Error('NOT_FOUND: x')), true);

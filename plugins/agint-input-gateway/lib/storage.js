@@ -12,8 +12,6 @@ import { defineDomain } from '@deepseek-ai/dsh-storage-domain';
 import { z } from 'zod';
 import { DEFAULTS } from './schema.js';
 
-// ── Zod valueSchema ────────────────────────────────────────────────────────
-
 export const ConfigSchema = z.object({
   id: z.literal('config'),
   enabled: z.boolean(),
@@ -74,8 +72,6 @@ const ChannelStateSchema = z.object({
   zeroHitAlertThreshold: z.number().int().positive().nullish(),
 });
 
-// ── defineDomain ──────────────────────────────────────────────────────────
-
 export const spec = defineDomain({
   name: 'agint_input_gateway',
   version: 1,
@@ -86,8 +82,6 @@ export const spec = defineDomain({
     channel_state: { valueSchema: ChannelStateSchema },
   },
 });
-
-// ── pack / empty helpers ──────────────────────────────────────────────────
 
 export function emptyConfig() {
   return {

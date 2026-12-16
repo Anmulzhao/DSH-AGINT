@@ -44,14 +44,14 @@ const argv = process.argv.slice(2);
 const AS_JSON = argv.includes('--json');
 const STRICT = argv.includes('--strict');
 
-// ── 扫描范围 ────────────────────────────────────────────────────────────────
+// 扫描范围
 // 只扫运行时代码：plugins/<plugin>/lib/** 与 plugins/<plugin>/*.js（入口）。
 // ⛔ 不扫 test/ 与 fixtures/：测试里会出现模板串写的假路径与假包名。
 const SCAN_EXTS = /\.(m?js|cjs)$/;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'test', '__tests__', 'fixtures', 'dist', 'build']);
 const SKIP_FILE_RE = /\.(test|spec)\.(m?js|cjs)$/;
 
-// ── B1 机器私有绝对路径 ─────────────────────────────────────────────────────
+// B1 机器私有绝对路径
 // 盘符 + 路径分隔符。排除 `://`（URL 的协议分隔符，https:// 不算盘符）。
 const RE_ABS_PATH = /(?<![\w.])([A-Za-z]):[\\/](?![\\/])/g;
 
@@ -132,7 +132,7 @@ export function extractStringLiterals(line) {
 // 例外给 Windows 的 `C:` 出现在纯文本注释里的情况也不开 —— 注释里的机器私有路径
 // 同样会误导另一台机器（AGENTS.md 红线：机器私有事实不进入库文件）。
 
-// ── B2 宿主层能力自建 ───────────────────────────────────────────────────────
+// B2 宿主层能力自建
 // 每条规则给出：类别、判定正则、为什么属于宿主层。
 const HOST_CAPABILITY_RULES = [
   {
@@ -164,7 +164,7 @@ const HOST_CAPABILITY_RULES = [
   },
 ];
 
-// ── 基线 ────────────────────────────────────────────────────────────────────
+// 基线
 // ⛔ 基线文件缺失 = 门禁失去记账入口，直接报错而不是静默放行。
 let baseline;
 try {
@@ -176,7 +176,7 @@ try {
 const baselineItems = Array.isArray(baseline.items) ? baseline.items : [];
 const baselineByKey = new Map(baselineItems.map((it) => [`${it.category}|${it.file}`, it]));
 
-// ── 文件收集 ────────────────────────────────────────────────────────────────
+// 文件收集
 function collectFiles(dir, acc = []) {
   let entries;
   try {
@@ -215,7 +215,7 @@ function scanTargets() {
   return out;
 }
 
-// ── B3 归属表覆盖 ───────────────────────────────────────────────────────────
+// B3 归属表覆盖
 // 解析契约 §2 的表格第一列。粗解析（`| name | v | 层 | ...`），
 // 但足以保证「新增插件必须被裁决归属」，且不依赖 Markdown 全文命中。
 function contractOwnedPlugins() {
@@ -286,7 +286,7 @@ export function findViolations(src, rel) {
   return findings;
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
+// 主流程
 function main() {
   const files = scanTargets();
   const findings = [];

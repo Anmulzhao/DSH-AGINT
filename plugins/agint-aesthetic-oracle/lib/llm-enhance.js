@@ -35,7 +35,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-// ── 模型兜底常量（K99：仅在 agentDefaultModel 服务不可用时使用；不硬编码是原则） ──
+// 模型兜底常量（K99：仅在 agentDefaultModel 服务不可用时使用；不硬编码是原则）
 const DEFAULT_LLM_PROVIDER = 'minimax-cn';
 // 2026-12-13：host 注册模型已是 MiniMax-M4（10-25 那次是 M3.1-Flash，已退役）。
 const DEFAULT_LLM_MODEL = 'MiniMax-M4';
@@ -43,7 +43,7 @@ const DEFAULT_LLM_MODEL = 'MiniMax-M4';
 const DEFAULT_REASONING_EFFORT = 'high';
 const DEFAULT_AGENT_PRESET = 'agint';
 
-// ── 超时（§8.1.6；对齐 dream 的 DEFAULT_TIMEOUT_MS = 60_000） ──
+// 超时（§8.1.6；对齐 dream 的 DEFAULT_TIMEOUT_MS = 60_000）
 export const L1_TIMEOUT_MS = 60_000;   // L1 措辞增强：2026-10-05 由 10_000 提到 60_000（daily 实测 wall 10.78s/11.09s 连续越线降级）
 export const L2_TIMEOUT_MS = 60_000;   // weekly L2 深挖
 export const L3_TIMEOUT_MS = 60_000;   // weekly L3 提案润色
@@ -59,8 +59,7 @@ export class OracleLlmError extends Error {
   }
 }
 
-// ── spawnLlm 封装（新宿主 startActivation 契约） ───────────────────────────
-
+// spawnLlm 封装（新宿主 startActivation 契约）
 /**
  * 调一次 LLM，拿结构化输出。
  *
@@ -203,8 +202,7 @@ export async function spawnOracleLlm(ctx, { system, user, schema, timeoutMs, lab
   }
 }
 
-// ── L1：Q3 建议措辞增强 ──────────────────────────────────────────────────────
-
+// L1：Q3 建议措辞增强
 const L1_SCHEMA = Object.freeze({
   type: 'object',
   additionalProperties: false,
@@ -269,8 +267,7 @@ export async function l1EnhanceAdvice(ctx, { templateAdvice, templateEvidence, w
   return { mode: 'llm', advice, evidence };
 }
 
-// ── L2：Q2 行级深挖 ──────────────────────────────────────────────────────────
-
+// L2：Q2 行级深挖
 const L2_SCHEMA = Object.freeze({
   type: 'object',
   additionalProperties: false,
@@ -346,8 +343,7 @@ export async function l2DeepDive(ctx, { worstKey, value, threshold, auditIds = [
   return { mode: 'llm', narrative, pattern };
 }
 
-// ── L3：weekly 提案正文润色 ──────────────────────────────────────────────────
-
+// L3：weekly 提案正文润色
 const L3_SCHEMA = Object.freeze({
   type: 'object',
   additionalProperties: false,

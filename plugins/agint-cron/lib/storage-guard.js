@@ -227,7 +227,7 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     return out;
   }
 
-  // ── 第一遍：目录（per-record 布局）──────────────────────────────────────
+  // 第一遍：目录（per-record 布局）
   //
   // ⛔ 为什么必须先扫目录再扫文件：只有知道哪个域有非空的 per-record 目录，
   //   才能判出同名的 `*.json` 单文件是"冻结的回滚备份"还是"当前活跃域"。
@@ -267,7 +267,7 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     }
   }
 
-  // ── 第二遍：文件 ────────────────────────────────────────────────────────
+  // 第二遍：文件
   for (const entry of entries) {
     if (!entry.isFile()) continue;
     const name = entry.name;

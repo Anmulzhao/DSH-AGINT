@@ -56,8 +56,6 @@ async function withWiki(bus, fn) {
   }
 }
 
-// ───────────────────────── 1. 发布侧 ─────────────────────────
-
 test('write() 发布 wiki.updated，载荷带 action / path / bytes', async () => {
   const rec = recorder();
   await withWiki(rec, async ({ wiki }) => {
@@ -88,8 +86,6 @@ test('remove() 删除成功时发布', async () => {
   });
 });
 
-// ───────────────────── 2. 不造事件（只发真实变更） ─────────────────────
-
 test('删除不存在的文件不发事件（返回 false 表示无变更）', async () => {
   const rec = recorder();
   await withWiki(rec, async ({ wiki }) => {
@@ -105,8 +101,6 @@ test('write 内容非法时抛错且不发事件', async () => {
     assert.equal(rec.envelopes.length, 0, '写入失败不该产生变更事件');
   });
 });
-
-// ───────────────────── 3. 直连红线 ─────────────────────
 
 test('红线：bus 缺席时 write / remove 照常成功', async () => {
   await withWiki(null, async ({ wiki }) => {
@@ -128,8 +122,6 @@ test('红线：publish 抛错时 write 照常成功，并留下告警', async ()
     );
   });
 });
-
-// ───────────── 4. 探测形态（K63 回归防线） ─────────────
 
 test('伞键形态（agint.eventBus.publish 挂在对象上）也能发布', async () => {
   const rec = recorder();

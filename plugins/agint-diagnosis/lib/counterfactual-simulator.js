@@ -33,11 +33,7 @@
 
 import { classify as rootCauseClassify } from './root-cause-classifier.js';
 
-// ── 冷启动阈值（与 lib/index.js annotate 守门保持一致） ─────────────────
-
 const COLD_START_MIN = 10;
-
-// ── modifiedStrategy FROZEN 枚举（任务描述 §1） ──────────────────────────
 
 const MODIFIED_STRATEGIES = Object.freeze([
   'skip-tool',
@@ -45,13 +41,9 @@ const MODIFIED_STRATEGIES = Object.freeze([
   'reorder-subtasks',
 ]);
 
-// ── TOOL/PROMPT/PLANNING 三个特征 regex（与 #3 classifier 保持一致） ────
-
 const TOOL_MISSING_RE = /(tool not found|工具不存在|ENOENT|tool.*missing|missing tool|tool_missing|tool not registered)/i;
 const PROMPT_RE = /(prompt|提示词|系统提示|system prompt|prompt 版本|prompt version)/i;
 const PLAN_DISORDER_RE = /(顺序颠倒|顺序倒置|重复拆|漏拆|拆错|subtask.*order|out of order|reorder|重复子任务|缺失子任务)/i;
-
-// ── 步骤文本拼接（与 #3 classifier 同语义） ──────────────────────────────
 
 function stepText(step) {
   if (step == null) return '';
@@ -76,8 +68,6 @@ function asTrajectory(entry) {
     category: entry.category ?? '',
   }];
 }
-
-// ── 三种 modifiedStrategy 的扰动实现 ─────────────────────────────────────
 
 /**
  * skip-tool：移除所有被 TOOL_MISSING_RE 命中的步骤。
@@ -165,8 +155,6 @@ function perturbReorderSubtasks(trajectory) {
     divergentSteps: [`reorder-subtasks 调换步骤 ${indices[0]} <-> ${indices[indices.length - 1]}`],
   };
 }
-
-// ── 主算法：单次 simulate ────────────────────────────────────────────────
 
 /**
  * simulate({ failureId, modifiedStrategy, trajectory?, evolution, memory })

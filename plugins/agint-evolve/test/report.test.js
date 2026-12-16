@@ -209,8 +209,6 @@ test('buildReport always emits a 哲学对齐检查 section (v0.2 强制)', () =
 });
 
 
-// ── v0.7.2（2026-09-29）：外部信号与多源输入 ───────────────────────────
-
 const gatewaySnapshot = {
   ...healthySnapshot,
   inputGateway: {

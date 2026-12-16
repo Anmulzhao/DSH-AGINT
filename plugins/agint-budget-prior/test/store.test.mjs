@@ -196,7 +196,6 @@ test('pathFor 拒绝未知层级（防止键落到别层目录）', async () => 
   } finally { await cleanup(); }
 });
 
-// ── 原子写的 Windows 瞬时锁重试（2026-12-05：全仓并发跑时的偶发 EPERM）──
 // 只测重试语义，不测真锁：真锁不可控、不可复现。用一个会抛错的 renameFn 顶替。
 test('renameWithRetry：瞬时 EPERM 退避后成功，且不抛', async () => {
   let calls = 0;

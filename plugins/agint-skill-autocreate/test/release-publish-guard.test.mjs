@@ -114,8 +114,6 @@ async function getRelease(ctx, id) {
   return [...domain.table('releases').entries()].find(([k]) => k === id)?.[1] ?? null;
 }
 
-// ── C2：证据级别门 ────────────────────────────────────────────────────────
-
 test('C2: E0 候选自动发布被证据门拦下', async () => {
   const { svc, ctx } = setup();
   const cand = makeCandidate('e0-skill', 'E0');
@@ -159,8 +157,6 @@ test('C2: 无 evidenceLevel 字段的存量候选不因本门被拦', async () =
   const out = await svc.release({ id: cand.id });
   assert.notEqual(out.gate, 'evidence', '缺字段不算 E0，别把存量全拦死');
 });
-
-// ── C1：失败残留移出 skills_root ──────────────────────────────────────────
 
 test('C1: 发布失败后 skills_root 下不留下 .failed-* / .tmp-*', async () => {
   const { ctx, skillsRoot, archive } = setup();
@@ -213,8 +209,6 @@ test('C1 negative control: 没有 quarantineRoot 时回落就地改名（不丢�
   assert.ok(left.some((n) => n.includes('fallback-skill') && n.includes('.failed-')),
     `降级时必须就地改名保留，实际：${left.join(', ')}`);
 });
-
-// ── C4：回滚登记知识归属 ──────────────────────────────────────────────────
 
 test('C4: 回滚时登记的 absorbedInto 写进 release 记录', async () => {
   const { svc, ctx } = setup();

@@ -12,8 +12,6 @@
 
 import { TEMPLATE_DOMAINS } from './schema.js';
 
-// ── codegen：exit code + 输出非空 ────────────────────────────────────────
-
 const CODEGEN_TASKS = {
   D1: { task: '编写一个函数 `double(n)`，返回入参的两倍。运行并用 3 个用例输出结果。', min: 1 },
   D2: { task: '编写一个函数 `isPalindrome(s)`，判断字符串是否为回文（忽略大小写）。运行 3 个用例并输出结果。', min: 1 },
@@ -21,8 +19,6 @@ const CODEGEN_TASKS = {
   D4: { task: '编写一个函数 `mergeSorted(a, b)`，合并两个已排序数组并保持有序。运行 3 个用例并输出结果。', min: 1 },
   D5: { task: '编写一个函数 `minWindow(s, t)`，返回 s 中包含 t 全部字符的最短子串（无解返回空串）。运行 3 个用例并输出结果。', min: 1 },
 };
-
-// ── reasoning：结论与预期答案匹配（已知答案，才可自动判定）──────────────
 
 const REASONING_TASKS = {
   D1: { task: 'A 比 B 高，B 比 C 高。谁最高？请给出结论。', expected: 'A' },
@@ -32,8 +28,6 @@ const REASONING_TASKS = {
   D5: { task: '100 瓶药中恰有 1 瓶有毒，用试纸检测，毒药会立即让试纸变蓝。至少需要几张试纸能一次找出毒药瓶？请给出结论。', expected: '7' },
 };
 
-// ── planning：步骤清单（数量 + 必需步骤关键词）──────────────────────────
-
 const PLANNING_TASKS = {
   D1: { task: '把「整理桌面文件」拆解成步骤清单。', min: 3, keywords: [] },
   D2: { task: '把「为项目添加 CI 流水线」拆解成步骤清单。', min: 4, keywords: ['test', 'build'] },
@@ -41,8 +35,6 @@ const PLANNING_TASKS = {
   D4: { task: '把「将单体服务拆分为两个微服务并平滑迁移」拆解成步骤清单。', min: 6, keywords: ['migrate', 'rollback'] },
   D5: { task: '把「从零搭建一个可横向扩容的分布式日志系统」拆解成步骤清单。', min: 7, keywords: ['shard', 'replica'] },
 };
-
-// ── tool-use：指定工具命中 + 退出码 ─────────────────────────────────────
 
 const TOOLUSE_TASKS = {
   D1: { task: '用 read_file 工具读取一个文件并报告其总行数。', tool: 'read_file' },
@@ -52,7 +44,6 @@ const TOOLUSE_TASKS = {
   D5: { task: '组合使用 glob + read_file 两个工具，统计项目里所有 .js 文件的总行数。', tool: 'read_file' },
 };
 
-// ── integration：把「集成多组件」拆解为步骤清单（断言：步骤数量 + 必需环节）──
 //
 // v0.1.3 并入（零挑战修法①）。域来自 self-model capability_map 的真实类别。
 // 复用既有 step-list 断言器，不新建判定类型。
@@ -111,7 +102,6 @@ const INTEGRATION_TASKS = {
   ],
 };
 
-// ── correctness：确定性结果作答（断言：结论与已知答案匹配）──────────────────
 //
 // v0.1.3 并入。复用 conclusion-match 断言器——答案唯一才可自动判定（C1）。
 //
@@ -147,7 +137,6 @@ const CORRECTNESS_TASKS = {
   ],
 };
 
-// ── 题目池：单档多题（v0.1.5）────────────────────────────────────────────
 //
 // 每档可以是单个对象（旧域：codegen/reasoning/planning/tool-use）或数组
 // （新域：integration/correctness，每档 3 道）。

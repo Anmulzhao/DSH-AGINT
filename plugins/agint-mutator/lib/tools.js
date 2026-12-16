@@ -39,23 +39,8 @@ function apply(ctx) {
   }));
 
   // [2026-12-13 上下文瘦身] 摘除 mutator_logMetric（3 个月零调用）；恢复 = 取消本段注释
-  // ctx.tools.register(defineTool({
-    // name: 'mutator_logMetric',
-    // description:
       // 'Log a single metric event into the mutator observation stream (commit/rollback caller entry). ' +
       // 'Read-only with respect to user state; idempotent for same event id.',
-    // parameters: {
-      // event: { type: 'object', required: true, additionalProperties: true,
-        // description: 'Metric event: { id, kind, value, ts? }' },
-    // },
-    // output: {
-      // schema: { type: 'object', additionalProperties: true },
-      // render: (_a, v) => [{ type: 'text', text: `mutator_logMetric: ${JSON.stringify(v)}` }],
-    // },
-    // execute(args) {
-      // return logMetric(args.event);
-    // },
-  // }));
 }
 
 export { apply, inject, name };

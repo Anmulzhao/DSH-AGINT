@@ -31,8 +31,6 @@ import {
   ROLLING_TABLES,
 } from './schema.js';
 
-// ── storage entry schema（业务字段 + storage metadata）──────────────────
-
 const providerConfigEntrySchema = ProviderConfigSchema.extend({
   id: z.string().min(1),
   kind: z.literal('provider_config'),
@@ -64,8 +62,6 @@ const healthCheckEntrySchema = HealthCheckSchema.extend({
   kind: z.literal('health_check'),
 });
 
-// ── domain spec ──────────────────────────────────────────────────────────
-
 const name = 'agint-memory-provider';
 
 const spec = defineDomain({
@@ -80,8 +76,6 @@ const spec = defineDomain({
     health_checks: { valueSchema: healthCheckEntrySchema },
   },
 });
-
-// ── 上限检查（§4：ROLLING_TABLES 滚动清理最旧，其余仅 warn）──────────────
 
 const TABLE_TO_LIMIT_KEY = Object.freeze({
   provider_config: 'PROVIDER_CONFIG',
@@ -131,8 +125,6 @@ async function pruneOldest(t, tableName) {
   return removed;
 }
 
-// ── 工具函数 ─────────────────────────────────────────────────────────────
-
 function nowIso() {
   return new Date().toISOString();
 }
@@ -146,8 +138,6 @@ function datedId(prefix) {
     : Math.random().toString(36).slice(2, 8);
   return `${prefix}_${day}_${rand}`;
 }
-
-// ── pack：业务字段 → storage record（补 metadata）────────────────────────
 
 /** provider_config 以 providerName 派生稳定 id（§4.2：每个 provider 一条） */
 function providerConfigId(providerName) {

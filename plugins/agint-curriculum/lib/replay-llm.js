@@ -31,7 +31,6 @@
 
 import { randomUUID } from 'node:crypto';
 
-// ── 模型兜底常量（agentDefaultModel.currentSelection() 不可用时使用）──────
 const DEFAULT_LLM_PROVIDER = 'minimax-cn';
 const DEFAULT_LLM_MODEL = 'MiniMax-M4';
 const DEFAULT_REASONING_EFFORT = 'high';

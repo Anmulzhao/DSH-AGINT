@@ -37,8 +37,6 @@ const oldCount = (jobs, now = NOW) => (Array.isArray(jobs) ? jobs : []).filter((
   return Number.isFinite(ts) && ts >= now - 7 * 24 * HOUR;
 }).length;
 
-// ── 一组：基本语义 ──────────────────────────────────────────────────
-
 test('E1 同一提案的 3 次续跑只算 1 格（⛔ 阴性对照：旧口径会算 3）', () => {
   const jobs = [
     row('p-alpha', 5 * HOUR),
@@ -76,8 +74,6 @@ test('E3 上限语义：3 单元提案 + cap=5 ⇒ 旧口径吃不饱一条就�
   assert.ok(before >= cap, '旧口径下这一条提案就把 5 格额度吃满 ⇒ 后续提案全被 defer');
   assert.ok(after < cap, '新口径下它还只占 1 格 ⇒ 本周还能再推进 4 条提案');
 });
-
-// ── 二组：不该被计入的 ─────────────────────────────────────────────
 
 test('E4 失败的行不占额度（红线只算成功落地）', () => {
   const jobs = [
@@ -156,7 +152,6 @@ test('E10 同一提案跨窗口边界时：窗口外那次不拉低、窗口内�
   assert.equal(out.jobs.length, 1, '明细里只该有本周那一行');
 });
 
-// ── 三组：与 agint-executor 的等价实现口径一致 ──────────────────────
 //
 // `agint-executor/test/week-unit.test.mjs` 里有一份**独立实现**的 newCount()
 // （按仓库硬约定：跨插件不许直接 import，那次单侧升级就会让路径失效）。

@@ -51,7 +51,6 @@ const PROJECT_DIR = resolve(arg('cwd', process.cwd()));
 // DSH_HOME 自身是 bootstrap-only，只能来自进程 env；兜底与 cordis 表达式同约定
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh');
 
-// ── 被跟踪的环境通道 ────────────────────────────────────────────────────────
 // required=1 的变量若完全没配 → FAIL（其余仅 info/warn）。
 // pathLike=1 的变量会检查目录/文件是否真实存在。
 const CHANNELS = [
@@ -65,7 +64,6 @@ const CHANNELS = [
   { key: 'DSH_INPUT_GATEWAY_REPOS', required: 0, pathLike: 2, note: '追加 git 仓库，格式 id=path;path2' },
 ];
 
-// ── 简易 dotenv 解析（KEY=VALUE，# 注释，去引号）─────────────────────────────
 function parseEnvFile(p) {
   const out = {};
   if (!existsSync(p)) return out;
@@ -96,7 +94,6 @@ function effective(key) {
   return { value: null, from: 'unset' };
 }
 
-// ── bootstrap-only 键入 .env 检查（运行时加载器会直接抛错，这里提前拦）────────
 const BOOTSTRAP_NAMES = new Set(['PATH', 'HOME', 'USERPROFILE', 'NODE_OPTIONS', 'NODE_PATH']);
 const BOOTSTRAP_PREFIXES = ['DSH_', 'XDG_'];
 function isBootstrapOnly(name) {
@@ -121,7 +118,6 @@ function pathsOf(ch) {
   return [value];
 }
 
-// ── 硬编码机器绝对路径扫描（防回潮）──────────────────────────────────────────
 // 机器私有绝对路径不该出现在源码里（Phase -1.4）。三类形态：
 // Linux 用户路径 /home/...、Windows 盘符路径 <盘>:/ 或 <盘>:\（含非 Users 目录）。
 // 盘符只认单字母 + 前置词边界 + 分隔符 + 路径首字符：把 https:// 、file:// 、
@@ -166,7 +162,6 @@ hardcoded = scanHardcodedPaths(join(REPO_ROOT, 'bin'), hardcoded);
 const patchFile = join(REPO_ROOT, 'cordis.patch.yml');
 if (existsSync(patchFile)) scanFile(patchFile, true, hardcoded);
 
-// ── 汇总每个通道状态 ────────────────────────────────────────────────────────
 const rows = CHANNELS.map((ch) => {
   const eff = effective(ch.key);
   let status = 'ok';
@@ -188,7 +183,6 @@ const rows = CHANNELS.map((ch) => {
 const failCount = rows.filter((r) => r.status === 'FAIL').length + hardcoded.length + bootstrapViolations.length;
 const fail = STRICT && failCount > 0;
 
-// ── 输出 ────────────────────────────────────────────────────────────────────
 if (AS_JSON) {
   console.log(JSON.stringify({ repoRoot: REPO_ROOT, projectDir: PROJECT_DIR, dshHome: DSH_HOME, channels: rows, bootstrapViolations, hardcodedMachinePaths: hardcoded, failCount }, null, 2));
 } else {

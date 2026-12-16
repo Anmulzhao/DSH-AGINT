@@ -16,8 +16,6 @@ import * as plugin from '../lib/index.js';
 const { LIMITS, MutationStatusSchema, MUTATION_STATUSES, DiffStrategySchema, DIFF_STRATEGIES,
   OrderingStrategySchema, ORDERING_STRATEGIES } = schema;
 
-// ── Case 1: MutationStatus FROZEN enum 4 值 + 拒非法值 ─────────────────
-
 test('MutationStatus FROZEN enum: 4 值（PENDING/COMMITTED/ROLLED_BACK/REJECTED）+ 拒非法', () => {
   assert.deepEqual([...MUTATION_STATUSES], ['PENDING', 'COMMITTED', 'ROLLED_BACK', 'REJECTED']);
   for (const s of MUTATION_STATUSES) assert.ok(MutationStatusSchema.safeParse(s).success);
@@ -25,8 +23,6 @@ test('MutationStatus FROZEN enum: 4 值（PENDING/COMMITTED/ROLLED_BACK/REJECTED
     assert.equal(MutationStatusSchema.safeParse(bad).success, false);
   }
 });
-
-// ── Case 2: DiffStrategy / OrderingStrategy FROZEN enum ─────────────────
 
 test('DiffStrategy FROZEN enum: unified_diff / line_replace', () => {
   assert.deepEqual([...DIFF_STRATEGIES], ['unified_diff', 'line_replace']);
@@ -43,8 +39,6 @@ test('OrderingStrategy FROZEN enum: before / after / replace', () => {
   assert.ok(OrderingStrategySchema.safeParse('replace').success);
   assert.equal(OrderingStrategySchema.safeParse('swap-1-2').success, false);
 });
-
-// ── Case 3: payload 字段 FROZEN 类型 + 拒绝非法 ─────────────────────────
 
 test('payload promptId/toolName/strategyId 正则 ^[a-z][a-z0-9-]{2,30}$', () => {
   // 合法
@@ -88,8 +82,6 @@ test('metrics_log 表 pack/unpack + LIMITS.METRICS_LOG=200', () => {
   assert.throws(() => storage.packMetricsLog({ eventType: 'mutation.unknown' }), /Invalid option|invalid_value/);
 });
 
-// ── Case 5: 唯一索引 checkPendingUnique + apply() 集成验证 ─────────────
-
 test('checkPendingUnique: 同 atomicScope + status=PENDING 冲突；非 PENDING 不参与；空表通过', () => {
   const existing = [
     { id: 'p-x', atomicScope: 'prompt', status: 'PENDING' },
@@ -106,7 +98,6 @@ test('checkPendingUnique: 同 atomicScope + status=PENDING 冲突；非 PENDING 
   assert.equal(storage.checkPendingUnique([], { atomicScope: 'prompt', status: 'PENDING' }), null);
 });
 
-// ── Case 5b: PENDING 过期回收（2026-12-01）────────────────────────────
 // 背景：唯一索引 + 无过期 ⇒ 一条卡死的 PENDING 永久锁死整个 atomicScope。
 // 生产实证 05d2cddd 自建 0.6s 后连挡自己 4 次、≥2h，prompt 类提案全提不出来。
 

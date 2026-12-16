@@ -77,7 +77,7 @@ async function freshBus() {
 
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 
-// ── A6: diagnosis.completed publish + mutator subscribe via real bus ──
+// A6: diagnosis.completed publish + mutator subscribe via real bus
 async function runA6() {
   const ctx = makeMockCtx();
   await freshBus();
@@ -144,7 +144,7 @@ async function runA6() {
   }
 }
 
-// ── A7: metrics.snapshot publish via real bus (service._flushSnapshotOnce) ──
+// A7: metrics.snapshot publish via real bus (service._flushSnapshotOnce)
 async function runA7() {
   const ctx = makeMockCtx();
   await freshBus();
@@ -183,9 +183,7 @@ async function runA7() {
   if (!envelopeOk) throw new Error(`A7 fail: snapEvents=${snapEvents.length}`);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // s12-07 — A7 全链路：metrics-collect → publish → 订阅消费 → metricsSnapshot 导出
-// ─────────────────────────────────────────────────────────────────────────────
 async function runS12_07() {
   const ctx = makeMockCtx();
   await freshBus();
@@ -203,7 +201,7 @@ async function runS12_07() {
   metricsMod.apply(ctx, {});
   await settle();
 
-  // ── 模拟 report / memory 两个消费端订阅 A7 ──
+  // 模拟 report / memory 两个消费端订阅 A7
   const received = [];
   const frozenFlags = [];
   const subscribe = ctx.get('agint.eventBus.subscribe');
@@ -221,7 +219,7 @@ async function runS12_07() {
   await metrics._flushSnapshotOnce();
   await settle(80);
 
-  // ── 断言①：订阅者收到 Envelope，且 traceId 与 inspect 记录一致 ──
+  // 断言①：订阅者收到 Envelope，且 traceId 与 inspect 记录一致
   if (received.length < 1) throw new Error('s12-07 ①: 订阅者未收到 metrics.snapshot envelope');
   const inspect = ctx.get('agint.eventBus.inspect');
   const logged = inspect({ topic: 'metrics.snapshot' });
@@ -234,7 +232,7 @@ async function runS12_07() {
     throw new Error(`s12-07 ①: ${traceMismatch.length}/${received.length} 条 traceId 与 inspect 不一致`);
   }
 
-  // ── 断言②：payload 不可变（深冻结）—— 写入必须抛 TypeError ──
+  // 断言②：payload 不可变（深冻结）—— 写入必须抛 TypeError
   if (frozenFlags.some((f) => f !== true)) {
     throw new Error('s12-07 ②: 存在未冻结的 envelope payload');
   }
@@ -253,7 +251,7 @@ async function runS12_07() {
     throw new Error(`s12-07 ②: payload 写入未抛 TypeError（probe=${mutabilityProbe}）`);
   }
 
-  // ── 断言③：metrics 导出 eventBus.syncSubscriptions（A10 尾巴）──
+  // 断言③：metrics 导出 eventBus.syncSubscriptions（A10 尾巴）
   await metrics.collect();
   const summary = await metrics.summary();
   const keys = (summary.metrics ?? []).map((m) => m.key);
@@ -266,9 +264,7 @@ async function runS12_07() {
   unsub();
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // s12-08 — A8 全链路：night-dream → publish → 多订阅消费 → 周复盘模板两行落 wiki
-// ─────────────────────────────────────────────────────────────────────────────
 async function runS12_08() {
   const ctx = makeMockCtx();
   await freshBus();
@@ -357,7 +353,7 @@ async function runS12_08() {
     await dream.sweep({ apply: false });
     await settle(120);
 
-    // ── 断言①：at-least-once 投递 —— 两个正常订阅者都收到同一 envelope ──
+    // 断言①：at-least-once 投递 —— 两个正常订阅者都收到同一 envelope
     const inspect = ctx.get('agint.eventBus.inspect');
     const dreamEvents = inspect({ topic: 'dream.completed' });
     if (dreamEvents.length < 1) throw new Error('s12-08 ①: 未捕获 dream.completed envelope');
@@ -371,7 +367,7 @@ async function runS12_08() {
       throw new Error(`s12-08 ①: 两个正常订阅者必须都 DELIVERED（实际 ${JSON.stringify(delivered)}）`);
     }
 
-    // ── 断言②：handler 异常隔离 —— 故障订阅者死信，正常订阅者不受影响 ──
+    // 断言②：handler 异常隔离 —— 故障订阅者死信，正常订阅者不受影响
     if (delivered['s12-08-faulty'] !== 'DEAD_LETTERED') {
       throw new Error(`s12-08 ②: 故障订阅者应 DEAD_LETTERED（实际 ${delivered['s12-08-faulty']}）`);
     }
@@ -384,7 +380,7 @@ async function runS12_08() {
 
     unsubMetrics(); unsubReport(); unsubFaulty();
 
-    // ── 断言③：周复盘模板两行落 wiki ──
+    // 断言③：周复盘模板两行落 wiki
     const pages = [...wikiPages.values()];
     const withRows = pages.filter((c) => c && c.includes('Event Bus sync 订阅数') && c.includes('Event Bus 死信率'));
     if (withRows.length < 1) {
@@ -395,9 +391,7 @@ async function runS12_08() {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // s12-09 — sync 配额硬拒 + 死信 + deadletterRate 导出
-// ─────────────────────────────────────────────────────────────────────────────
 async function runS12_09() {
   const ctx = makeMockCtx();
   const busMod = await freshBus();
@@ -418,7 +412,7 @@ async function runS12_09() {
   const subscribe = ctx.get('agint.eventBus.subscribe');
   if (typeof subscribe !== 'function') throw new Error('missing agint.eventBus.subscribe');
 
-  // ── 断言①：sync 配额硬拒 —— 前 3 个 sync 通过，第 4 个抛错 ──
+  // 断言①：sync 配额硬拒 —— 前 3 个 sync 通过，第 4 个抛错
   const syncUnsubs = [];
   for (let i = 1; i <= 3; i += 1) {
     syncUnsubs.push(subscribe({
@@ -455,7 +449,7 @@ async function runS12_09() {
   } catch { asyncAccepted = false; }
   if (!asyncAccepted) throw new Error('s12-09 ①: sync 触顶后 async 订阅不应被阻断');
 
-  // ── 断言②：注入死信 —— handler 恒抛 → 进 DLQ 且可查询 ──
+  // 断言②：注入死信 —— handler 恒抛 → 进 DLQ 且可查询
   subscribe(
     {
       subscriber: 's12-09-dead',
@@ -487,7 +481,7 @@ async function runS12_09() {
     throw new Error('s12-09 ②: DLQ 条目缺少失败原因');
   }
 
-  // ── 断言③：deadletterRate 计算正确（分子/分母都来自 metricsSnapshot）──
+  // 断言③：deadletterRate 计算正确（分子/分母都来自 metricsSnapshot）
   const snapSvc = ctx.get('agint.eventBus.metricsSnapshot');
   const snap = await snapSvc();
   if (typeof snap.publishedCount !== 'number' || snap.publishedCount < 1) {

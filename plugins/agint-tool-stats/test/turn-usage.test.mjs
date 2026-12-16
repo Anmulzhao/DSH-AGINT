@@ -204,7 +204,6 @@ test('懒加载缓存可重置（测试隔离）', () => {
   assert.ok(true);
 });
 
-// ── 接线（不是只测函数）：apply 真注册 session/event，turn 完整就落盘 ──
 test('apply 接线：session/event 一个完整 turn ⇒ agint_turn_usage.jsonl 多一行', { skip: skipNoDerive }, async () => {
   const { apply } = await import('../lib/index.js');
   const { dir, path } = await tmpFile();

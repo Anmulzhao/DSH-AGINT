@@ -54,8 +54,6 @@ test('无效域抛错；无 sessionId 时生成默认 curriculum- 前缀', () =>
   assert.ok(c.sessionId.startsWith('curriculum-'), '默认 sessionId 必须带 curriculum- 前缀（D1）');
 });
 
-// ── v0.2.4（提案 2cac5f70）：D5 封顶换题型 ────────────────────────────────
-
 test('integration D5 题池扩到 6 道：前 3 道 step-list 逐字不变，后 3 道 exec-code', async () => {
   const { bankSize } = await import('../lib/challenge-gen.js');
   assert.equal(bankSize('integration', 'D5'), 6, 'D5 应扩到 6 道');

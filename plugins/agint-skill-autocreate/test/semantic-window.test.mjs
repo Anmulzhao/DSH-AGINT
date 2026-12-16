@@ -20,8 +20,6 @@ import {
 /** withMeta 形态的窗口条目 */
 const E = (text, role, kind = null) => ({ text, role, kind, type: `${role}/message`, turn: 1, step: 1 });
 
-// ── 人类话语判定（防把系统注入当用户意图）────────────────────────────────
-
 test('isHumanUtterance：kind=user 或 null 的 user/message 才算人话', () => {
   assert.equal(isHumanUtterance(E('老板要求先 dry-run', 'user', 'user')), true);
   assert.equal(isHumanUtterance(E('旧格式无 kind', 'user', null)), true);
@@ -57,8 +55,6 @@ test('WHY：subagent prompt 混在窗口里也不会被当成人类意图', () =
   assert.equal(ev.why.length, 1);
   assert.match(ev.why[0], /watcher|EPERM/); // 退回助手侧兜底，而不是照抄机器提示词
 });
-
-// ── WHY 抽取 ────────────────────────────────────────────────────────────
 
 test('WHY：优先真人类消息里的意图句', () => {
   const win = {
@@ -112,8 +108,6 @@ test('WHY：上限 maxWhy 生效', () => {
   assert.equal(extractSemanticEvidence(win, { maxWhy: 2 }).why.length, 2);
 });
 
-// ── 坑抽取 ──────────────────────────────────────────────────────────────
-
 test('坑：从 tool/result 里抓错误行', () => {
   const win = {
     before: [],
@@ -156,8 +150,6 @@ test('坑：条数上限 + 去重', () => {
   assert.equal(extractSemanticEvidence(win, { maxPitfalls: 2 }).pitfalls.length, 2);
 });
 
-// ── 渲染 ────────────────────────────────────────────────────────────────
-
 test('renderSemanticSections：有空内容才渲段，无内容返回空串', () => {
   assert.equal(renderSemanticSections({}), '');
   assert.equal(renderSemanticSections({ why: [], pitfalls: [] }), '');
@@ -185,8 +177,6 @@ test('extractSemanticEvidence：空窗口 → 全空且 hasWindow=false', () => 
   assert.equal(ev.hasWindow, false);
 });
 
-// ── clipWindow 字符预算 ──────────────────────────────────────────────────
-
 test('clipWindow：超预算时优先保住紧邻锚点的文本', () => {
   const entries = [E('A'.repeat(100), 'user'), E('B'.repeat(100), 'user'), E('C'.repeat(100), 'user')];
   const out = clipWindow({ before: entries, after: [] }, 250);
@@ -196,8 +186,6 @@ test('clipWindow：超预算时优先保住紧邻锚点的文本', () => {
   assert.equal(out.before[1].text[0], 'C');
   assert.equal(out.chars, 200);
 });
-
-// ── I/O 降级路径 ────────────────────────────────────────────────────────
 
 test('loadSemanticWindow：无锚点 → ok:false，不抛', async () => {
   const r = await loadSemanticWindow({ sessionsRoot: '/nope', anchor: null });

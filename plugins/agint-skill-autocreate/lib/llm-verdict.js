@@ -60,8 +60,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-// ── 产出约束（原方案放在 schema 里的那批，现全在本地校验执行）──────────────
-
+// 产出约束（原方案放在 schema 里的那批，现全在本地校验执行）
 export const RATIONALE_MAX = 400;
 export const NAME_MAX = 48;
 export const DESCRIPTION_MAX = 200;
@@ -212,8 +211,7 @@ export function buildJudgePrompt(pattern, windowText) {
   return lines.join('\n');
 }
 
-// ── 宿主要求的 JSON Schema 子集（自判版守卫）──────────────────────────────
-
+// 宿主要求的 JSON Schema 子集（自判版守卫）
 /**
  * `@deepseek-ai/dsh-tools` enforced 子集允许的关键字（取证见文件头）。
  * 注：`description`/`title`/`default`/`examples` 是「注解，不参与校验」。
@@ -262,7 +260,7 @@ export const JUDGE_OUTPUT_SCHEMA = Object.freeze({
   additionalProperties: false,
   required: ['standardizable', 'confidence', 'rationale'],
   properties: {
-    // ── verdict 组：回答「要不要」──
+    // verdict 组：回答「要不要」
     standardizable: {
       type: 'boolean',
       description: 'Whether this repeated tool sequence is worth freezing into a reusable skill.',
@@ -275,7 +273,7 @@ export const JUDGE_OUTPUT_SCHEMA = Object.freeze({
       type: 'string',
       description: `One-paragraph reason for the verdict, <= ${RATIONALE_MAX} characters.`,
     },
-    // ── authoring 组：回答「怎么写」（Phase A/B 期间只留档不启用）──
+    // authoring 组：回答「怎么写」（Phase A/B 期间只留档不启用）
     name: {
       type: 'string',
       description: 'ASCII kebab-case skill slug, e.g. "pdf-report-review". Never a join of tool names.',
@@ -297,8 +295,7 @@ export const JUDGE_OUTPUT_SCHEMA = Object.freeze({
   },
 });
 
-// ── 本地校验（不信模型守 schema 之外的约定）──────────────────────────────
-
+// 本地校验（不信模型守 schema 之外的约定）
 /**
  * 校验并清洗 verdict 组。返回 null 表示这条产出不可用（调用方据此降级）。
  * @param {unknown} raw
@@ -348,8 +345,7 @@ export function normalizeAuthoring(raw) {
   return Object.keys(out).length ? out : null;
 }
 
-// ── 主入口 ───────────────────────────────────────────────────────────────
-
+// 主入口
 export const DEFAULT_TIMEOUT_MS = 60_000;
 
 // ⭐ 子代理「空壳会话」根因字段（2026-09-27 取证，项目 KNOWLEDGE.md K114）。
@@ -361,7 +357,7 @@ export const DEFAULT_TIMEOUT_MS = 60_000;
 // ⚠️ 与 provider/model「跟随宿主默认」不同，这个**必须**给默认值 —— 不给就是空壳。
 export const DEFAULT_AGENT_PRESET = 'agint';
 
-// ── provider / model 离线兜底值（2026-10-08 取证后新增）────────────────────
+// provider / model 离线兜底值（2026-10-08 取证后新增）
 // ⛔ 这三个常量**不是运行时真源**：正常路径一律走宿主
 // `ctx.get('agentDefaultModel').currentSelection()`（见下方 resolveLlmSelection）。
 // 只有宿主服务缺席的部署（离线 smoke / 假 ctx）才落到这里，因此它们必须与宿主

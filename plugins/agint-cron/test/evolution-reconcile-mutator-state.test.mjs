@@ -57,8 +57,6 @@ function makeFixture({ committed = [], commitIds = [], preimageFiles = [], mutat
   return { root, storageDir, repoRoot, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-// ── judgeMutatorSource：纯函数，四态 ──────────────────────────────────
-
 test('judgeMutatorSource: 存储读不到 → absent（不是 unwired）', () => {
   assert.equal(judgeMutatorSource({ readable: false, count: 0 }, 5), 'absent');
 });
@@ -80,8 +78,6 @@ test('judgeMutatorSource: 读得到、为 0、无事件 → consistent（确实�
 test('judgeMutatorSource: 读得到、部分行 → gap', () => {
   assert.equal(judgeMutatorSource({ readable: true, count: 2 }, 4), 'gap');
 });
-
-// ── 三态在端到端里的落点 ────────────────────────────────────────────
 
 test('端到端: 有 committed 事件 + commits 表 0 行 → unwired + R4 命中', () => {
   const f = makeFixture({
@@ -130,8 +126,6 @@ test('端到端: 只记了一半 → gap', () => {
   } finally { f.cleanup(); }
 });
 
-// ── 「读不到」必须与「读到 0」严格分开 ───────────────────────────────
-
 test('端到端: 无 agint_mutator.json → absent，且**不**报 R4', () => {
   const f = makeFixture({
     committed: [{ proposalId: PID, preimagePath: PREIMAGE_REL }],
@@ -158,8 +152,6 @@ test('端到端: agint_mutator.json 是坏 JSON → 仍判 absent，不冒充 0 
   } finally { f.cleanup(); }
 });
 
-// ── R4 是软差异，不拉红 verdict（与 R3 同级） ──────────────────────────
-
 test('R4 只进 softDiffs，不动 hardDiffs / verdict.pass', () => {
   const f = makeFixture({
     committed: [{ proposalId: PID, preimagePath: PREIMAGE_REL }],
@@ -183,8 +175,6 @@ test('无 committed 事件 + commits 表空 → consistent，零差异（干净�
   } finally { f.cleanup(); }
 });
 
-// ── 纪律：字典形态的表也必须读出行数（dsh 磁盘上是 dict 不是 array） ──
-
 test('端到端: commits 表是 dict 形态 → 行数照样读出（不是恒 0）', () => {
   const f = makeFixture({
     // committed 给 3 条，与 dict 里的 2 行形成真实缺口 —— 否则 2 >= 3 不成立，
@@ -204,8 +194,6 @@ test('端到端: commits 表是 dict 形态 → 行数照样读出（不是恒 0
     assert.equal(r.counts.mutatorState, 'gap');
   } finally { f.cleanup(); }
 });
-
-// ── 导出契约 ────────────────────────────────────────────────────────
 
 test('导出契约: judgeMutatorSource 已导出且是函数', () => {
   assert.equal(typeof judgeMutatorSource, 'function');

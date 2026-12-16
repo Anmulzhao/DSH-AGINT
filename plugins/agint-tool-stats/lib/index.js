@@ -120,7 +120,7 @@ function apply(ctx, config) {
   const turnUsagePath = resolvePath(config.turnUsagePath);
   const sessionsRoot = resolvePath(config.sessionsRoot);
 
-  // ── turn 级 billing（B2，2026-12-09）──
+  // turn 级 billing（B2，2026-12-09）
   // 宿主 mod hook：turn.complete 含 TurnUsage（input/output/cache token + model），
   // 是**实际计费额**（区别于 tokenMeter 的"调用前后会话累计差值"口径）。
   //
@@ -163,7 +163,7 @@ function apply(ctx, config) {
         registeredDisposer = mods.add({
           name: 'agint-tool-stats',
           register(on) {
-            // ── turn.complete hook（waterfall：保持链通，旁路落盘）──
+            // turn.complete hook（waterfall：保持链通，旁路落盘）
             on('turn.complete', async ($, e, next) => {
               try {
                 const usage = e?.usage;
@@ -246,7 +246,7 @@ function apply(ctx, config) {
               return { text: e?.answer ?? '' };
             });
 
-            // ── ui.render hook（band 小条渲染）──
+            // ui.render hook（band 小条渲染）
             // 宿主在 prompt 上方画 AbovePrompt band，通过 ui.render 事件调所有 mod 的这个 hook。
             // hook 返回 UiNode 树（Box/Text/Button），宿主序列化成纯数据后渲染。
             //
@@ -316,7 +316,7 @@ function apply(ctx, config) {
     };
   }, 'agint-tool-stats: turn.complete mod hook');
 
-  // ── 工具面减法（2026-12-08）──
+  // 工具面减法（2026-12-08）
   // 挂 agent/created（global: true，否则 scope-filtered 只收到自己 agent 的）。
   // 默认 dryRun：只在日志里报「命中几个、省多少字节」，不动工具面。
   ctx.effect(
@@ -334,7 +334,7 @@ function apply(ctx, config) {
   let currentSessionId = null;
   let writeQueue = Promise.resolve();
 
-  // ── token 计量（2026-10-21 接上游 ctx.tokenMeter，见 capability-boundary.md §4 F3）──
+  // token 计量（2026-10-21 接上游 ctx.tokenMeter，见 capability-boundary.md §4 F3）
   //
   // 为什么在这里接：D-QAF Phase 3 的「有效进化增量 = Δ(任务完成率) / Δ(Token消耗 +
   // 步数 + 时间)」里，token 项此前**恒缺** —— 全仓 grep token 只有 13 行「恒 null」
@@ -377,7 +377,7 @@ function apply(ctx, config) {
   /** 每次工具调用开始前的累计值，供 tools/result 时算 delta。 */
   let tokensBeforeCall = null;
 
-  // ── Throttle：tool_stats_summary 一小时最多 N 次，防失控 ──
+  // Throttle：tool_stats_summary 一小时最多 N 次，防失控
   // 内部计数器：按 1 小时桶滚动清零。
   const THROTTLE_PER_HOUR = 5;
   let throttleWindowStart = Date.now();
@@ -398,7 +398,7 @@ function apply(ctx, config) {
     throttleCount++;
   }
 
-  // ── 维护当前 session id（监听 session/created 拿 id） ──
+  // 维护当前 session id（监听 session/created 拿 id）
   // 2026-10-21：同时留一份 session 对象引用 —— tokenMeter.measure() 要的是 Session
   // 实例而不是 id，只存 id 会让 token 计量恒 null（那是"看起来接上了其实没接"）。
   // err-scope: host-aggregate —— session/created 是宿主 emit。
@@ -413,7 +413,7 @@ function apply(ctx, config) {
     }
   });
 
-  // ── 核心：监听 tools/result（emit 模式，只追加写） ──
+  // 核心：监听 tools/result（emit 模式，只追加写）
   // 签名：'(exec: ToolExecution, result: ToolExecutionResult) => undefined'
   // emit 模式无 next()，不能修改结果。
   // ⚠️ 原文写「Listener failures are contained」——**cordis 4.2 起不再成立**：
@@ -449,7 +449,7 @@ function apply(ctx, config) {
     }
   });
 
-  // ── turn 级精确 token（2026-12-13，接上游 deriveTurnTokenUsage）────────
+  // turn 级精确 token（2026-12-13，接上游 deriveTurnTokenUsage）
   //
   // 为什么在 turn 级另开一路而不是改 deltaTokens：
   //   deltaTokens = 一次工具调用前后的会话累计压力差（含该轮模型回复、启发式估算）。
@@ -527,7 +527,7 @@ function apply(ctx, config) {
     }
   });
 
-  // ── D1 迁移：会话内容读优先走上游 sessionQuery ──────────────────────────
+  // D1 迁移：会话内容读优先走上游 sessionQuery
   // 2026-10-21：backfill 原先 `loadSession(log.path)` 走本地 zstd 解压。
   // 上游 `sessionQuery.readSession(id)` 直接给重放校验过的事件流 ⇒ 不碰磁盘。
   // 上游缺席时回落本地（经 session-source 注入的 readLocal = decompressSession）。
@@ -543,7 +543,7 @@ function apply(ctx, config) {
     readLocal: (path) => decompressSession(path),
   });
 
-  // ── 读取：暴露 agint.toolStats Service ──
+  // 读取：暴露 agint.toolStats Service
   const toolStats = {
     async summary(args = {}) {
       const records = await readAllRecords(jsonlPath);
@@ -692,7 +692,7 @@ function apply(ctx, config) {
   // 单独 provide 一个键：smoke 与 cron 的清理清单都按这个键取，不经过对象属性。
   ctx.provide('agint.toolStats.prune', (args) => toolStats.prune(args));
 
-  // ── 注册 model-visible 工具（让模型能在会话中调 summary） ──
+  // 注册 model-visible 工具（让模型能在会话中调 summary）
   ctx.tools.register(defineTool({
     name: 'tool_stats_summary',
     description:
@@ -765,7 +765,7 @@ async function persist(exec, result, sessionId, jsonlPath, tokenInfo = {}) {
   const argFingerprint = createHash('sha256')
     .update(`${tool}::${stableStringify(args)}`)
     .digest('hex');
-  // ─── D-QAF 字段 (提案 42b038aa 组合级 C-HARM) ────────────────
+  // D-QAF 字段 (提案 42b038aa 组合级 C-HARM)
   // argsHash: 纯 args 的 hash(不含 tool 名),用于 C-Reuse 检测同类调用
   // parentIdx: 调用依赖树父节点,用于 C-Alignment 并行/串行检测
   // 两者默认 null,LLM 不传也能正常 append(向后兼容)
@@ -787,13 +787,13 @@ async function persist(exec, result, sessionId, jsonlPath, tokenInfo = {}) {
     argFingerprint,
     argsHash,
     parentIdx,
-    // ── token 计量（2026-10-21，消费上游 ctx.tokenMeter）──
+    // token 计量（2026-10-21，消费上游 ctx.tokenMeter）
     // deltaTokens: 本次调用前后会话累计 token 的差值。null = 没测到（不是 0）。
     // tokenSource: 'tokenMeter' = 上游在位；null = 上游缺席，全部记 null。
     // ⚠️ 口径：这是"调用前后的累计差"，含该轮模型回复，不等于本次工具调用本身的计费额。
     deltaTokens: tokenInfo.deltaTokens ?? null,
     tokenSource: tokenInfo.tokenSource ?? null,
-    // ── 参数落盘（2026-12-13）──
+    // 参数落盘（2026-12-13）
     // storeArgs=false（默认）⇒ 不落正文，只落字节数与前 120 字符。
     // 判据：指纹（sha256）已在上面用**完整** args 算完，正文对统计口径零增量。
     ...argsFieldOf(args, tokenInfo.storeArgs === true),
@@ -825,7 +825,7 @@ async function readAllRecords(jsonlPath) {
   return out;
 }
 
-// ── 回填：用 session log 给 JSONL 补 callTs / latencyMs / turn / step / sessionId ──
+// 回填：用 session log 给 JSONL 补 callTs / latencyMs / turn / step / sessionId
 //
 // D1 迁移（2026-10-21）：原先 `loadSession(log.path)` 走本地 zstd 解压。
 // 上游 `sessionQuery.readSession(id)` 直接给重放校验过的事件流 ⇒ 不碰磁盘。

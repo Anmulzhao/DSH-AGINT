@@ -25,8 +25,6 @@ const GOOD_PROPOSAL = {
   payload: { source: 'x' },
 };
 
-// ── ① 解析形态 ────────────────────────────────────────────────────────
-
 test('分服务名形态：ctx.get("agint.population.ingest") 优先命中', () => {
   const ingest = async () => ({ variant_id: 'v1' });
   const ctx = { get: (k) => (k === 'agint.population.ingest' ? ingest : undefined), getService: () => undefined };
@@ -55,8 +53,6 @@ test('两种键都不可得 → null，不抛错', () => {
   assert.equal(resolvePopulationIngest({ get: () => undefined, getService: () => undefined }), null);
   assert.equal(resolvePopulationIngest({}), null, 'ctx 连 get/getService 都没有时必须安静返回 null');
 });
-
-// ── ② 软失败纪律 ──────────────────────────────────────────────────────
 
 test('服务缺位 → ingested:false + 原因，不抛错', async () => {
   const r = await recordSynthesizedVariant({ get: () => undefined, getService: () => undefined }, GOOD_PROPOSAL, 't-1');

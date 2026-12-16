@@ -213,7 +213,7 @@ export async function evaluatePlugin(ctx, target, opts = {}) {
     raw: null,
   };
 
-  // ── 防御性：target 形状校验 ────────────────────────────────────────────
+  // 防御性：target 形状校验
   if (!target || !TARGET_KINDS.has(target.kind)) {
     return { ...baseResult, status: 'error', reason: `invalid target kind: ${target?.kind}` };
   }
@@ -221,18 +221,18 @@ export async function evaluatePlugin(ctx, target, opts = {}) {
     return { ...baseResult, status: 'error', reason: target.id === SELF_PLUGIN_ID ? 'self-evaluation refused' : 'missing target.id' };
   }
 
-  // ── ctx 不可用 ──────────────────────────────────────────────────────────
+  // ctx 不可用
   if (!ctx || typeof ctx.get !== 'function') {
     return { ...baseResult, reason: 'ctx unavailable' };
   }
 
-  // ── qualityEvaluator service 不可用 ──────────────────────────────────
+  // qualityEvaluator service 不可用
   const evaluator = ctx.get('agint.qualityEvaluator');
   if (!evaluator || typeof evaluator.evaluate !== 'function') {
     return { ...baseResult, reason: 'agint.qualityEvaluator service unavailable' };
   }
 
-  // ── 真实评估（带 timeout）────────────────────────────────────────────
+  // 真实评估（带 timeout）
   const timeoutMs = opts.timeoutMs ?? DEFAULTS.evaluateTimeoutMs;
   let timer = null;
   try {
@@ -358,8 +358,7 @@ export function toCandidateQualityField(results) {
   return map;
 }
 
-// ── helpers ─────────────────────────────────────────────────────────────
-
+// helpers
 function homogeneityAlignmentReductionMutabilityAvg(harm) {
   if (!harm || typeof harm !== 'object') return null;
   const vals = [harm.homogeneity, harm.alignment, harm.reduction, harm.mutability]

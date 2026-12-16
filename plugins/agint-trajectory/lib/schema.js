@@ -15,13 +15,11 @@
 
 import { z } from 'zod';
 
-// ── 域与版本 ──────────────────────────────────────────────────────────────
-
+// 域与版本
 export const DOMAIN_NAME = 'agint_trajectory';
 export const SCHEMA_VERSION = 1;
 
-// ── 枚举（§3.2）──────────────────────────────────────────────────────────
-
+// 枚举（§3.2）
 /** 五类轨迹源（§2.1 R1） */
 export const SOURCES = Object.freeze(['task', 'dream', 'eval', 'evolution', 'subagent']);
 
@@ -43,8 +41,7 @@ export const RECORD_MODES = Object.freeze(['count-only', 'live']);
 /** 轨迹进入记录器的通道（§5.1 v0.3 降级路径：event-bus 不可用时退回 explicit） */
 export const VIAS = Object.freeze(['explicit', 'event']);
 
-// ── 治理参数默认值（§7.2 / §7.4）──────────────────────────────────────────
-
+// 治理参数默认值（§7.2 / §7.4）
 export const DEFAULTS = Object.freeze({
   /** 单条 payload 内联上限，超限截断并置 truncated=true */
   MAX_PAYLOAD_BYTES: 256 * 1024,
@@ -80,8 +77,7 @@ export const DEFAULTS = Object.freeze({
   SAFETY_FACTOR: 2,
 });
 
-// ── 脱敏规则（§7.2 / §7.3，规则不追求穷举，诚实标注边界）─────────────────
-
+// 脱敏规则（§7.2 / §7.3，规则不追求穷举，诚实标注边界）
 export const DEFAULT_REDACT_RULES = Object.freeze([
   { name: 'openai-key', pattern: 'sk-[A-Za-z0-9_-]{16,}' },
   { name: 'bearer', pattern: 'Bearer\\s+[A-Za-z0-9._~+/=-]{8,}' },
@@ -93,8 +89,7 @@ export const DEFAULT_REDACT_RULES = Object.freeze([
 
 export const REDACTED = '[REDACTED]';
 
-// ── 记录 schema ──────────────────────────────────────────────────────────
-
+// 记录 schema
 export const StepSchema = z.object({
   seq: z.number().int().nonnegative(),
   role: z.enum(ROLES),
@@ -231,8 +226,7 @@ export const CalibrationStateSchema = z.object({
   lastReport: CalibrationReportSchema.optional().nullable(),
 });
 
-// ── 配置（cordis patch config）───────────────────────────────────────────
-
+// 配置（cordis patch config）
 const dshHome = () => process.env.DSH_HOME || `${process.env.HOME ?? ''}/.dsh`;
 
 export const ConfigSchema = z.object({
@@ -267,8 +261,7 @@ export const ConfigSchema = z.object({
   safetyFactor: z.number().positive().default(DEFAULTS.SAFETY_FACTOR),
 }).passthrough();
 
-// ── 预算方程（§7.4）──────────────────────────────────────────────────────
-
+// 预算方程（§7.4）
 /**
  * 由标定期报告推导容量参数。三者职责分离：
  *   MAX_PER_DAY = 护栏（防单日洪峰，不参与容量规划）

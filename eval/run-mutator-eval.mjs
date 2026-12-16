@@ -29,8 +29,6 @@ const AGINT_ROOT = resolve(__dirname, '..');
 const AGINT_URL = pathToFileURL(AGINT_ROOT).href;
 const SCENARIO_FILE = join(__dirname, 'scenarios', 'dedicated', 'agint-mutator.scenario.json');
 
-// ── 加载 scenario JSON ───────────────────────────────────────────────────
-
 const raw = await readFile(SCENARIO_FILE, 'utf8');
 const parsed = JSON.parse(raw);
 // 兼容两种形态：纯数组（sprint 7 体例）或带 _purpose / _threshold / scenarios 字段的对象（Sprint 8 收口体例）
@@ -40,12 +38,9 @@ if (!Array.isArray(scenarios) || scenarios.length < 10) {
   process.exit(1);
 }
 
-// ── 加载真实 lib（动态 import — ESM） ────────────────────────────────────
-
 const pluginMod = await import(`${AGINT_URL}/plugins/agint-mutator/lib/index.js`);
 const { _deriveTargetPlugin, _pickKindFromSeed } = pluginMod;
 
-// ── mock ctx 工厂 ──
 // 4 表 in-memory Map + 软依赖注入（diagnosis / evolution / dream / sandbox / policy）。
 // 红线：runner 只 import lib/index.js，不修改 lib/。commit 涉及 fs → tmpdir 隔离 + cleanup。
 const DIAG_BASE = { queryAnnotations: async () => [], report: async () => ({}), annotate: async () => ({ rootCause: 'PROMPT_DEFICIENCY', evidence: 'agint-mutator' }) };
@@ -97,11 +92,8 @@ function makeFakeCtx({ services = {}, deps = null, writePreimage = false, sandbo
   return { services, tables, workdir, cleanup: () => { if (workdir) try { rmSync(workdir, { recursive: true, force: true }); } catch (_e) { /* ignore */ } } };
 }
 
-// ── 来源 service 用：diagnosis / evolution mock 构造 ──
 const mockDiagnosis = (rootCause, evidence = 'in agint-mutator') => ({ ...DIAG_BASE, annotate: async () => ({ rootCause, evidence }) });
 const mockEvolution = (matches = []) => ({ ...EVO_BASE, queryFailures: async () => matches });
-
-// ── assert helpers ───────────────────────────────────────────────────────
 
 function assertPureFn(scenario, args, exp) {
   const svc = scenario.input[0].service;
@@ -239,8 +231,6 @@ async function assertMetricEvent(env, args, exp) {
   }
 }
 
-// ── 单 scenario 执行 ─────────────────────────────────────────────────────
-
 async function runOne(scenario) {
   const input = scenario.input[0];
   const args = input.args ?? {};
@@ -274,8 +264,6 @@ async function runOne(scenario) {
 
   return { ok: false, detail: `unsupported action=${input.action}` };
 }
-
-// ── 主循环 ────────────────────────────────────────────────────────────────
 
 const results = [];
 console.log(`\n[agint-mutator eval] ${scenarios.length} scenarios\n`);

@@ -12,8 +12,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { welchTTest, bonferroniAdjust, cohensD, decideWinner } from '../lib/statistics.js';
 
-// ── welchTTest ────────────────────────────────────────────────────────
-
 test('welchTTest: 等均值样本 → pValue 接近 1', () => {
   const r = welchTTest([0.5, 0.5, 0.5], [0.5, 0.5, 0.5]);
   assert.equal(r.t, 0);
@@ -44,8 +42,6 @@ test('welchTTest: 全相等（零方差）→ pValue=1', () => {
   assert.equal(r.pValue, 1);
 });
 
-// ── bonferroniAdjust ──────────────────────────────────────────────────
-
 test('bonferroniAdjust: α=0.05 / k=4 → 0.0125', () => {
   assert.equal(bonferroniAdjust(0.05, 4), 0.0125);
 });
@@ -58,8 +54,6 @@ test('bonferroniAdjust: numTests=0 → 返 α（边界）', () => {
   assert.equal(bonferroniAdjust(0.05, 0), 0.05);
   assert.equal(bonferroniAdjust(0.05, -1), 0.05);
 });
-
-// ── cohensD ───────────────────────────────────────────────────────────
 
 test('cohensD: 差异 0（相同样本）→ 0', () => {
   assert.equal(cohensD([0.5, 0.5, 0.5], [0.5, 0.5, 0.5]), 0);
@@ -76,8 +70,6 @@ test('cohensD: pooledStd=0（边界）→ 0', () => {
   const d = cohensD([1, 1, 1, 1], [1, 1, 1, 1]);
   assert.equal(d, 0);
 });
-
-// ── decideWinner ──────────────────────────────────────────────────────
 
 test('decideWinner: 常数组（0.9×10 vs 0.5×10）→ inconclusive（v0.7.0 epsilon 护栏，零方差不得假显著）', () => {
   const a = Array(10).fill(0.9);

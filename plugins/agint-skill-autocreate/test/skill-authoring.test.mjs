@@ -46,8 +46,7 @@ import {
 import { checkSkillSemantics, blockersOf } from '../lib/semantics.js';
 import { CONCRETE_RE } from '../lib/templates.js';
 
-// ── 工具 ────────────────────────────────────────────────────────────────
-
+// 工具
 /** 极简 frontmatter 解析：只为把真实 SKILL.md 原文还原成 draft（不引入 yaml 依赖）。 */
 function draftFromSkillMd(raw) {
   const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -69,8 +68,7 @@ function draftFromSkillMd(raw) {
 
 const codesOf = (findings) => findings.map((f) => f.code);
 
-// ── 真实产物 fixture（逐字取自生产 skills_root）──────────────────────────
-
+// 真实产物 fixture（逐字取自生产 skills_root）
 /** 2026-09-17 发布；mtime 2026-09-18 12:21:09（被改写过的"最佳版本"） */
 const MD_GLOB = `---
 name: glob-glob-glob-glob

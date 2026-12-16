@@ -33,9 +33,7 @@ import {
 const SR = 'SUCCESS_RATE'; // τ=3.0, τ_deadzone=1.5
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 
-// ─────────────────────────────────────────────────────────────────────
 // 设计文档的已知偏差（2026-10-02 大鱼拍板：以公式为准）
-// ─────────────────────────────────────────────────────────────────────
 
 const KNOWN_DESIGN_DEVIATIONS = [
   {
@@ -49,9 +47,7 @@ const KNOWN_DESIGN_DEVIATIONS = [
   },
 ];
 
-// ─────────────────────────────────────────────────────────────────────
 // §2.3.1 指标标准化
-// ─────────────────────────────────────────────────────────────────────
 
 test('normalizedDelta: 常规百分比变化', () => {
   near(normalizedDelta(100, 105), 5);
@@ -76,9 +72,7 @@ test('normalizedDelta: 非有限输入返回 null', () => {
   assert.equal(normalizedDelta(1, Infinity), null);
 });
 
-// ─────────────────────────────────────────────────────────────────────
 // §2.3.2 维度 2/3
-// ─────────────────────────────────────────────────────────────────────
 
 test('tauFor: 附录B 缺省表 + 未知/二值指标返回 null', () => {
   near(tauFor(SR), 3.0);
@@ -109,9 +103,7 @@ test('informativeness: 预测0⇒0，|预测|≥τ⇒1（防保守刷分维度�
   assert.equal(informativeness(1, 'SAFETY'), null);
 });
 
-// ─────────────────────────────────────────────────────────────────────
 // §2.3.2 维度 1：方向正确性（含死区与一票否决的优先级）
-// ─────────────────────────────────────────────────────────────────────
 
 test('directionalAccuracy: 方向一致=1，一致为负也对（预测退化且准确）', () => {
   assert.equal(directionalAccuracy(4, 3.8, false), 1);
@@ -139,9 +131,7 @@ test('directionalAccuracy: ⛔ 方向冲突优先于死区（拍板决议）', (
   assert.equal(directionalAccuracy(-3, 2.5, false), 0);
 });
 
-// ─────────────────────────────────────────────────────────────────────
 // §2.4.3 死区
-// ─────────────────────────────────────────────────────────────────────
 
 test('deadZoneThreshold: 默认 0.5×τ，噪声更大时改用噪声值', () => {
   near(deadZoneThreshold(SR).threshold, 1.5);
@@ -166,9 +156,7 @@ test('isDeadZone: 边界值（严格小于，|actual|=τ 不算死区）', () =>
   assert.equal(isDeadZone(-0.9, SR).isDeadZone, true, '负向同样计入');
 });
 
-// ─────────────────────────────────────────────────────────────────────
 // §2.3.3 综合评分 PQ
-// ─────────────────────────────────────────────────────────────────────
 
 test('scorePrediction: 理想预测（方向对、幅度准、够大胆）', () => {
   const r = scorePrediction({ predictedDelta: 4, actualDelta: 3.8, targetMetric: SR });
@@ -193,8 +181,7 @@ test('scorePrediction: 落入死区 ⇒ DA 减半（但不被 IF 归零，因为
   near(r.pq, 0.2845, 1e-3);
 });
 
-// ── 验收标准 #2：防保守刷分专项 ──────────────────────────────────────
-
+// 验收标准 #2：防保守刷分专项
 test('验收#2: 预测 Δ=0 时 PQ 必须 < 0.25（防「永远预测 0」退化策略）', () => {
   for (const actual of [0, 0.1, -0.1, 0.4, -0.4]) {
     const r = scorePrediction({ predictedDelta: 0, actualDelta: actual, targetMetric: SR });
@@ -230,8 +217,7 @@ test('ZERO_INFO_EPSILON 取 0.01（τ 的 1%）并被导出供审查', () => {
   near(ZERO_INFO_EPSILON * TAU_METRIC[SR], 0.03, 1e-12);
 });
 
-// ── 验收标准 #3：方向错一票否决 ──────────────────────────────────────
-
+// 验收标准 #3：方向错一票否决
 test('验收#3: 方向不符时 PQ == 0，无论 MC 多高', () => {
   for (const [p, a] of [[4, -1], [4, -0.3], [4, -10], [-3, 2.5], [0.5, -8]]) {
     const r = scorePrediction({ predictedDelta: p, actualDelta: a, targetMetric: SR });
@@ -253,8 +239,7 @@ test('验收#3: MC 再高也救不了方向错（幅度与方向解耦的证明�
   assert.equal(big.pq, 0);
 });
 
-// ── 边界与降级 ───────────────────────────────────────────────────────
-
+// 边界与降级
 test('scorePrediction: 未预测（null）⇒ pq=null + NOT_PREDICTED（不用 0 冒充）', () => {
   const r = scorePrediction({ predictedDelta: null, actualDelta: 3, targetMetric: SR });
   assert.equal(r.pq, null);
@@ -281,8 +266,7 @@ test('scorePrediction: 返回值带 tau 与死区依据，便于报告溯源', (
   assert.equal(r.deadZoneBasis, 'TAU_FACTOR');
 });
 
-// ── 与设计附录 A 的已知偏差（显式记录，防后人"修"测试去迁就笔误）──────
-
+// 与设计附录 A 的已知偏差（显式记录，防后人"修"测试去迁就笔误）
 test('与设计附录A 的两行已知偏差（以公式为准，理由见 KNOWN_DESIGN_DEVIATIONS）', () => {
   const [d1, d2] = KNOWN_DESIGN_DEVIATIONS;
   const r1 = scorePrediction({ predictedDelta: d1.predicted, actualDelta: d1.actual, targetMetric: d1.metric });
@@ -302,8 +286,7 @@ test('PQ 权重与设计 §2.3.3 一致（0.6 MC / 0.4 IF）', () => {
   near(r.pq, r.DA * (0.6 * r.MC + 0.4 * r.IF), 1e-12);
 });
 
-// ── §2.3.4 桶置信度 ──────────────────────────────────────────────────
-
+// §2.3.4 桶置信度
 test('bucketConfidence: 三级门槛（n≥10 STABLE / n≥5 PROVISIONAL / 其余 CALIBRATING）', () => {
   assert.equal(bucketConfidence(0), 'CALIBRATING');
   assert.equal(bucketConfidence(4), 'CALIBRATING');
@@ -314,8 +297,7 @@ test('bucketConfidence: 三级门槛（n≥10 STABLE / n≥5 PROVISIONAL / 其�
   assert.equal(bucketConfidence(NaN), 'CALIBRATING', '非法样本量不乐观升级');
 });
 
-// ── §2.5.1 桶聚合 ────────────────────────────────────────────────────
-
+// §2.5.1 桶聚合
 test('aggregateBucket: 空桶统计量为 null（不用 0 冒充「效果为零」）', () => {
   const b = aggregateBucket({ mutationType: 'TOOL_SYNTHESIS', targetMetric: SR, records: [] });
   assert.equal(b.bucketKey, 'TOOL_SYNTHESIS::SUCCESS_RATE');
@@ -376,8 +358,7 @@ test('τ 表与二值指标清单符合设计附录 B', () => {
   assert.deepEqual([...BINARY_METRICS], ['SAFETY']);
 });
 
-// ── A 包：评估噪声标准差 ─────────────────────────────────────────────
-
+// A 包：评估噪声标准差
 test('noiseStdOf: 同值序列 ⇒ 0（确定性仪器的真实噪声底）', () => {
   assert.equal(noiseStdOf([1, 1, 1]), 0);
 });

@@ -290,7 +290,7 @@ export function apply(ctx, config) {
       });
   };
 
-  // ── 启动探针 ──
+  // 启动探针
   // 在宿主内取 cuaAccess / cuaPrograms / cuaCompanionLauncher 与工具注册表，
   // 结果写 agint_cua_probe.json 并发到总线。两个出口：文件写失败时总线仍留痕，
   // 否则「插件没加载」与「加载了但写文件失败」在外部看起来完全一样。

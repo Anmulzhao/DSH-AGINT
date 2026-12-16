@@ -106,8 +106,6 @@ test('耗时只累加测得值，并给出测得条数', () => {
   assert.equal(w.durationMeasured, 2);
 });
 
-// ── turn 级精确 token（2026-12-13）──────────────────────────────────────
-
 const turnRec = (over = {}) => ({
   ts: 1000, sessionId: 's1', turn: 1, input_tokens: 100, output_tokens: 20,
   cache_read_input_tokens: null, cache_creation_input_tokens: null, total_tokens: 1000,

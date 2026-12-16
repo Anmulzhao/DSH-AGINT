@@ -216,7 +216,6 @@ export function checkAnchor(candidate, repoFiles = null, skillNames = []) {
   const newAsset = detectNewAssetIntent(hay);
   const norm = [...new Set(mentioned.map(normalizeAnchorPath).filter(Boolean))];
 
-  // ── 技能通道：driver 先查技能，命中即锚定成功 ──────────────────────
   const skillHit = resolveAnchorSkill(candidate, skillNames);
   if (skillHit) {
     return {
@@ -225,7 +224,6 @@ export function checkAnchor(candidate, repoFiles = null, skillNames = []) {
     };
   }
 
-  // ── 弱门：一条路径都没写 ──────────────────────────────────────────
   if (norm.length === 0) {
     return {
       ok: false, level: 'weak', mentioned, inRepo: [], suffixHit: null, skillHit: null, newAsset,
@@ -235,7 +233,6 @@ export function checkAnchor(candidate, repoFiles = null, skillNames = []) {
     };
   }
 
-  // ── 拿不到仓库清单：只跑弱门 ──────────────────────────────────────
   if (!Array.isArray(repoFiles) || repoFiles.length === 0) {
     return {
       ok: true, level: 'weak', mentioned, inRepo: [], suffixHit: null, skillHit: null, newAsset,
@@ -244,7 +241,6 @@ export function checkAnchor(candidate, repoFiles = null, skillNames = []) {
     };
   }
 
-  // ── 强门：写了路径，但仓库里一条都不存在 ──────────────────────────
   const set = new Set(repoFiles);
   const inRepo = norm.filter((p) => set.has(p));
   if (inRepo.length > 0) {

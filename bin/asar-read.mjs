@@ -28,7 +28,6 @@
  *   而不是假装查到了。
  */
 
-// ── 目录 JSON → 扁平表（"a/b/c" → {size, offset}）────────────────────────
 import { openSync, readSync, closeSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

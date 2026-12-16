@@ -68,7 +68,6 @@ test('组信号能收掉快照之后才加入进程组的子进程（组杀路�
     rmSync(dir, { recursive: true, force: true })
   })
 
-  // ── 快照时刻（等价于 killer.js 的 readProcTable + collectTree）──
   const snapshot = readProcTable()
   const treeAtSnapshot = collectTree(snapshot, leader.pid)
   assert.deepEqual(treeAtSnapshot, [leader.pid], '快照里应只有组长自己')
@@ -77,7 +76,6 @@ test('组信号能收掉快照之后才加入进程组的子进程（组杀路�
   assert.equal(snapshot.get(leader.pid).pgid, leader.pid, 'leader 应自成组长')
   assert.notEqual(leader.pid, process.pid, '绝不能把测试壳自己的组当目标')
 
-  // ── 快照之后，让组长 fork 一个新子进程 ──────────────────────
   process.kill(leader.pid, 'SIGUSR2')
   const born = await new Promise((resolve, reject) => {
     const deadline = Date.now() + 8000
@@ -96,7 +94,6 @@ test('组信号能收掉快照之后才加入进程组的子进程（组杀路�
   assert.equal(isAlive(born), true, '新子进程应已出生并存活')
   assert.ok(!treeAtSnapshot.includes(born), '新子进程按定义不在快照里 —— 这正是要测的点')
 
-  // ── 发组信号（与 killer.js 阶段 1/2 同一条语句）──────────────
   const pgid = snapshot.get(leader.pid).pgid
   process.kill(-pgid, 'SIGTERM')
 

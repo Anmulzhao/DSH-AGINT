@@ -24,12 +24,10 @@ const capability = await import(url('plugins/agint-self-model/lib/capability.js'
 const calibration = await import(url('plugins/agint-self-model/lib/calibration.js'));
 const selfModel = await import(url('plugins/agint-self-model/lib/index.js'));
 
-// ── 纯函数：classifyStatus（FROZEN 三态）────────────────────────────────────
 ok('classifyStatus CAN', capability.classifyStatus({ recentSuccess: 5, recentFailure: 0, nonEnvRootCauseRatio: 1 }) === 'CAN');
 ok('classifyStatus CANNOT', capability.classifyStatus({ recentSuccess: 0, recentFailure: 3, nonEnvRootCauseRatio: 1 }) === 'CANNOT');
 ok('classifyStatus UNCERTAIN (no samples)', capability.classifyStatus({ recentSuccess: 0, recentFailure: 0, nonEnvRootCauseRatio: 0 }) === 'UNCERTAIN');
 
-// ── 纯函数：computeCalibration（cold-start 守门 + 误差 >10% 护栏）─────────────
 const cal = calibration.computeCalibration([
   { domain: 'a', predicted: 0.9, actual: 0.9, samples: 20 }, // 误差 0 → 正常
   { domain: 'b', predicted: 0.9, actual: 0.5, samples: 20 }, // 误差 0.4 > 0.1 → miscalibrated
@@ -39,7 +37,6 @@ ok('computeCalibration cold-start 不计误差', cal.find((x) => x.domain === 'c
 ok('computeCalibration 误差>10% 触发 miscalibration', cal.find((x) => x.domain === 'b')._miscalibrated === true);
 ok('computeCalibration 误差≤10% 不触发', cal.find((x) => x.domain === 'a')._miscalibrated === false);
 
-// ── FROZEN：lastVerifiedAt 必填（空字符串硬抛错）──────────────────────────
 let threw = false;
 try {
   schema.CapabilityEntrySchema.parse({
@@ -57,7 +54,6 @@ try {
 } catch { validEntry = false; }
 ok('FROZEN 合法 CapabilityEntry 通过', validEntry);
 
-// ── 端到端：apply + update + snapshot + calibrate + A11 发布 ─────────────────
 function mockCtx(services = {}) {
   const provided = new Map(Object.entries(services));
   return {

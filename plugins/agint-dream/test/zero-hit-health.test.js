@@ -71,8 +71,6 @@ function sweepOnce(fx, extra = {}) {
   });
 }
 
-// ── 纯函数层 ──────────────────────────────────────────────────────────────
-
 test('updateZeroHitState: 连续零命中累加', () => {
   let s = { consecutiveZeroHit: 0, totalSweeps: 0, totalZeroHits: 0 };
   for (let i = 1; i <= 3; i += 1) {
@@ -119,8 +117,6 @@ test('evaluateZeroHitHealth: 阈值可配（配 1 则首次零命中即告警）
   assert.equal(evaluateZeroHitHealth({ consecutiveZeroHit: 1 }, { threshold: 1 }).status, 'degraded');
   assert.equal(evaluateZeroHitHealth({ consecutiveZeroHit: 1 }, { threshold: 5 }).status, 'ok');
 });
-
-// ── 集成层 ────────────────────────────────────────────────────────────────
 
 test('runSweep: 单次零命中返回 health.ok，但计数已记为 1', async () => {
   const fx = await makeEmptyFixture();

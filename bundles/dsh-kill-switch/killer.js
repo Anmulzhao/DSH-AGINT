@@ -249,7 +249,7 @@ export async function killTree(req) {
     return { ...plan, signalled: [], escalated: [], survivors: [], ok: false, dryRun: true };
   }
 
-  // ── 两层投递：组信号 + 逐个补刀，二者缺一不可 ──────────────────
+  // 两层投递：组信号 + 逐个补刀，二者缺一不可
   //
   // ⚠️ 组信号只能打到**与宿主同进程组**的进程。实测（2026-10-01 17:22，dsh pid 531931）：
   // dsh 起的工具进程 PGID ≠ PPID（当时那个 bash 的 PGID 就是它自己 pid），
@@ -270,7 +270,7 @@ export async function killTree(req) {
   const afterTerm = await waitGone(targets, mode === 'kill' ? killWaitMs : graceMs);
   const escalated = [];
 
-  // ── 阶段 2：升级 SIGKILL ────────────────────────────────────────
+  // 阶段 2：升级 SIGKILL
   if (afterTerm.length) {
     if (isWin32) {
       await taskkillTree(afterTerm[0]);

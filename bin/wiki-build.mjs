@@ -95,7 +95,6 @@ for (const p of paths) {
 const plan = buildPlan(files, { minSources: MIN_SOURCES, maxRatio: MAX_RATIO });
 const summary = summarizePlan(plan);
 
-// ── 硬门槛：逐字校验与链接完整性 ──────────────────────────────────
 const violations = verifyVerbatim(plan, files);
 const broken = checkLinks(plan, files.map((f) => f.path));
 if (violations.length || broken.length) {

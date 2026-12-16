@@ -20,8 +20,6 @@
  */
 
 class ExternalProvider {
-  // === 基本信息 ===
-
   /** Provider 短标识（如 'honcho', 'hindsight', 'mem0', 'builtin'） */
   get name() {
     throw new Error('ExternalProvider.name: not implemented');
@@ -35,8 +33,6 @@ class ExternalProvider {
   get preCompressCheckpointApiVersion() {
     return 1;
   }
-
-  // === 核心生命周期（必须实现） ===
 
   /**
    * 是否可用：只检查配置/凭证，**不得发起网络请求**（§9.2 约束 6）。
@@ -69,8 +65,6 @@ class ExternalProvider {
   getToolSchemas() {
     throw new Error(`${this.constructor.name}.getToolSchemas: not implemented`);
   }
-
-  // === 有默认实现（可选 override） ===
 
   /** 不可用时的用户提示（配合 isAvailable() === false 使用） */
   unavailableReason() {
@@ -120,8 +114,6 @@ class ExternalProvider {
     /* default: no-op */
   }
 
-  // === 可选 Hooks（override 以启用） ===
-
   /** 每轮开始时调用 */
   async onTurnStart(turnNumber, message, kwargs) {
     /* default: no-op */
@@ -156,8 +148,6 @@ class ExternalProvider {
     /* default: no-op */
   }
 
-  // === 配置与备份（Sprint 17 接入 setup 向导） ===
-
   /** 配置 schema（用于 setup 向导） */
   getConfigSchema() {
     return [];
@@ -172,8 +162,6 @@ class ExternalProvider {
   backupPaths() {
     return [];
   }
-
-  // === 默认拒绝：未声明的工具必须显式失败 ===
 
   /**
    * 处理 provider 工具调用。
@@ -192,8 +180,6 @@ function safeName(provider) {
     return provider?.constructor?.name ?? 'unknown';
   }
 }
-
-// ── 实现完整性校验（§3.1 [2]）───────────────────────────────────────────
 
 /** 必须 override 的方法：解析到的函数若仍是基类 stub，视为未实现 */
 const REQUIRED_METHODS = Object.freeze(['isAvailable', 'initialize', 'getToolSchemas']);

@@ -37,7 +37,7 @@ function u(unitId, over = {}) {
   };
 }
 
-// ── 枚举与默认值 ────────────────────────────────────────────────────────────
+// 枚举与默认值
 test('枚举封闭：三层三个值、标签四个值，顺序即可见性由宽到严', () => {
   assert.deepEqual([...TIER_VALUES], ['EVOLUTION', 'VALIDATION', 'FROZEN']);
   assert.deepEqual([...LABEL_AUTHORITY_VALUES], ['UNSET', 'SILVER', 'GOLD', 'HELDOUT']);
@@ -56,7 +56,7 @@ test('H1/H3 是算术结果，不是写死的常数', () => {
   assert.equal(h1EvolutionMinFail(0), 0);
 });
 
-// ── sidecar 解析 ────────────────────────────────────────────────────────────
+// sidecar 解析
 test('sidecar 正常解析：124 条显式映射全收下', () => {
   const r = normalizeTierMap({
     tieringVersion: '1.0',
@@ -95,7 +95,7 @@ test('⛔ 缺 units 段必须报错', () => {
   assert.match(r.errors[0], /缺少 units/);
 });
 
-// ── 缺失映射 ────────────────────────────────────────────────────────────────
+// 缺失映射
 test('⛔ 单元缺映射 ⇒ 硬错，不给默认值兜底', () => {
   const r = assignTiers([u('a'), u('b')], new Map([['a', { visibility: 'EVOLUTION', labelAuthority: 'UNSET' }]]));
   assert.equal(r.ok, false, '缺映射静默取默认 = 「缺失映射」这条判据永远绿');
@@ -115,7 +115,7 @@ test('全部有映射 ⇒ 挂上两个字段且不改其他字段', () => {
   assert.equal(r.units[0].contentHash, 'sha256:' + 'a'.repeat(64), 'contentHash 不许被赋值流程改动');
 });
 
-// ── 读端门（三层隔离唯一真正起作用的地方）──────────────────────────────────
+// 读端门（三层隔离唯一真正起作用的地方）
 test('★ selectVisible 默认最严：不传 tier ⇒ 只看得见 Evolution', () => {
   const units = [u('a', { visibility: 'EVOLUTION' }), u('b', { visibility: 'FROZEN' }), u('c', { visibility: 'VALIDATION' })];
   assert.deepEqual(selectVisible(units).map((x) => x.unitId), ['a']);
@@ -147,7 +147,7 @@ test('★ assertNoLeak：层名非法 ⇒ 报错（否则「什么都查不出�
   assert.match(errs[0], /不是合法层名/);
 });
 
-// ── Frozen 聚合 hash ────────────────────────────────────────────────────────
+// Frozen 聚合 hash
 test('★ frozenAggregateHash 对 Frozen 集变化敏感（改一条 contentHash 即变）', () => {
   const h1 = frozenAggregateHash([u('a', { visibility: 'FROZEN' })]);
   const h2 = frozenAggregateHash([u('a', { visibility: 'FROZEN', contentHash: 'sha256:' + 'b'.repeat(64) })]);
@@ -176,7 +176,7 @@ test('空 Frozen 集也返回合法 hash（空集是事实，不是缺失）', (
   assert.match(frozenAggregateHash([u('a')]), /^sha256:[0-9a-f]{64}$/);
 });
 
-// ── summary 回写 ────────────────────────────────────────────────────────────
+// summary 回写
 test('summarizeTiers：三层计数加总必须等于总数', () => {
   const units = [u('a'), u('b'), u('c', { visibility: 'FROZEN' }), u('d', { visibility: 'VALIDATION' })];
   const s = summarizeTiers(units);
@@ -206,7 +206,7 @@ test('domainRatio 空清单 ⇒ ratio 0，不得除零得到 NaN', () => {
   assert.equal(r.ratio, 0);
 });
 
-// ── checkTierAssignment 判据 ────────────────────────────────────────────────
+// checkTierAssignment 判据
 test('判据：全合法分配 ⇒ ok', () => {
   const r = checkTierAssignment({
     units: [
@@ -358,7 +358,6 @@ test('配额只在显式给了 quota 时才校验（不给 ⇒ 不因未分配�
   assert.ok(r.errors.some((e) => /配额不符/.test(e) && /EVOLUTION/.test(e)));
 });
 
-// ────────────────────────────────────────────────────────────────────────────
 // SELF_PROOF —— 红绿自证记录（2026-10-03）
 //
 // 方法：逐条把门的条件放宽，跑 `node --test bin/lib/scenario-tier.test.mjs`，
@@ -385,4 +384,3 @@ test('配额只在显式给了 quota 时才校验（不给 ⇒ 不因未分配�
 //
 // ⛔ 上表是**当时的实测**。改本模块任何判据后，必须重跑一遍同样的放宽实验，
 //    否则「有测试」会退化成「有文件」。
-// ────────────────────────────────────────────────────────────────────────────

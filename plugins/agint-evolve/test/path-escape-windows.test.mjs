@@ -21,7 +21,6 @@ import { pathToFileURL } from 'node:url';
 
 const { apply } = await import('../lib/index.js');
 
-// ---- 真实形状的 root：本机 win32 盘符路径 ----
 const root = mkdtempSync(join(tmpdir(), 'agint-evolve-reviews-'));
 const rootReal = resolve(root);
 
@@ -31,7 +30,6 @@ writeFileSync(join(rootReal, reportName), '# 复盘正文\n', 'utf8');
 mkdirSync(join(rootReal, 'sub'), { recursive: true });
 writeFileSync(join(rootReal, 'sub', 'nested.md'), '# 嵌套\n', 'utf8');
 
-// ---- 造契约形状的 ctx（只提供 apply 真正用到的东西）----
 // 参考 lib/index.js:118-176 + 368：ctx.storageDomain.open / ctx.effect /
 // ctx.provide / ctx.get。缺哪个这里会立刻抛，不会静默降级。
 // 契约复刻（照 test/smoke.mjs:13-40 与 lib/index.js:368）：

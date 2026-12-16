@@ -175,7 +175,6 @@ export function renderBody(pattern, template, opts = {}) {
   return parts.join('\n');
 }
 
-// ── A2/A3 共用判据：正文里是否存在「具体值」 ───────────────────────────────
 //
 // 判据外部化：字符串可判定、纯函数可单测，不让生成者自评。
 //

@@ -22,8 +22,7 @@
 
 import { z } from 'zod';
 
-// ── 上限（Sprint14 §3.2）─────────────────────────────────────────────────
-
+// 上限（Sprint14 §3.2）
 export const LIMITS = Object.freeze({
   SKILL_STATES: 200,      // 超限 warn，不自动 prune
   CURATION_ACTIONS: 500,  // 超限 warn
@@ -32,8 +31,7 @@ export const LIMITS = Object.freeze({
   OVERLAP_CANDIDATES: 200,// Sprint 15 增表（超限 warn 不 prune）
 });
 
-// ── 状态机（Sprint14 §3.3 + Sprint15 §3.2 质量扩展）──────────────────────
-
+// 状态机（Sprint14 §3.3 + Sprint15 §3.2 质量扩展）
 /**
  * active  ──30天未用──▶ stale ──90天未用──▶ archived
  *   ▲                    │                    │
@@ -74,7 +72,7 @@ export const TRANSITION_ACTIONS = Object.freeze([
   'keep', 'stale', 'archive', 'reactivate', 'declining',
 ]);
 
-// ── D4：数据来源黑名单（三处副本之一）─────────────────────────────────────
+// D4：数据来源黑名单（三处副本之一）
 //
 // Sprint14 §2.1：curriculum 的挑战执行会刻意重复工具调用，若不隔离：
 //   - skill-autocreate 会把「做挑战」误判为可标准化重复模式 → 垃圾候选
@@ -117,8 +115,7 @@ export function isExcludedRecord(record) {
   return false;
 }
 
-// ── 自我评估禁止（P0-2 §9.4）─────────────────────────────────────────────
-
+// 自我评估禁止（P0-2 §9.4）
 const SELF_PROTECT_RE = /curator|curation|策展/i;
 
 /** 技能名命中策展关键词 → 自动进入 protected（防止策展优化策展） */

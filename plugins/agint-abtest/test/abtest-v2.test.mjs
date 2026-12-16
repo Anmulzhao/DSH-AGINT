@@ -59,8 +59,6 @@ async function freshTest(ctx, mod) {
   return ab;
 }
 
-// ── 1. putSample 基础 ──────────────────────────────────────────────────
-
 test('putSample: 确定性 id = smp-<testId>-<taskId>-<variant>', async () => {
   const ctx = makeMockCtx();
   const mod = await import(PLUGIN_PATH);
@@ -101,8 +99,6 @@ test('putSample: 缺 testId / 非法 variant / 非有限 score → throws', asyn
   await assert.rejects(() => ab._internal.putSample({ testId: 'abt-ghost', variant: 'A', taskId: 't0', score: 0.5 }), /查不到/);
 });
 
-// ── 2. 幂等 ────────────────────────────────────────────────────────────
-
 test('putSample: 同 (testId,taskId,variant) 重复注入不增行，覆盖旧分', async () => {
   const ctx = makeMockCtx();
   const mod = await import(PLUGIN_PATH);
@@ -115,8 +111,6 @@ test('putSample: 同 (testId,taskId,variant) 重复注入不增行，覆盖旧�
   assert.equal(ctx._tables.samples.size, 1, '重复注入不得增行');
   assert.equal(ctx._tables.samples.get(`smp-${testId}-t0-A`).score, 0.9);
 });
-
-// ── 3. report 配对取样 ─────────────────────────────────────────────────
 
 test('report: 任务难度混杂——配对显著而独立 pool 不显著 → winner=A', async () => {
   const ctx = makeMockCtx();
@@ -153,8 +147,6 @@ test('report: 未配对样本不计入——10 对 + 1 条 A-only → samples=20
   const r = await ab.report({ testId });
   assert.equal(r.samples, 20, '孤儿样本不得计入');
 });
-
-// ── 4. abort 与终态拒注 ────────────────────────────────────────────────
 
 test('abort: 置 status=aborted；listTests 可见；查不到抛错', async () => {
   const ctx = makeMockCtx();

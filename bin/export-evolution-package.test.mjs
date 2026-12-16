@@ -62,8 +62,7 @@ function run(root, dsh, args = []) {
   return { status: r.status, output: `${r.stdout || ''}\n${r.stderr || ''}` };
 }
 
-// ── D4：人工确认闸门（最重要）────────────────────────────────────────────
-
+// D4：人工确认闸门（最重要）
 test('⛔ D4：无参数时必须只 dry-run，不落盘任何包', () => {
   const { root, dsh } = makeSandbox({
     agint_evolution: { tables: { evolution_log: [{ id: 1, stage: 'evaluated' }] } },
@@ -122,8 +121,7 @@ test('✅ D4：--confirm + --out 才真正落盘', () => {
   }
 });
 
-// ── D1：白名单准入 ─────────────────────────────────────────────────────────
-
+// D1：白名单准入
 test('⛔ D1：memory 域（agint）绝不进包，即便文件存在', () => {
   const { root, dsh } = makeSandbox({
     agint: {
@@ -223,8 +221,7 @@ test('⛔ 同域多表必须落成不同文件（防打包覆盖静默丢数据�
   }
 });
 
-// ── D2：路径泛化 ───────────────────────────────────────────────────────────
-
+// D2：路径泛化
 test('✅ D2：包内绝对路径被泛化', () => {
   const { root, dsh } = makeSandbox({
     agint_evolution: {
@@ -251,8 +248,7 @@ test('✅ D2：包内绝对路径被泛化', () => {
   }
 });
 
-// ── D3：敏感扫描 ───────────────────────────────────────────────────────────
-
+// D3：敏感扫描
 test('⛔ D3：含凭据形态的记录整条排除，其余保留', () => {
   const { root, dsh } = makeSandbox({
     agint_evolution: {
@@ -304,8 +300,7 @@ test('✅ D3：排除动作必须记入脱敏报告（可复核）', () => {
   }
 });
 
-// ── D5 / D6 / 完整性 ───────────────────────────────────────────────────────
-
+// D5 / D6 / 完整性
 test('✅ D5：脱敏报告恒非空且声明不可逆', () => {
   const { root, dsh } = makeSandbox({
     agint_evolution: { tables: { evolution_log: [{ id: 1 }] } },
@@ -520,8 +515,7 @@ test('✅ 打包可复现：同输入两次打包字节一致（packageHash 可�
   }
 });
 
-// ── 01-code/diff.patch（Phase-3 设计 §3.6 Tier B 验收项 13）────────────────
-
+// 01-code/diff.patch（Phase-3 设计 §3.6 Tier B 验收项 13）
 /**
  * 在沙箱里造 preimage 备份。命名规则必须与引擎侧一致：
  *   `plugins/agint-evolution-driver/lib/index.js:1135`
@@ -668,7 +662,7 @@ test('✅ 无 preimage 时退回清单，且 R1 如实降级（不虚报）', ()
   }
 });
 
-// ── ledgerProofAvailable 的判据（2026-10-03 A1 补）───────────────────────
+// ledgerProofAvailable 的判据（2026-10-03 A1 补）
 //
 // ⭐ 这组用例盯的是一个**已经造成过假结论**的真 bug：
 //   判据原写成 `Array.isArray(t) ? t.length : 0`，而 dsh 存储域的表在磁盘上是 dict

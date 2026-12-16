@@ -36,8 +36,7 @@ import { scorePrediction } from '../lib/prediction-scoring.js';
 import { computeHypothesisLock } from '../lib/predictor.js';
 import { buildLockHypothesis } from '../lib/prediction-locker.js';
 
-// ── 夹具 ──────────────────────────────────────────────────────────────────
-
+// 夹具
 const STAMP = '2026-10-03T08-00-00-000Z';
 const CHANGED = 'plugins/agint-demo/lib/index.js';
 const PREIMAGE = `.agint-preimage/plugins__agint-demo__lib__index.js__${STAMP}.bak`;
@@ -179,8 +178,7 @@ function build({ dir, files, evo, runner, opts = {} }) {
   return { measurer, warns };
 }
 
-// ── A. TAP 汇总口径 ──────────────────────────────────────────────────────
-
+// A. TAP 汇总口径
 test('A1: 真 TAP 汇总行 → 计数与 passRate', () => {
   const s = parseTapSummary(tap(11, 0));
   assert.equal(s.passed, 11);
@@ -215,8 +213,7 @@ test('A5: 全 0（一条都没跑到）→ passRate null，不给 0 分', () => 
   assert.equal(s.passRate, null);
 });
 
-// ── B. actualDelta 单位 ──────────────────────────────────────────────────
-
+// B. actualDelta 单位
 test('B1: actualDelta = (候选 − 基线) × 100，单位百分点（与 τ=3.0pp 同量纲）', () => {
   assert.ok(Math.abs(computeActualDelta(8 / 11, 1) - (3 / 11) * 100) < 1e-9);
   assert.equal(computeActualDelta(0.5, 1), 50);
@@ -229,8 +226,7 @@ test('B2: 任一侧缺失 → null（⛔ 不是 0：写 0 就等于伪造了一�
   assert.equal(computeActualDelta(NaN, 1), null);
 });
 
-// ── C. 可测条目门槛 ──────────────────────────────────────────────────────
-
+// C. 可测条目门槛
 test('C1: 只有改动留在盘上的决策可测（REJECT/ABSTAIN 已回滚，没有改后态）', () => {
   assert.equal(isMeasurableEntry(entryOver({ summary: { ...entryOver().summary, decision: 'AUTO_DEPLOY' } })).ok, true);
   assert.equal(isMeasurableEntry(entryOver({ summary: { ...entryOver().summary, decision: 'PENDING_REVIEW' } })).ok, true);
@@ -247,8 +243,7 @@ test('C2: 没 preimagePath 的条目不可测（没备份就没有基线）', ()
   assert.equal(r.status, MEASURE_STATUS.NO_PREIMAGE);
 });
 
-// ── D. 双态真跑（真临时仓库）────────────────────────────────────────────
-
+// D. 双态真跑（真临时仓库）
 let repo;
 before(async () => { repo = await makeRepo(); });
 after(async () => { await rm(repo.dir, { recursive: true, force: true }); });
@@ -342,8 +337,7 @@ test('D4: 回归（候选比基线差）记负 delta，方向错 ⇒ DA=0 ⇒ PQ
   await rm(r2.dir, { recursive: true, force: true });
 });
 
-// ── E. 拒测路径：一律"没跑、没换、没落表" ────────────────────────────────
-
+// E. 拒测路径：一律"没跑、没换、没落表"
 test('E1: 缺 repoRoot / 缺 listRepoFiles / 服务无表方法 —— 三种没仪器都拒', async () => {
   const evo = makeEvo();
   const calls = [];
@@ -616,8 +610,7 @@ test('E9: 换不回去 ⇒ RESTORE_FAILED + needsAttention，且不落表', asyn
   await real.writeFile(join(repo.dir, CHANGED), 'export const v = "FIXED";\n');
 });
 
-// ── F. 复原核不上 sha：写行但带标记 ─────────────────────────────────────
-
+// F. 复原核不上 sha：写行但带标记
 test('F1: 复原后 sha 不一致 ⇒ 仍落表但 restoreVerified:false + needsAttention', async () => {
   const calls = [];
   const evo = makeEvo();
@@ -647,8 +640,7 @@ test('F1: 复原后 sha 不一致 ⇒ 仍落表但 restoreVerified:false + needs
   assert.ok(warns.some(([m]) => /sha 不一致/.test(m)));
 });
 
-// ── H. 篡改门（§2.4.2 第 6 步的调用点）─────────────────────────────────
-
+// H. 篡改门（§2.4.2 第 6 步的调用点）
 test('H1: 条目里的 predictedDelta 被改写 ⇒ CONTRACT_TAMPERED，不跑测试、不换文件、不写行', async () => {
   const e = entryOver();
   const evo = makeEvo({ entry: e });
@@ -699,8 +691,7 @@ test('H4: 没有预测的条目不受篡改门影响（actualDelta 仍是真观�
   assert.equal(evo.rows.get(CONTRACT).evidence.hypothesisLock, null);
 });
 
-// ── G. 批量：measurePending ──────────────────────────────────────────────
-
+// G. 批量：measurePending
 test('G1: 扫链只测"该测且没测过"的条目，limit 生效，deferred 可见', async () => {
   const a = entryOver({ contractId: 'EVO-A', seq: 1 });
   const b = entryOver({ contractId: 'EVO-B', seq: 2, summary: { ...entryOver().summary, decision: 'REJECT' } });  const c = entryOver({ contractId: 'EVO-C', seq: 3 });
@@ -733,7 +724,7 @@ test('G2: 批量入口在服务不可用 / 无 repoRoot 时如实返回，不抛
   assert.equal((await m2.measurePending({ repoRoot: null })).status, MEASURE_STATUS.NO_REPOROOT);
 });
 
-// ── I. R2 技能门禁：第二台仪器（2026-10-03 老板拍 7-1=1 / 7-2=1 / 7-3=1）─────
+// I. R2 技能门禁：第二台仪器（2026-10-03 老板拍 7-1=1 / 7-2=1 / 7-3=1）
 //
 // 这一节盯四件事：① 仪器按 scope 的 rule 选（技能档 ⛔ 不许去 spawn node --test）；
 // ② 双态真的换了 SKILL.md 且换回来；③ 槽是空的（无人签核）⇒ NO_EVIDENCE 且不写行；
@@ -887,8 +878,7 @@ test('G3: 意外异常也不抛（外壳纪律）—— 内部 IO 炸了返回�
   assert.ok(warns.some(([m]) => /意外异常/.test(m)));
 });
 
-// ── J. repoRoot 分隔符归一（Windows 误判护栏，2026-10-04 生产实跑钉出）────────
-
+// J. repoRoot 分隔符归一（Windows 误判护栏，2026-10-04 生产实跑钉出）
 test('J1: repoRoot 用正斜杠配置时 insideRepo 必须放行（旧实现 Windows 恒 false ⇒ 全量测量被误判 PREIMAGE_UNPARSEABLE）', async () => {
   const slashDir = repo.dir.replace(/[\\/]/g, '/');
   const calls = [];
@@ -911,8 +901,7 @@ test('J2: 反解出仓库外的路径仍被拒（护栏没因归一而放松）'
   assert.equal(evo.rows.size, 0, '拒测不落表');
 });
 
-// ── N. 噪声基线（A 包）────────────────────────────────────────────────────
-
+// N. 噪声基线（A 包）
 test('N1: 默认基线侧跑 NOISE_RUNS 次、候选侧 1 次；同态 ⇒ baselineNoiseStd=0', async () => {
   const { dir, files } = await makeRepo();
   try {

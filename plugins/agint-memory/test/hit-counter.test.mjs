@@ -92,8 +92,6 @@ function searchTool(service) {
   return tool;
 }
 
-// ── 生产者：模型检索命中 = 一次召回 ────────────────────────────────────
-
 test('memory_search 命中一次 → 该条 recalls = 1（list 与返回值都看得到）', async () => {
   await withHome(async () => {
     const service = makeService([['m1', entry('alpha 条目')]]);
@@ -143,8 +141,6 @@ test('一次检索命中多条 → 一行记录，命中条目各记 1 次', asy
   });
 });
 
-// ── 对照组：什么不算召回 ────────────────────────────────────────────────
-
 test('后台自检检索（不传 countHits）不推进计数', async () => {
   await withHome(async () => {
     const service = makeService([['m1', entry('alpha 条目')]]);
@@ -189,8 +185,6 @@ test('memory_list 不推进计数', async () => {
   });
 });
 
-// ── 持久化与容错 ────────────────────────────────────────────────────────
-
 test('计数落文件：新建实例仍读得到历史命中', async () => {
   await withHome(async () => {
     const s1 = makeService([['m1', entry('alpha 条目')]]);
@@ -221,8 +215,6 @@ test('空命中数组不写文件、不计数', async () => {
     assert.equal(exists, null, '没有命中就不该产生文件');
   });
 });
-
-// ── 合并口径 ────────────────────────────────────────────────────────────
 
 test('合并口径：表内 legacy recalls(2) + 命中(1) = 3', async () => {
   await withHome(async () => {

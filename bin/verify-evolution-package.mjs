@@ -28,7 +28,7 @@ import { SENSITIVE_PATTERNS } from './lib/redact.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..');
 
-// ── 独立复算用的哈希口径 ────────────────────────────────────────────────
+// 独立复算用的哈希口径
 // ⚠️ 必须与 bin/export-evolution-package.mjs 一致，但**故意不 import 它** ——
 //    import 它的哈希函数等于用同一份实现自证。这里从 manifest 读算法名后
 //    只支持 sha256，算法不认识就报错（不猜、不降级）。
@@ -52,7 +52,7 @@ if (!statSync(target).isFile()) {
   process.exit(2);
 }
 
-// ── 结论收集 ────────────────────────────────────────────────────────────
+// 结论收集
 const findings = [];
 const ok = (msg) => findings.push({ level: 'OK', msg });
 const fail = (msg) => findings.push({ level: 'FAIL', msg });
@@ -60,7 +60,7 @@ const info = (msg) => findings.push({ level: 'INFO', msg });
 
 const say = (...a) => { if (!QUIET && !JSON_OUT) console.log(...a); };
 
-// ── ① 读包 + 解压（在任何校验之前）────────────────────────────────────
+// ① 读包 + 解压（在任何校验之前）
 // 解压本身安全：我们不执行包内任何文件，只把条目读成内存里的字节。
 say(`\n[verify] 校验包：${target}`);
 let entries;
@@ -75,7 +75,7 @@ try {
 const files = entries.filter((e) => e.type === 'file');
 const byPath = new Map(files.map((e) => [e.path, e]));
 
-// ── ② 结构校验：规范 §3 要求的文件是否齐全 ────────────────────────────
+// ② 结构校验：规范 §3 要求的文件是否齐全
 // ⚠️ manifest.json 在**包根**，不在 00-MANIFEST/ 下（规范 §3 的树形图如此）。
 //    目录条目不写进 tar 也没关系 —— 接收方 `tar xzf` 会自动建目录，
 //    校验「分区」应按「该分区下是否有文件」判断，而不是按目录条目是否存在。
@@ -124,7 +124,7 @@ if (declaredLevel === 'R0') {
   if (n === 0) info('01-code/ 为空 —— 与声明的 R0 一致（代码级复现不可用，属如实降级）');
 }
 
-// ── ③ 路径唯一性（重复即覆盖 ⇒ 静默丢数据）─────────────────────────────
+// ③ 路径唯一性（重复即覆盖 ⇒ 静默丢数据）
 // ⛔ 这条曾是真 bug：同域多表共用一个文件名，打包互相覆盖而 hash 仍自洽。
 const seen = new Map();
 const dupes = [];
@@ -135,7 +135,7 @@ for (const e of files) {
 if (dupes.length === 0) ok(`包内 ${files.length} 个文件路径唯一，无同名覆盖`);
 else fail(`包内有重复路径 ${dupes.length} 个（后者覆盖前者）：${dupes.slice(0, 5).join(', ')}`);
 
-// ── ④ 逐文件 hash 复算 ─────────────────────────────────────────────────
+// ④ 逐文件 hash 复算
 // ⚠️ 口径必须与导出侧一致：导出用 `textHash(text, {prefix:true})` 写的是
 //    `sha256:<hex>`，**不是裸 hex**。第一版这里按裸 hex 比 ⇒ 13 个文件全报
 //    「不一致」—— 假失败。裸 hex 与带前缀两种都要接受。
@@ -196,7 +196,7 @@ if (hashEntry && hashEntry.algorithm && !SUPPORTED_ALGO.has(hashEntry.algorithm)
   }
 }
 
-// ── ⑤ 脱敏报告非空（D5）──────────────────────────────────────────────
+// ⑤ 脱敏报告非空（D5）
 try {
   const rr = JSON.parse(byPath.get('04-runtime-snapshot/REDACTION-REPORT.json').content.toString('utf8'));
   if (rr.performed === true && rr.irreversible === true) ok('脱敏报告非空且声明不可逆（D5 满足）');
@@ -210,7 +210,7 @@ try {
   fail(`脱敏报告缺失或不可解析（D5 要求强制产出）：${e.message}`);
 }
 
-// ── ⑥ 泄露复扫：不信包内结论，自己再扫一遍 ───────────────────────────
+// ⑥ 泄露复扫：不信包内结论，自己再扫一遍
 // ⚠️ 复用 SENSITIVE_PATTERNS 里的**模式**，但这里只查「未泛化的绝对路径」，
 //    因为凭据形态在 D3 阶段应已整条排除；若这里命中凭据，说明 D3 漏了。
 const LEAK_RES = [
@@ -255,7 +255,7 @@ if (softHits.length > 0) {
   info(`另有 ${softHits.length} 处命中邮箱/手机号/内网地址类模式（D3 的判定依据，需人工确认是示例值还是真数据）：${softHits.slice(0, 3).join(' | ')}`);
 }
 
-// ── ⑦ 复现等级：如实读，不抬级 ───────────────────────────────────────
+// ⑦ 复现等级：如实读，不抬级
 if (manifest && manifest.reproductionLevel) {
   const lvl = manifest.reproductionLevel;
   // R0 是本实现新增的等级：R1 的前提（git HEAD + preimage）不成立时如实降级。
@@ -286,14 +286,14 @@ if (manifest && manifest.reproductionLevel) {
   fail('manifest 未声明 reproductionLevel ⇒ 接收方无法判断可信度');
 }
 
-// ── ⑧ 拒绝 FULLY_REPRODUCIBLE 措辞 ───────────────────────────────────
+// ⑧ 拒绝 FULLY_REPRODUCIBLE 措辞
 // 规范写死：R3 结构性不可达。任何声称「完全可复现」的措辞都是虚报。
 const boast = files.filter((f) => /\.(json|md|txt|yml)$/.test(f.path))
   .filter((f) => /FULLY_REPRODUCIBLE|完全可复现|100%\s*可复现/.test(f.content.toString('utf8')));
 if (boast.length === 0) ok('包内无 FULLY_REPRODUCIBLE 类虚报表述');
 else fail(`有 ${boast.length} 个文件出现「完全可复现」表述（R3 结构性不可达）：${boast.map((f) => f.path).join(', ')}`);
 
-// ── 汇总 ──────────────────────────────────────────────────────────────
+// 汇总
 const fails = findings.filter((f) => f.level === 'FAIL');
 const level = manifest ? manifest.reproductionLevel : 'UNKNOWN';
 

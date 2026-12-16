@@ -61,9 +61,7 @@ function happyManifest() {
 /** mount 编排默认走 l0IsolationOnly=true；smoke 用同名 profile。 */
 const mountProfile = () => loadProfile('agint-default', { l0IsolationOnly: true });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Case 1 — 故意删/冲突 FROZEN 字段 → 签名兼容检查拒绝
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('CASE 1 (signature-compatibility): synth artifact that tries to provide a FROZEN schema name → blocked', async () => {
   // 故意把 provides 写成与 FROZEN schema 同名的 'EvalResult' / 'HARM'
@@ -95,9 +93,7 @@ test('CASE 1 (signature-compatibility): synth artifact that tries to provide a F
   } finally { cleanup(dir); }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Case 2 — 故意写 agint_meta 域 → 域隔离检查拒绝
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('CASE 2 (domain-isolation): synth artifact that tries to write agint_meta → blocked', async () => {
   // 故意把 storage.domains 设成既有 agint_meta（设计稿原文「尤其 agint_meta」）
@@ -122,9 +118,7 @@ test('CASE 2 (domain-isolation): synth artifact that tries to write agint_meta �
   } finally { cleanup(dir); }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Case 3 — 故意 require agint-quality-static 内部模块 → 依赖白名单检查拒绝
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('CASE 3 (dependency-whitelist): synth artifact that imports agint-quality-static → blocked', async () => {
   // 故意在源码里 import 本插件自己（agint-quality-static）
@@ -164,9 +158,7 @@ test('CASE 3b (dependency-whitelist): synth artifact that imports agint-mutator 
   } finally { cleanup(dir); }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Case 4 — Happy path：合规产物 → 三项检查全过
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('CASE 4 (happy path): fully compliant synth artifact → 0 findings (all 3 checks pass)', async () => {
   // 完全合规：
@@ -189,9 +181,7 @@ test('CASE 4 (happy path): fully compliant synth artifact → 0 findings (all 3 
   } finally { cleanup(dir); }
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 集成：Service 入口（checkPlugin）走通 4 个 case
-// ─────────────────────────────────────────────────────────────────────────────
 
 test('INTEGRATION: agint.qualityStatic.checkPlugin dispatches l0-isolation checker (4 cases end-to-end)', async () => {
   // 复用 mock ctx 模式（与 static-smoke.test.mjs 一致；provide 用 function 而非箭头函数绑 this）

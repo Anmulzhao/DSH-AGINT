@@ -28,8 +28,6 @@ function harness({ limit = 3, restored = 0, day = '2026-09-18', loadThrows = fal
   return { budget, state };
 }
 
-// ── ① 上限 ──────────────────────────────────────────────────────────────
-
 test('上限内全部放行，第 limit+1 次起拒绝（且不抛）', async () => {
   const { budget } = harness({ limit: 3 });
   for (let i = 0; i < 3; i++) {
@@ -65,8 +63,6 @@ test('limit 传函数：运行时改配置立即生效，不必等下一日', as
   assert.equal((await budget.snapshot()).limit, 5);
 });
 
-// ── ② 跨本地日重置 ──────────────────────────────────────────────────────
-
 test('跨日重置：新的一天用量归零，且重新向恢复源查询', async () => {
   const { budget, state } = harness({ limit: 2 });
   await budget.take();
@@ -88,8 +84,6 @@ test('localDayKey 用**本地**日（构造于本地时刻 → 取本地年月�
   assert.notEqual(before, after);
   assert.equal(localDayKey(new Date('不是日期')), 'invalid', '非法输入不该抛');
 });
-
-// ── ③④ 恢复 ────────────────────────────────────────────────────────────
 
 test('进程重启从审计恢复：恢复值已到上限 → 重启后第一次就拒绝', async () => {
   const { budget, state } = harness({ limit: 3, restored: 3 });
@@ -115,8 +109,6 @@ test('恢复值是垃圾（非数字 / 负数）→ 不污染计数器', async (
   const neg = createDailyBudget({ limit: 2, dayKey: () => '2026-09-18', loadUsed: async () => -5 });
   assert.equal((await neg.snapshot()).used, 0);
 });
-
-// ── ⑥ 退还 ──────────────────────────────────────────────────────────────
 
 test('refund 退还配额：实质未发生的调用不该吃掉预算', async () => {
   const { budget } = harness({ limit: 1 });
@@ -147,8 +139,6 @@ test('「耗尽」是**当日一次**的通知，不是每次拒绝都报（退�
   await next.budget.take();
   assert.equal((await next.budget.take()).firstRejection, true);
 });
-
-// ── snapshot 报告 ───────────────────────────────────────────────────────
 
 test('snapshot 报告日键/已用/上限/剩余，剩余不为负', async () => {
   const { budget } = harness({ limit: 2 });

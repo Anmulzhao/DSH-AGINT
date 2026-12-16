@@ -35,8 +35,6 @@ function meanVar(arr) {
   return { mean: m, variance: n > 1 ? acc / (n - 1) : 0 };
 }
 
-// ── t 分布 CDF（不完全贝塔）────────────────────────────────────────────
-
 const LANCZOS = [
   676.5203681218851, -1259.1392167224028, 771.32342877765313,
   -176.61502916214059, 12.507343278686905, -0.13857109526572012,
@@ -98,7 +96,6 @@ export function tTwoTailedP(t, df) {
   return regIncBeta(x, df / 2, 0.5);
 }
 
-// ── welchTTest ────────────────────────────────────────────────────────
 export function welchTTest(samplesA, samplesB) {
   const a = Array.isArray(samplesA) ? samplesA : [];
   const b = Array.isArray(samplesB) ? samplesB : [];
@@ -115,13 +112,11 @@ export function welchTTest(samplesA, samplesB) {
   return { t, df, pValue };
 }
 
-// ── bonferroniAdjust ──────────────────────────────────────────────────
 export function bonferroniAdjust(alpha, numTests) {
   if (!Number.isFinite(numTests) || numTests <= 0) return alpha;
   return alpha / numTests;
 }
 
-// ── cohensD ───────────────────────────────────────────────────────────
 export function cohensD(samplesA, samplesB) {
   const a = Array.isArray(samplesA) ? samplesA : [];
   const b = Array.isArray(samplesB) ? samplesB : [];
@@ -133,7 +128,6 @@ export function cohensD(samplesA, samplesB) {
   return (ma.mean - mb.mean) / Math.sqrt(pooledVar);
 }
 
-// ── decideWinner（独立样本，保留兼容；report 主路径已切配对）───────────
 export function decideWinner({ samplesA, samplesB, threshold = 0.05, taskSuite = [], numExperiments = 1 }) {
   const a = Array.isArray(samplesA) ? samplesA : [];
   const b = Array.isArray(samplesB) ? samplesB : [];
@@ -158,7 +152,6 @@ export function decideWinner({ samplesA, samplesB, threshold = 0.05, taskSuite =
   return { winner: meanA > meanB ? 'A' : 'B', pValue, effectSize, samples, reason: 'winner' };
 }
 
-// ── decideWinnerPaired（v0.7.0 新增：配对差值单样本 t）─────────────────
 // pairs: [{ taskId, scoreA, scoreB }] —— 只纳入同任务 A/B 都有分的配对。
 // d_i = scoreA_i − scoreB_i；检验 mean(d) vs 0；Cohen's d = mean(d)/sd(d)。
 export function decideWinnerPaired({ pairs, threshold = 0.05, numExperiments = 1 }) {

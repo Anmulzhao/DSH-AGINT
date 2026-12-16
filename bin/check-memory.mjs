@@ -104,7 +104,7 @@ function findUp(name, start, depth = 4) {
 }
 
 function main() {
-  // ── [W] 记忆分裂：沿路撞见的残废记忆目录 ─────────────────────────
+  // [W] 记忆分裂：沿路撞见的残废记忆目录
   for (const d of STRAY_DIRS) {
     const files = fs.readdirSync(d).filter((f) => f.endsWith('.md')).sort();
     add('W', 'stray-memory-dir',
@@ -118,7 +118,7 @@ function main() {
   if (mem === null) return add('F', 'memory-missing', `找不到 ${memPath}`);
   if (kd === null) return add('F', 'knowledge-missing', `找不到 ${kPath}`);
 
-  // ── 解析 KNOWLEDGE.md 里的 K 号标题 ────────────────────────────────
+  // 解析 KNOWLEDGE.md 里的 K 号标题
   const kLines = kd.split(/\r?\n/);
   const headings = new Map(); // K号 -> [行号]
   const parseHeadings = (text, into) => {
@@ -135,7 +135,7 @@ function main() {
   };
   parseHeadings(kd, headings);
 
-  // ── archive 里的 K 标题（2026-12-13 起正文压缩成「现行事实 + 索引」）──
+  // archive 里的 K 标题（2026-12-13 起正文压缩成「现行事实 + 索引」）
   // 12-13 KNOWLEDGE.md 从 8291 行压到 329 行，221 条原文移入 KNOWLEDGE-archive.md。
   // 索引存在性判据必须同时认 archive，否则 81 条**有效**引用被误报 dangling。
   // ⛔ 重复 K / 孤儿 K 仍只看正文：archive 是历史存档，不要求编入索引、也不重判重复。
@@ -145,7 +145,7 @@ function main() {
     parseHeadings(fs.readFileSync(archivePath, 'utf8'), archiveHeadings);
   }
 
-  // ── [F] 索引存在性：MEMORY.md 引用的 K 号必须真实存在 ───────────────
+  // [F] 索引存在性：MEMORY.md 引用的 K 号必须真实存在
   const cited = new Set();
   for (const m of mem.matchAll(/\bK(\d{1,3})\b/g)) cited.add(Number(m[1]));
   stats.kHeadings = headings.size;
@@ -158,7 +158,7 @@ function main() {
     add('F', 'dangling-k', `MEMORY.md 引用了 K${n}，但 KNOWLEDGE.md 与 KNOWLEDGE-archive.md 都没有 \`## K${n}\` 条目（索引指向不存在的条目）`);
   }
 
-  // ── [F] 重复声明一致性 ────────────────────────────────────────────
+  // [F] 重复声明一致性
   // 重复判据跨正文 + archive：12-13 压缩后条目搬了家，MEMORY.md 那句「K 号有 N 组重复」
   // 仍要能对上（实测 10 组在 archive 里各 2 次）。只看正文会把有效声明误报成 overdeclared。
   const dupCount = (n) => (headings.get(n)?.length ?? 0) + (archiveHeadings.get(n)?.length ?? 0);
@@ -193,7 +193,7 @@ function main() {
       `KNOWLEDGE.md 有 ${actualDup.length} 组重复 K 号（${actualDup.map((n) => 'K' + n).join(' / ')}），MEMORY.md 未声明`);
   }
 
-  // ── [W] 重复 K 号明细 ────────────────────────────────────────────
+  // [W] 重复 K 号明细
   for (const n of actualDup) {
     const where = [
       headings.get(n)?.length ? `正文 ${headings.get(n).length} 次（行 ${headings.get(n).join(', ')}）` : null,
@@ -202,7 +202,7 @@ function main() {
     add('W', 'dup-k', `K${n} 共出现 ${dupCount(n)} 次：${where} —— 引用时先看主题`);
   }
 
-  // ── [W] MEMORY.md 体积与行数（历史五次超限被注入截断） ──────────────
+  // [W] MEMORY.md 体积与行数（历史五次超限被注入截断）
   const memChars = chars(mem);
   const memLines = mem.split(/\r?\n/).length;
   stats.memChars = memChars;
@@ -217,7 +217,7 @@ function main() {
       `MEMORY.md ${memLines} 行 > ${MAX_LINES}（索引一行一条目，详情下移 KNOWLEDGE.md）`);
   }
 
-  // ── [W] 路径引用存在性 ──────────────────────────────────────────
+  // [W] 路径引用存在性
   const PATH_RE = /`((?:docs|bin|plugins|presets|install)\/[\w./@*-]+)`/g;
   const seenPaths = new Set();
   for (const m of mem.matchAll(PATH_RE)) {
@@ -230,7 +230,7 @@ function main() {
     if (!ok) add('W', 'path-ref-missing', `MEMORY.md 引用的路径不存在：${p}`);
   }
 
-  // ── [W] 技能引用存在性（「技能 `xxx`」） ─────────────────────────
+  // [W] 技能引用存在性（「技能 `xxx`」）
   const skillSeen = new Set();
   for (const m of mem.matchAll(/技能\s+`([a-z0-9][a-z0-9-]*)`/g)) {
     const name = m[1];
@@ -241,7 +241,7 @@ function main() {
     if (!ok) add('W', 'skill-ref-missing', `MEMORY.md 引用的技能不存在：${name}`);
   }
 
-  // ── [I] 注入层合并体积（2026-11-07 阶段 0 基线：六份合计 47,235 B） ──
+  // [I] 注入层合并体积（2026-11-07 阶段 0 基线：六份合计 47,235 B）
   // ⚠️ 只报数，不判定。宿主只对 agent-instructions 给了 12,000 B 预算（AGENTS.md），
   //    其余文件走不同注入通道 —— 把 12,000 外推到 MEMORY.md 是错口径。
   const injectFiles = [];
@@ -277,14 +277,14 @@ function main() {
       `注入层 ${injectFiles.length} 份合计 ${stats.injectBytes} B（最大：${top.map((x) => `${x.label} ${x.bytes}B`).join(' / ')}）`);
   }
 
-  // ── [I] 孤儿 K：知识库有、索引未引用 ────────────────────────────
+  // [I] 孤儿 K：知识库有、索引未引用
   const orphans = [...headings.keys()].filter((n) => !cited.has(n)).sort((a, b) => a - b);
   if (orphans.length) {
     add('I', 'orphan-k', `KNOWLEDGE.md 有 ${orphans.length} 个 K 号未编入 MEMORY.md 索引（最近：${
       orphans.slice(-6).map((n) => 'K' + n).join(' / ')}）`);
   }
 
-  // ── [I] 当日日志 ────────────────────────────────────────────────
+  // [I] 当日日志
   const today = new Date();
   const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   if (!fs.existsSync(path.join(MEM_DIR, `${stamp}.md`))) {

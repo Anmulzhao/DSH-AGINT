@@ -27,7 +27,6 @@ function fullPass(over = {}) {
 
 const opts = { switchOn: true };
 
-// ── 默认拒绝 ───────────────────────────────────────────────────────────────
 test('⛔ 空输入 / 无开关 ⇒ 五闸全拒，defaultDeny=true', () => {
   const r = evaluateAutonomousWrite({});
   assert.equal(r.allowed, false);
@@ -52,7 +51,6 @@ test('✅ 五闸全通过才 allowed=true，且仍明确「非自动执行」', 
   assert.match(r.reason, /仍非自动执行/);
 });
 
-// ── G1 开关语义 ────────────────────────────────────────────────────────────
 test('⛔ 只认字面量 on：ON / 1 / true / yes 一律关闭', () => {
   for (const v of ['ON', '1', 'true', 'yes', 'on ', '']) {
     assert.equal(readSwitch({ [AUTONOMOUS_WRITE_SWITCH_ENV]: v }), false, `值 ${JSON.stringify(v)} 不应放行`);
@@ -64,7 +62,6 @@ test('⛔ 只认字面量 on：ON / 1 / true / yes 一律关闭', () => {
   assert.match(r.reason, /G1_switch/);
 });
 
-// ── G2 外部锚定 ────────────────────────────────────────────────────────────
 test('⛔ SILVER / UNSET / 缺字段 / 非法枚举一律拒绝（选手不能当裁判）', () => {
   for (const a of ['SILVER', 'UNSET', undefined, 'HUMAN_FROZEN']) {
     const r = evaluateAutonomousWrite(fullPass({ labelAuthority: a }), opts);
@@ -74,7 +71,6 @@ test('⛔ SILVER / UNSET / 缺字段 / 非法枚举一律拒绝（选手不能�
   assert.equal(evaluateAutonomousWrite(fullPass({ labelAuthority: 'HELDOUT' }), opts).allowed, true);
 });
 
-// ── G3 目标白名单 ──────────────────────────────────────────────────────────
 test('⛔ 白名单外目标拒绝：storages / 评分常量 / prompt / rules', () => {
   for (const t of ['storages', 'scoring_constants', 'prompt', 'rules', undefined]) {
     const r = evaluateAutonomousWrite(fullPass({ target: t }), opts);
@@ -85,7 +81,6 @@ test('⛔ 白名单外目标拒绝：storages / 评分常量 / prompt / rules', 
   }
 });
 
-// ── G4 可证伪预测 ──────────────────────────────────────────────────────────
 test('⛔ predictedDelta 非有限数 / 缺来源 ⇒ 拒绝', () => {
   for (const d of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY, '0.12']) {
     assert.equal(evaluateAutonomousWrite(fullPass({ predictedDelta: d }), opts).allowed, false);
@@ -96,7 +91,6 @@ test('⛔ predictedDelta 非有限数 / 缺来源 ⇒ 拒绝', () => {
   }
 });
 
-// ── G5 人类否决 ────────────────────────────────────────────────────────────
 test('⛔ 人工否决 / 急停 / 无撤销窗口 ⇒ 拒绝', () => {
   assert.equal(evaluateAutonomousWrite(fullPass({ humanVeto: true }), opts).allowed, false);
   assert.equal(evaluateAutonomousWrite(fullPass({ emergencyStop: true }), opts).allowed, false);
@@ -105,7 +99,6 @@ test('⛔ 人工否决 / 急停 / 无撤销窗口 ⇒ 拒绝', () => {
   }
 });
 
-// ── Goodhart 护栏 ──────────────────────────────────────────────────────────
 test('⛔ 分数涨了也绝不放行：本闸不读任何分数/改善字段', () => {
   const tempting = {
     aestheticScore: 99.9,

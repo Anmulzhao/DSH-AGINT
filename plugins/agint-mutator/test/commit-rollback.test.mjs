@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 
 const { LIMITS } = plugin;
 
-// ── fixtures ────────────────────────────────────────────────────────
+// fixtures
 const FIX = {
   prompt: { source: 'attribution-driven', failureId: 'f-p', rootCause: 'PROMPT_DEFICIENCY',
     expectedEffect: 'baseline 通过率 >= 95% 在 7 天', rollbackCondition: 'regression -> rollback', atomicScope: 'prompt',
@@ -26,8 +26,7 @@ const FIX = {
 };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-// ── helpers ────────────────────────────────────────────────────────
-
+// helpers
 function makeEnv({ sandboxOk = true, sandboxReason, policyDecision = 'AUTO_DEPLOY', policyReason, writePreimage = true } = {}) {
   const workdir = mkdtempSync(join(tmpdir(), 'agint-mutator-'));
   // pre-write prompt file content + strategies JSON
@@ -140,8 +139,7 @@ async function proposeAndCommit(fix, env, extra = {}) {
   return { proposal: p, commit: c };
 }
 
-// ── commit happy path：3 类 mutation 各 1 ───────────────────────────
-
+// commit happy path：3 类 mutation 各 1
 test('commit happy PROMPT_MUTATION: sandbox ok + policy AUTO_DEPLOY → mutation.success + status=COMMITTED', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -208,8 +206,7 @@ test('commit happy STRATEGY_REWRITE: 整文件替换 + sandbox ok + PENDING_REVI
   } finally { env.cleanup(); }
 });
 
-// ── commit policy REJECT 路径：恢复 preimage + mutation.failure + status=REJECTED ──
-
+// commit policy REJECT 路径：恢复 preimage + mutation.failure + status=REJECTED
 test('commit policy REJECT：sandbox ok 但 policy 拒 → mutation.failure + REJECTED + preimage 恢复', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'REJECT', policyReason: 'low-trust' });
   try {
@@ -237,8 +234,7 @@ test('commit policy REJECT：sandbox ok 但 policy 拒 → mutation.failure + RE
   } finally { env.cleanup(); }
 });
 
-// ── rollback happy path：3 类 mutation 各 1 ─────────────────────────
-
+// rollback happy path：3 类 mutation 各 1
 test('rollback happy PROMPT_MUTATION：commit 后 rollback → file 还原', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -308,8 +304,7 @@ test('rollback happy STRATEGY_REWRITE：commit 后 rollback → JSON 还原', as
   } finally { env.cleanup(); }
 });
 
-// ── rollback 失败语义：preimageContent 篡改 → 抛错 + findings ────────
-
+// rollback 失败语义：preimageContent 篡改 → 抛错 + findings
 test('rollback 失败：篡改 commits.preimageContent → SHA-256 不匹配 + 写 findings + 抛错', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -333,8 +328,7 @@ test('rollback 失败：篡改 commits.preimageContent → SHA-256 不匹配 + �
   } finally { env.cleanup(); }
 });
 
-// ── 软依赖缺失硬抛：mutation 关键路径不静默 ────────────────────────
-
+// 软依赖缺失硬抛：mutation 关键路径不静默
 test('commit 软依赖缺失抛错：agint.qualitySandbox=null 时 commit 不静默', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   // 重写 ctx.get 让 sandbox 不可用
@@ -377,8 +371,7 @@ test('commit 软依赖缺失抛错：agint.qualitySandbox=null 时 commit 不静
   );
 });
 
-// ── MutationStatus 状态机迁移验证（直接读 proposals 表） ────────────
-
+// MutationStatus 状态机迁移验证（直接读 proposals 表）
 test('状态机：propose=PENDING → commit policy AUTO_DEPLOY 后 → COMMITTED', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -409,8 +402,7 @@ test('LIMITS.COMMITS=50 守门生效', () => {
   assert.equal(LIMITS.PREIMAGE_BYTES, 5 * 1024 * 1024);
 });
 
-// ── Sprint 10 #5：rollback 向后兼容断言（4 个新可选字段） ────────
-
+// Sprint 10 #5：rollback 向后兼容断言（4 个新可选字段）
 test('兼容：rollback FROZEN 字段 { ok, restoredHash } 仍然成立', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -450,8 +442,7 @@ test('兼容：rollback 新增可选字段 preimageHashAtStart 存在', async ()
   } finally { env.cleanup(); }
 });
 
-// ── v0.6.5：commit synthEval 契约（K115 教训泛化 —— mock 复刻 policy 真实入参形状） ────
-
+// v0.6.5：commit synthEval 契约（K115 教训泛化 —— mock 复刻 policy 真实入参形状）
 test('commit synthEval 契约：dimensions 必须带 key（policy 实读 d.key；缺 key 必红）', async () => {
   const env = makeEnv({ sandboxOk: true, policyDecision: 'AUTO_DEPLOY' });
   try {
@@ -481,7 +472,7 @@ test('commit synthEval 契约：sandbox 失败分支同样带 key + veto 语义'
   } finally { env.cleanup(); }
 });
 
-// ── diffStrategy 消费（v0.6.7）─────────────────────────────────────────
+// diffStrategy 消费（v0.6.7）
 //
 // `DiffStrategySchema` 声明了 unified_diff | line_replace，但 generatePostimage
 // 一直只 return p.newText 整文件覆盖 —— 两个值**都没有消费**，契约形同虚设

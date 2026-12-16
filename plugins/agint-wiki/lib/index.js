@@ -53,7 +53,6 @@ function apply(ctx, config) {
     return { rel: trimmed, abs };
   };
 
-  // ── wiki.updated 发布（2026-10-26）────────────────────────────────────
   // 背景：agint-wiki 此前对事件总线零感知（check-wiring 查 E' 的 UNWIRED），
   //   知识层的写入在总线上完全无痕迹 ⇒ 没有任何插件能对 wiki 变化做反应。
   //

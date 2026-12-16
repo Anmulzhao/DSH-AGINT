@@ -99,7 +99,6 @@ export async function recomputeObservation(store, deps, opts = {}) {
 
   // 1) 推理画像（diagnosis 根因分布，软降级）
   //
-  // ── 自激环熔断（2026-09-26）────────────────────────────────────────────
   // `fromDiagnosisEvent=true` 表示本次刷新由 `diagnosis.completed` 事件驱动。
   // 此时**禁止**回调 `diagnosis.report()`：report() 末尾会重新 publish 同一
   // topic ⇒ 再次触发 agint-self-model 的 A6 订阅 ⇒ 无界正反馈环。

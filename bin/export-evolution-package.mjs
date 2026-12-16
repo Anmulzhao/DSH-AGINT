@@ -43,7 +43,7 @@ const OUT_PATH = outArg ? resolve(process.cwd(), outArg.slice('--out='.length)) 
 
 const PACKAGE_VERSION = '1.0';
 
-// ── D1 白名单准入 ───────────────────────────────────────────────────────────
+// D1 白名单准入
 /**
  * 允许导出的 runtime 域。
  *
@@ -75,8 +75,7 @@ const NEVER_EXPORT = [
   { domain: 'agint_session_extract', why: '会话抽取数据（架构.md:174）' },
 ];
 
-// ── 工具 ────────────────────────────────────────────────────────────────────
-
+// 工具
 function readStorage(domain) {
   const p = join(STORAGES, `${domain}.json`);
   if (!existsSync(p)) return { domain, path: p, exists: false, data: null };
@@ -148,8 +147,7 @@ function countAnchoredLedgerRows(table) {
   return n;
 }
 
-// ── 收集素材 ────────────────────────────────────────────────────────────────
-
+// 收集素材
 function collectRuntime() {
   const items = [];
   const excluded = [];
@@ -421,8 +419,7 @@ function readGitHead() {
   }
 }
 
-// ── 生成 manifest ───────────────────────────────────────────────────────────
-
+// 生成 manifest
 function buildManifest({ runtime, code, preimageCount, hasDiffPatch, fileHashes, ledgerAvailable, ledgerReason, baselineAttestation }) {
   const now = new Date().toISOString();
   const packageId = `EVO-PKG-${now.slice(0, 10).replace(/-/g, '')}-${textHash(now).slice(0, 8)}`;
@@ -430,7 +427,7 @@ function buildManifest({ runtime, code, preimageCount, hasDiffPatch, fileHashes,
   // Merkle root：对全部文件 hash 排序后再哈希（顺序无关 ⇒ 可复现）
   const packageHash = merkleRoot(fileHashes);
 
-  // ── 复现等级必须**实算**，不能硬编码 ──────────────────────────────────
+  // 复现等级必须**实算**，不能硬编码
   // R1 的定义（规范 §2）是「接收方能得到与当时**逐字节相同**的代码」，
   // 依赖 preimage 备份 + git。缺任一项 ⇒ R1 不成立。
   // ⛔ 硬编码 'R1' 的危害：01-code 空包（无 git、无 preimage）也宣称 R1，
@@ -481,8 +478,7 @@ function buildManifest({ runtime, code, preimageCount, hasDiffPatch, fileHashes,
   };
 }
 
-// ── 主流程 ──────────────────────────────────────────────────────────────────
-
+// 主流程
 function main() {
   console.log('[export-evolution-package] 可复现进化包导出');
   console.log(`  模式：${CONFIRM ? '⚠️  --confirm（真正打包）' : '--dry-run（默认，不落盘真实数据）'}`);
@@ -496,7 +492,7 @@ function main() {
   const evo = readStorage('agint_evolution');
   const evoTables = tablesOf(evo.data);
 
-  // ── 判定基准签发状态：实算，不硬编码 ──────────────────────────────────
+  // 判定基准签发状态：实算，不硬编码
   // 原实现把 NOT_ANCHORED 写死。写死的声明在有签发时不会升级、
   // 无签发时也无法逐条说明缺在哪 ⇒ 改为读独立签发文件逐条比对。
   // ⛔ 签发域不进 ALLOWED_DOMAINS：签发记录含署名，逐条结果由
@@ -528,7 +524,7 @@ function main() {
   console.log(`  Ledger proof：${ledgerAvailable ? '可用' : `不可用（${ledgerReason}）`}`);
   console.log(`  判定基准：${baselineAttestation.baselineProvenance}（${baselineAttestation.counts.attested}/${baselineAttestation.counts.total} 行已签发）`);
 
-  // ── D3 二次扫描：整包文本再扫一遍 ──
+  // D3 二次扫描：整包文本再扫一遍
   // 理由：D1 逐行扫描只覆盖 runtime 表。01-code 的 git-commit / 清单文本
   // 也可能含路径。D2 泛化 + D3 扫描必须对**最终包内容**跑一遍。
   const allItems = [];
@@ -664,7 +660,7 @@ function main() {
   };
   // ⛔ 脱敏报告自身也必须过一遍 D2。
   //    它的 ruleD1_excluded[].why 里写着「路径不在 C:\Users\<name>\.dsh\storages」
-  //    —— 而那正是本机绝对路径。**报告是导出包的一部分，报告泄露 = 包泄露。**
+  // 而那正是本机绝对路径。**报告是导出包的一部分，报告泄露 = 包泄露。
   //    （这是本脚本第一轮端到端验收时被抓到的真漏洞，测试已钉住。）
   const reportText = redactText(JSON.stringify(redactionReport, null, 2));
   allItems.push({
@@ -814,7 +810,7 @@ function main() {
     seen.set(it.path, true);
   }
 
-  // ── dry-run 清单 ──
+  // dry-run 清单
   const totalBytes = allItems.reduce((n, i) => n + Buffer.byteLength(i.content, 'utf8'), 0);
   console.log(`\n  ── 将要导出的内容（${allItems.length} 个文件，${(totalBytes / 1024).toFixed(1)} KB）──`);
   for (const it of allItems) {
@@ -847,7 +843,7 @@ function main() {
     process.exit(0);
   }
 
-  // ── --confirm：真正打包 ──
+  // --confirm：真正打包
   if (!OUT_PATH) {
     console.error('\n  ❌ --confirm 必须配 --out=<路径>（不默认写盘，避免覆盖意外位置）');
     process.exit(1);

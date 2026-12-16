@@ -54,8 +54,7 @@ async function makeRepo(files = {}) {
   return root;
 }
 
-// ── mock ctx ────────────────────────────────────────────────────────────
-
+// mock ctx
 function makeCtx(services = {}) {
   const provided = {};
   const published = [];
@@ -174,8 +173,7 @@ const GOOD_LLM = async () => ({
   },
 });
 
-// ── 纯函数契约 ──────────────────────────────────────────────────────────
-
+// 纯函数契约
 test('T1: kill-switch — 只有显式 off 才关；未设 / 乱值都算开', () => {
   assert.equal(isDisabled({}), false);
   assert.equal(isDisabled({ AGINT_EVOLUTION_DRIVER: 'off' }), true);
@@ -218,8 +216,7 @@ test('T5: pickCandidate — 取最老的未处理提案，已见过的跳过', (
   assert.equal(pickCandidate(ps, new Set(['a', 'b'])), null);
 });
 
-// ── runOnce 行为 ────────────────────────────────────────────────────────
-
+// runOnce 行为
 test('T6: kill-switch=off → 直接 skipped，不碰任何服务', async () => {
   const ctx = makeCtx({});
   apply(ctx);
@@ -443,8 +440,7 @@ test('T16: publish 必须按单参数契约调用（三参数会被 bus 静默�
   }
 });
 
-// ── T17/T18：子代理 spawn 契约（2026-09-27 用 30 个空壳会话换来的两条硬约束）──
-
+// T17/T18：子代理 spawn 契约（2026-09-27 用 30 个空壳会话换来的两条硬约束）
 /** 假 agents/subagents：默认走新宿主 startActivation；legacy=true 只提供旧 start。 */
 function fakeRuntime({ result = { stopReason: 'completed', structured: { applicable: false } }, legacy = false } = {}) {
   const created = [];
@@ -524,7 +520,7 @@ test('T18: 结果读 structured，不是 output —— 缺 structured 必须报�
   assert.match(r2.reason, /structured output missing/);
 });
 
-// ── T19：agentOptions 是模型路由载体（第二个空壳根因，2026-09-27 二次取证）──
+// T19：agentOptions 是模型路由载体（第二个空壳根因，2026-09-27 二次取证）
 // 对照实证：dream child 跑通（modelSelection=minimax-cn/MiniMax-M3、outTok=409），
 // driver child 空壳（modelSelection=null、surfaceTokens=0、outTok=0），两边 parent
 // 字段完全一致 —— 唯一差异就是 dream 多传了 agentOptions:{provider, model}。
@@ -573,7 +569,7 @@ test('T19c: 显式入参覆盖宿主默认；宿主服务缺失时兜底到常�
   assert.equal(rt2.created[0].agentOptions.model, 'X-M');
 });
 
-// ── T20: extractRepoPaths —— 从提案文本提取反引号路径 ──────────────────────
+// T20: extractRepoPaths —— 从提案文本提取反引号路径
 test('T20: extractRepoPaths 提取反引号仓库路径并去重', () => {
   const text =
     '修复 `plugins/agint-metrics/lib/service.js` 的同名 spec bug，见 `docs/x.md` 和 `plugins/agint-metrics/lib/service.js`';
@@ -582,7 +578,7 @@ test('T20: extractRepoPaths 提取反引号仓库路径并去重', () => {
   assert.deepEqual(extractRepoPaths('没有路径'), []);
 });
 
-// ── T20b: 命令式反引号 —— 2026-10-29「假完成」的根因（提案 d2b77b47）─────────
+// T20b: 命令式反引号 —— 2026-10-29「假完成」的根因（提案 d2b77b47）
 // 旧口径要求「整段反引号里只有一个路径」，正文里 `` `grep -niE 'x' plugins/a/lib/b.js` ``
 // 这种写法整段漏掉 ⇒ 少认一个目标 ⇒ unitsTotal=1 ⇒ 只改 1/N 也判 complete ⇒ 标 applied。
 // 这里用那条提案的**原文**当夹具，断言的正是「两个目标都要被认出来，且顺序是正文顺序」。
@@ -641,7 +637,7 @@ test('T20e: 反引号外的裸文本不抓，URL 也不会变成目标', () => {
     'URL 抽出来的 host 前缀不在仓库文件集里，由 resolveTargetAssets 过滤');
 });
 
-// ── T21: resolveTargetAsset —— 技能命中 > 仓库路径命中 > null ──────────────
+// T21: resolveTargetAsset —— 技能命中 > 仓库路径命中 > null
 test('T21: resolveTargetAsset 三级定位', () => {
   const repoFiles = ['plugins/agint-metrics/lib/service.js', 'README.md'];
   const skillHit = resolveTargetAsset(
@@ -662,7 +658,7 @@ test('T21: resolveTargetAsset 三级定位', () => {
   assert.equal(resolveTargetAsset({ title: 'x', body: 'y' }, [], []), null);
 });
 
-// ── T20b: normalizeRepoPath —— 部署位路径归一（2026-10-27 实机）────────────
+// T20b: normalizeRepoPath —— 部署位路径归一（2026-10-27 实机）
 //
 // 实机那次：提案正文写面板里看到的 `~/.dsh/.agint-bundle/plugins/.../index.js:793`，
 // 而 repoFiles 是仓库相对路径 ⇒ 求交恒空 ⇒ 一条真能改的提案被判 not-actionable。
@@ -681,7 +677,7 @@ test('T20b: 部署位路径 → 仓库相对路径', () => {
   assert.equal(normalizeRepoPath(''), '');
 });
 
-// ── T21b: 正文写部署位路径 ⇒ 仍能定位（实机 9d9697cf 那次失败）─────────────
+// T21b: 正文写部署位路径 ⇒ 仍能定位（实机 9d9697cf 那次失败）
 test('T21b: 部署位路径的提案也能定位到仓库文件', () => {
   const repoFiles = ['plugins/agint-evolve/lib/index.js', 'plugins/agint-metrics/lib/service.js'];
   assert.deepEqual(
@@ -697,21 +693,21 @@ test('T21b: 部署位路径的提案也能定位到仓库文件', () => {
   assert.equal(matchRepoFile(['plugins/agint-evolve/lib/index.js'], repoFiles), 'plugins/agint-evolve/lib/index.js');
 });
 
-// ── T22: isCommitEnabled 默认开（K51 + 2026-09-27 老板拍板）────────────────
+// T22: isCommitEnabled 默认开（K51 + 2026-09-27 老板拍板）
 test('T22: commit 默认开，显式 off 才关', () => {
   assert.equal(isCommitEnabled({}), true);
   assert.equal(isCommitEnabled({ AGINT_EVOLUTION_DRIVER_COMMIT: 'on' }), true);
   assert.equal(isCommitEnabled({ AGINT_EVOLUTION_DRIVER_COMMIT: 'OFF' }), false);
 });
 
-// ── T23: resolveRepoRoot —— env > config > null ───────────────────────────
+// T23: resolveRepoRoot —— env > config > null
 test('T23: resolveRepoRoot 优先级', () => {
   assert.equal(resolveRepoRoot({ AGINT_EVOLUTION_DRIVER_REPO_ROOT: '/env/root' }, { repoRoot: '/cfg/root' }), '/env/root');
   assert.equal(resolveRepoRoot({}, { repoRoot: '/cfg/root' }), '/cfg/root');
   assert.equal(resolveRepoRoot({}, {}), null);
 });
 
-// ── T24: commitToRepo —— preimage 备份 + 唯一性 + denylist ─────────────────
+// T24: commitToRepo —— preimage 备份 + 唯一性 + denylist
 test('T24: commitToRepo 落盘三保险', async () => {
   const { mkdtemp, readFile, writeFile } = await import('node:fs/promises');
   const { join } = await import('node:path');
@@ -747,7 +743,7 @@ test('T24: commitToRepo 落盘三保险', async () => {
   assert.equal(evil.ok, false);
 });
 
-// ── T25: runOnce 全链路 —— repo 目标 → LLM → propose → commit 事件 ─────────
+// T25: runOnce 全链路 —— repo 目标 → LLM → propose → commit 事件
 test('T25: repo 目标全链路，commit 默认开且发 committed 事件（v0.2.8 真实 tmpdir）', async () => {
   // v0.2.8：真实磁盘仓库。内容必须是**合法 JS** —— 写入后验证会真的跑 `node --check`，
   // 用 'hello world' 这种裸文本会直接被语法检查判死（那正是 v0.2.7 的真实故障形态）。
@@ -875,7 +871,7 @@ test('T25: repo 目标全链路，commit 默认开且发 committed 事件（v0.2
     assert.equal(out.summary.reverted, false);
     assert.equal(out.summary.proposalId, 'p1');
 
-    // ── §4.3.4 接线（Sprint 22 #10）：AUTO_DEPLOY 必须入链 ────────────────────
+    // §4.3.4 接线（Sprint 22 #10）：AUTO_DEPLOY 必须入链
     const appended = evolutionLog.appended;
     assert.equal(appended.length, 1, 'AUTO_DEPLOY 决策必须写出一条 ledger 条目');
     const le = appended[0];
@@ -1034,7 +1030,7 @@ test(`T25c${rejectedKind === 'REJECT' ? '' : '-b'}: policy ${rejectedKind} → �
     assert.equal(out.summary.verifyOk, true, '语法检查是通过的 —— 拒它的是 policy，摘要里要能看出这一点');
     assert.equal(out.summary.verifyMode, 'syntax:.js');
 
-    // ── §4.3.4 接线（Sprint 22 #10）：REJECT / ABSTAIN 同样必须入链 ──────────
+    // §4.3.4 接线（Sprint 22 #10）：REJECT / ABSTAIN 同样必须入链
     // Ledger 记的是「进化发生过什么」，不是「进化成功过什么」。只记 AUTO_DEPLOY
     // 就等于在证据层把被拒的历史重新美化一遍（§4.3.4 末段）。
     assert.equal(evolutionLog.appended.length, 1, `${rejectedKind} 也必须写出一条 ledger 条目`);
@@ -1055,10 +1051,8 @@ test(`T25c${rejectedKind === 'REJECT' ? '' : '-b'}: policy ${rejectedKind} → �
 });
 }
 
-// ── v0.2.8：验证器与留痕的单元测试 ─────────────────────────────────────
-
-// ── Phase 1.1 支点 1a：预测锁定接线（§2.4.2「锁定必须先于执行」）────────────
-
+// v0.2.8：验证器与留痕的单元测试
+// Phase 1.1 支点 1a：预测锁定接线（§2.4.2「锁定必须先于执行」）
 test('T25d: 1a —— 锁必须早于仓库写入与评估，predictedDelta 随锁流入 Ledger', async () => {
   const repoRoot = await makeRepo({ 'lib/service.js': "export const greeting = 'hello world';\n" });
   try {
@@ -1598,8 +1592,7 @@ test('T29: validate 调用约定 —— 必传 { proposal } 整对象（mutator 
   assert.match(arg.proposal.promptPayload.promptId, /^[a-z][a-z0-9-]{2,30}$/);
 });
 
-// ── T30–T32: 实体存在性门（v0.2.4）—— 防内容级编造（agint-evolution-viz 事件）──
-
+// T30–T32: 实体存在性门（v0.2.4）—— 防内容级编造（agint-evolution-viz 事件）
 test('T30: findFabricatedEntities —— 结构化证据；文本提及不算数（K115）', () => {
   const repoFiles = [
     'lib/service.js', 'README.md', 'bin/check.sh', 'plugins/agint-metrics/lib/metrics.js',
@@ -1698,8 +1691,7 @@ test('T32: entityGate 放行真实实体；索引不可用（null）时 snake �
   assert.equal(skip.ok, true);
 });
 
-// ── T33–T35: checkEntities 服务扩展点（v0.2.5）—— 判据复用给别的插件 ──
-
+// T33–T35: checkEntities 服务扩展点（v0.2.5）—— 判据复用给别的插件
 test('T33: checkEntities —— 缺证据（门关 / 无 repoRoot）必须报 checked:false，不许假通过', async () => {
   const ctx = makeCtx({});
   apply(ctx);
@@ -1819,7 +1811,7 @@ test('T36: 1b 接线 —— measureOutcomes 先验锁再量账：没仓库根就
   assert.equal(st2.auditTampered, 2, '对不上 1 条 + 删行 1 条都算安全事件');
 });
 
-// ── T37: classifyFailureKind —— 确定性 vs 偶发（b 的判据层）──────────────
+// T37: classifyFailureKind —— 确定性 vs 偶发（b 的判据层）
 //
 // 实机教训：自动执行失败后一律重试，但「定位不到目标 / LLM 判定不适用」这类
 // 失败重试也不会变 —— 实机那次两次各 1 秒失败，产出逐字相同。
@@ -1836,7 +1828,7 @@ test('T37: classifyFailureKind 把「重试也不会变」与「偶发」分开'
     '显式 transient 标记优先于 deterministic');
 });
 
-// ── T38: 定向执行 ⇒ 确定性不可执行要说出来（b）────────────────────────────
+// T38: 定向执行 ⇒ 确定性不可执行要说出来（b）
 //
 // 实机那条 oracle 提案：正文自述「永不 auto-apply；是否执行由老板裁定」，
 // 却因为面板默认 immediate 被排进队列 ⇒ driver 定位不到目标 ⇒ 两次各 1 秒失败。
@@ -1866,7 +1858,7 @@ test('T38: 定向执行定位不到目标 ⇒ deterministic=true + not-actionabl
   assert.match(out.reason, /no target asset resolved/, '也要带上真正的失败细节');
 });
 
-// ── T39: sweep 模式保持原语义（以后可能有新候选，不算确定性失败）──────────
+// T39: sweep 模式保持原语义（以后可能有新候选，不算确定性失败）
 test('T39: sweep 模式同样定位不到目标 ⇒ deterministic=false（仍可重试）', async () => {
   const ctx = makeCtx({
     'agint.evolve': fakeEvolve([{ id: 'c1', title: '改点东西', body: '没有目标文件', status: 'proposed', createdAt: '2026-09-01' }]),
@@ -1882,7 +1874,7 @@ test('T39: sweep 模式同样定位不到目标 ⇒ deterministic=false（仍可
   assert.equal(out.deterministic, false, 'sweep 模式不等于确定性失败 —— 下一轮可能有新候选');
 });
 
-// ── T40: 2026-10-28 三处硬伤（cwd / 超时口径 / 提示词）──────────────────
+// T40: 2026-10-28 三处硬伤（cwd / 超时口径 / 提示词）
 // 案发：提案 2f91b72b 批准后连续两次 `timeout after 120000ms`。取证结论是
 //   ① 孩子会话 cwd=process.cwd()（实机是 `~/桌面`）⇒ 15 次工具调用里 13 次在 ls/find 找仓库；
 //   ② 提示只给 20000 字符，而目标 sweep.js 有 96.5KB，模型察觉截断后去读原文件；
@@ -1966,7 +1958,7 @@ test('T40d: spawnLlm —— meta.cwd 用传入的 cwd；缺省才回落 process.
   assert.equal(created[1].meta.cwd, process.cwd(), '没给 cwd 时才回落进程 cwd');
 });
 
-// ── T41: excerpt —— 锚点窗口 + 结构大纲（2026-10-28 换掉「从头截断」）────────
+// T41: excerpt —— 锚点窗口 + 结构大纲（2026-10-28 换掉「从头截断」）
 // 背景：旧实现是 `fileText.slice(0, 20000)`。锚点落在 20000 字符之后 ⇒ 模型看不到
 // 要改的那段，只能判 applicable=false 或先花轮次读文件。合成大文件那一例就是判据。
 
@@ -2042,7 +2034,7 @@ test('T41e: extractAnchors —— 只认反引号；`file:line` 变行锚点；�
   assert.equal(kinds.some((k) => k.endsWith(':x')), false, '1 个字符的标识符没有定位价值');
 });
 
-// ── T42: 目标候选顺序 —— 不再按「路径字符串长度」挑 ────────────────────────
+// T42: 目标候选顺序 —— 不再按「路径字符串长度」挑
 // 案发：846f4fbb 正文有 5 条路径，matchRepoFile 挑**最长**那条，
 // 恰好选中提案里写「已修好、不用动」的样板文件 ⇒ 整条提案被判死。
 
@@ -2083,8 +2075,7 @@ test('T42b: 后缀兜底只在唯一时收；有歧义就丢（改错文件比�
   assert.deepEqual(ambiguous, [], '两个候选 ⇒ 不猜');
 });
 
-// ── T43: 目标遍历 —— 「这个文件不该改」只换下一个，不再判死整条提案 ──────────
-
+// T43: 目标遍历 —— 「这个文件不该改」只换下一个，不再判死整条提案
 test('T43: 第一个目标答 applicable=false ⇒ 继续试第二个并落地（实机 846f4fbb 形状）', async () => {
   const repo = await makeRepo({
     'plugins/agint-upstream-watch/test/_stub-storage-domain.mjs': 'export const STUB_ALREADY_TIGHT = true;\n',
@@ -2190,8 +2181,7 @@ test('T43b: 全部目标都否 ⇒ not-actionable，但错误里要列出每个�
   assert.match(joined, /plugins\/b\/lib\/y\.js: llm judged not applicable/, '第二个的也要在');
 });
 
-// ── T44: 范围记账 —— 「改了一个文件」≠「提案做完了」 ─────────────────────────
-
+// T44: 范围记账 —— 「改了一个文件」≠「提案做完了」
 test('T44a: 单目标 + 无新建要求 ⇒ complete=true（别把每条正常提案都记成欠账）', () => {
   const s = analyzeProposalScope({
     targets: [{ id: 'plugins/a/lib/x.js' }],
@@ -2293,7 +2283,7 @@ test('T44f: 执行一次下来 partialScope 计数器随「部分覆盖」增加
     'status() 是成功路径唯一的结构化出口 —— 累计的部分覆盖次数必须从这里读得到');
 });
 
-// ── T45（2026-11-07）：提案级执行 —— 一次 runForProposal 改完整条提案 ────────
+// T45（2026-11-07）：提案级执行 —— 一次 runForProposal 改完整条提案
 //
 // 老板裁定「执行器要以提案为执行目标」。旧口径一条 3 文件提案要 3 条执行行、
 // 3 次续跑；现在一次执行按顺序改完 3 个文件，交回 scope.complete=true。
@@ -2347,8 +2337,7 @@ test('T45: 提案级执行 —— 3 个文件一次改完，scope.complete=true'
   assert.equal(svc.status().partialScope, 0, '整条提案做完了，不该记欠账');
 });
 
-// ── T46~T48（2026-11-07）：提案级全组事务 + 新建文件 ────────────────────────
-
+// T46~T48（2026-11-07）：提案级全组事务 + 新建文件
 function txnCtx(repo, candidate, decision = 'AUTO_DEPLOY') {
   return makeCtx({
     'agint.evolve': {
@@ -2431,7 +2420,7 @@ test('T48: policy 拒绝 ⇒ 不写盘', async () => {
   assert.equal(await readFile(join(repo, 'plugins/a/lib/x.js'), 'utf8'), 'const v = 1;\n');
 });
 
-// ── T49（2026-11-18）：点名插件兜底定位 —— 实机 78cada8c ─────────────────────
+// T49（2026-11-18）：点名插件兜底定位 —— 实机 78cada8c
 //
 // upstream-watch 产的提案正文只写「在 agint-upstream-watch 的判读流水线上加闸门」，
 // 全篇没有一个反引号仓库路径 ⇒ extractRepoPaths 命中 0 ⇒ 事务通道 units=0 ⇒
@@ -2515,8 +2504,7 @@ test('T49e: 定位不到目标的失败串必须带诊断（mentioned/inRepo）�
     '裸文案盖住判据 —— 78cada8c 排查时就是因为它只写了 no target asset resolved');
 });
 
-// ── T50（2026-12-03，提案 268d0850 实测）：事务通道的两个「无限排队」根因 ──
-
+// T50（2026-12-03，提案 268d0850 实测）：事务通道的两个「无限排队」根因
 test('T50a: denylist 里的目标不进候选（选了也写不进去，等于白烧一次 LLM）', () => {
   const candidate = {
     title: '修事件快路径',

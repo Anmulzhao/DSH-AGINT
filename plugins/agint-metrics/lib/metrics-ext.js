@@ -41,8 +41,6 @@ export const METRIC_DEFS_EXT = [
 /** memory 无证据 id 清单的 meta 上限（防 meta 膨胀；全量清单由神谕层建议里引用机制而非逐一罗列）。 */
 export const NO_EVIDENCE_IDS_CAP = 50;
 
-// ── skills 文件系统 source ──────────────────────────────────────────────────
-
 /**
  * 默认两处 skills 根：
  *   1. $DSH_HOME/skills                       — 用户级（AGINT 自动生成的技能落这里，重装不丢）
@@ -171,8 +169,6 @@ function walkSkillMd(dir, onFile) {
   return count;
 }
 
-// ── 扩展计算块 ──────────────────────────────────────────────────────────────
-
 /** await 一个可能是 promise 的值（服务可能同步或异步）。 */
 async function awaitMaybe(v) {
   return v && typeof v.then === 'function' ? await v : v;
@@ -192,7 +188,6 @@ export async function computeMetricsExt(sources) {
     out.push({ key, label: def.label, value, unit: def.unit, meta: JSON.stringify(meta) });
   };
 
-  // ---- skill-autocreate：候选拒绝数（门禁健康视角）----
   // 主路径 stats()（一次聚合返回 byStatus）；stats 缺席时退化 listCandidates 全量自数。
   const autocreate = sources?.skillAutocreate;
   if (autocreate) {
@@ -211,7 +206,6 @@ export async function computeMetricsExt(sources) {
     } catch { /* source unhealthy → skip */ }
   }
 
-  // ---- evolution：近 7 / 30 天日志数（活跃度视角）----
   // ⚠ §3.5 硬规则（任何迭代不得移除）：**排除 targetKind 以 oracle 开头的条目**
   // —— 神谕层自己的审计日志永远不算系统的活跃度（观察者不得用自身写入改变
   // 被观察系统）。排除必须在采集侧做：神谕层只读 summary，拿不到明细。
@@ -232,7 +226,6 @@ export async function computeMetricsExt(sources) {
     } catch { /* skip */ }
   }
 
-  // ---- skills 文件系统：SKILL.md 字节总量（臃肿度分子）----
   const skillsFs = sources?.skillsFs;
   if (skillsFs && typeof skillsFs.measure === 'function') {
     try {

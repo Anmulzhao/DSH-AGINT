@@ -22,8 +22,6 @@ import {
 } from '../lib/report-aggregator.js';
 import { ROOT_CAUSE_KINDS } from '../lib/schema.js';
 
-// ── helpers ──────────────────────────────────────────────────────────────
-
 function isoOffset(daysAgo) {
   return new Date(Date.now() - daysAgo * 86400_000).toISOString();
 }
@@ -50,8 +48,6 @@ const EMPTY_DIST = Object.freeze({
   UNCERTAIN: 0,
 });
 
-// ── Case 1: 空 annotations → 全 0 ───────────────────────────────────────
-
 test('空 annotations → annotationCount=0, clusterCount=0, 7-key 全 0', async () => {
   const r = await aggregateReport({ annotations: [], windowDays: 7 });
   assert.equal(r.annotationCount, 0);
@@ -59,8 +55,6 @@ test('空 annotations → annotationCount=0, clusterCount=0, 7-key 全 0', async
   assert.deepEqual(r.rootCauseDistribution, EMPTY_DIST);
   assert.equal(r.windowDays, 7);
 });
-
-// ── Case 2: 5 条 annotation（3 TOOL_GAP + 2 PROMPT_DEFICIENCY）window=7 ──
 
 test('5 条 annotation window=7 → annotationCount=5, distribution 正确', async () => {
   const annotations = [
@@ -80,8 +74,6 @@ test('5 条 annotation window=7 → annotationCount=5, distribution 正确', asy
   assert.equal(r.rootCauseDistribution.ENVIRONMENT_SHIFT, 0);
   assert.equal(r.rootCauseDistribution.UNCERTAIN, 0);
 });
-
-// ── Case 3: windowDays 边界 1 / 30 / 365 ─────────────────────────────────
 
 test('windowDays=1: 仅 1 天内的 annotation 计入', async () => {
   const annotations = [
@@ -111,8 +103,6 @@ test('windowDays=365: 1 年内的都计入', async () => {
   assert.equal(r.annotationCount, 2, 'windowDays=365 含 daysAgo=364');
 });
 
-// ── Case 4: generatedAt 是 ISO 字符串 ───────────────────────────────────
-
 test('generatedAt 是 ISO 字符串', async () => {
   const r = await aggregateReport({ annotations: [], windowDays: 7 });
   assert.equal(typeof r.generatedAt, 'string');
@@ -120,8 +110,6 @@ test('generatedAt 是 ISO 字符串', async () => {
   assert.ok(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(r.generatedAt), `generatedAt="${r.generatedAt}" 符合 ISO 8601`);
   assert.equal(isNaN(Date.parse(r.generatedAt)), false, 'generatedAt 可被 Date.parse 解析');
 });
-
-// ── Case 5: 不在 window 内的 annotation 不计入 ──────────────────────────
 
 test('不在 window 内的 annotation 不计入', async () => {
   const annotations = [
@@ -137,8 +125,6 @@ test('不在 window 内的 annotation 不计入', async () => {
   assert.equal(r.annotationCount, 2, '仅 daysAgo ∈ [0, 7] 计入');
 });
 
-// ── Case 6: 7-key map 一项不缺（UNCERTAIN=0 仍出现）─────────────────────
-
 test('7-key map 一项不缺（UNCERTAIN=0 仍出现）', async () => {
   const r = await aggregateReport({ annotations: [], windowDays: 7 });
   // 7 个 key 全在
@@ -150,8 +136,6 @@ test('7-key map 一项不缺（UNCERTAIN=0 仍出现）', async () => {
   assert.equal(Object.keys(r.rootCauseDistribution).length, ROOT_CAUSE_KINDS.length);
 });
 
-// ── Case 7: UNCERTAIN 也计入 distribution ───────────────────────────────
-
 test('UNCERTAIN annotation 也计入 distribution', async () => {
   const annotations = [
     makeAnnotation({ failureId: 'u1', rootCause: 'UNCERTAIN', daysAgo: 0 }),
@@ -162,8 +146,6 @@ test('UNCERTAIN annotation 也计入 distribution', async () => {
   assert.equal(r.rootCauseDistribution.UNCERTAIN, 2);
   assert.equal(r.rootCauseDistribution.PROMPT_DEFICIENCY, 1);
 });
-
-// ── Case 8: 非法 windowDays 抛错 ────────────────────────────────────────
 
 test('非法 windowDays 抛错', async () => {
   await assert.rejects(
@@ -188,8 +170,6 @@ test('非法 windowDays 抛错', async () => {
   );
 });
 
-// ── Case 9: isValidWindowDays 边界直接验 ───────────────────────────────
-
 test('isValidWindowDays: 1..365 整数通过，其他 reject', () => {
   assert.equal(isValidWindowDays(1), true);
   assert.equal(isValidWindowDays(7), true);
@@ -201,8 +181,6 @@ test('isValidWindowDays: 1..365 整数通过，其他 reject', () => {
   assert.equal(isValidWindowDays('7'), false);
   assert.equal(isValidWindowDays(null), false);
 });
-
-// ── Case 10: filterByWindow + buildRootCauseDistribution 直接验 ──────────
 
 test('filterByWindow + buildRootCauseDistribution 内部 helper', () => {
   const annotations = [

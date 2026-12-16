@@ -230,7 +230,7 @@ test('main --json 报告带 sources / duplicatesMerged（双源重叠不制造�
   assert.equal(report.eventCount, 1);
 }));
 
-// ── 开关生效基线（2026-11-12 验收遗留 2）────────────────────────────────
+// 开关生效基线（2026-11-12 验收遗留 2）
 // ⚠️ 这里最容易写出「过滤掉历史就宣布绿」的假绿。四条护栏必须全部钉住：
 //    ① 不传 effectiveFrom ⇒ 旧行为一字不变；② 生效后仍缺 ⇒ 照红；
 //    ③ 生效后 0 条 ⇒ NO_TRIGGER_EVENTS + verified=false；④ windowMin 不放宽。

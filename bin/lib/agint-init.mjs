@@ -52,7 +52,7 @@ function usage() {
   say('  需要 bash 与 python3。Windows 请装 Git for Windows。');
 }
 
-// ── 参数 ────────────────────────────────────────────────────────────────────
+// 参数
 const argv = process.argv.slice(2);
 const flags = new Set();
 const opts = {};
@@ -92,7 +92,7 @@ if (opts.cmd !== 'init' && opts.cmd !== 'verify') {
   process.exit(2);
 }
 
-// ── 定位 DSH_HOME / profile ─────────────────────────────────────────────────
+// 定位 DSH_HOME / profile
 const DSH_HOME = resolve(opts.dshHome || process.env.DSH_HOME || join(os.homedir(), '.dsh'));
 
 if (!existsSync(DSH_HOME)) {
@@ -142,7 +142,7 @@ say(`[agint] 包根     ${PKG_ROOT}`);
 say(`[agint] DSH_HOME ${DSH_HOME}`);
 say(`[agint] profile  ${PROFILE}（${profileSource}）`);
 
-// ── 断言器 ──────────────────────────────────────────────────────────────────
+// 断言器
 // 只判「装完当下 dsh 能不能看见」。这五条任一失败都会造成
 // 「界面无报错、插件全灭」，所以每条都给可执行的补救方向。
 function verify() {
@@ -263,7 +263,7 @@ if (opts.cmd === 'verify') {
   process.exit(0);
 }
 
-// ── init：找 bash → 调 install.sh → 断言 ────────────────────────────────────
+// init：找 bash → 调 install.sh → 断言
 // 路径必须转成正斜杠：Git Bash 会把反斜杠当转义，D:\DSH 变成 D:DSH。
 const toPosix = (p) => p.replace(/\\/g, '/');
 

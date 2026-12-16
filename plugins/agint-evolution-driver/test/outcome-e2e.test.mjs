@@ -279,8 +279,7 @@ test('E2E: 事后改写链上的预测值 ⇒ 篡改门在跑测试之前就拦�
   await rm(dir, { recursive: true, force: true });
 });
 
-// ── R2 端到端：真双态换 SKILL.md + 真 memory 服务落表 ────────────────────────
-
+// R2 端到端：真双态换 SKILL.md + 真 memory 服务落表
 const SK2 = 'presets/agint/skills/demo/SKILL.md';
 const SK2_PRE = `.agint-preimage/presets__agint__skills__demo__SKILL.md__${STAMP}.bak`;
 const SK2_CASES = 'eval/skills/agint/demo.cases.json';

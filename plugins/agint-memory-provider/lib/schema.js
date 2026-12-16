@@ -12,8 +12,6 @@
 
 import { z } from 'zod';
 
-// ── 上限（设计稿 §4.2–§4.6）─────────────────────────────────────────────
-
 export const LIMITS = Object.freeze({
   PROVIDER_CONFIG: 20,              // 每个 provider 一条；超限 warn
   ACTIVATION_LOG: 1000,             // 超限滚动清理最旧的
@@ -30,8 +28,6 @@ export const ROLLING_TABLES = Object.freeze([
   'audit_log',
   'health_checks',
 ]);
-
-// ── 枚举（设计稿 §4.3 / §4.4 / §4.5）────────────────────────────────────
 
 /** activation_log.action（§4.3） */
 export const ACTIVATION_ACTIONS = Object.freeze([
@@ -80,8 +76,6 @@ export const HEALTH_TRIGGERS = Object.freeze([
 
 /** 内置 provider 名（§9.1 L0：始终可用，不可被卸载） */
 export const BUILTIN_PROVIDER = 'builtin';
-
-// ── FROZEN data schema（设计稿 §4.2 / §4.3 / §4.5 / §4.6）───────────────
 
 export const ProviderConfigSchema = z.object({
   providerName: z.string().min(1),
@@ -168,8 +162,6 @@ export const HealthCheckSchema = z.object({
   activeProvider: z.string().min(1).default(BUILTIN_PROVIDER),
   sessionId: z.string().nullable().default(null),
 });
-
-// ── 配置（设计稿 §8.1）───────────────────────────────────────────────────
 
 export const ConfigSchema = z.object({
   // Provider 选择

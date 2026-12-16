@@ -27,8 +27,6 @@ export const SEMANTICS_FAMILY = 'skill-semantics';
 /** 命名约束沿用 quality-static 既有族名，不自造第三套 */
 export const NAMING_FAMILY = 'skill-format';
 
-// ── 词表（改这里 = 改规则；全部有单测覆盖）──────────────────────────────
-
 /** 规则 1：环境依赖失败特征 */
 const ENV_FAILURE_RE = /(command not found|No such file or directory|ModuleNotFoundError|Cannot find module|ENOENT|EACCES|Permission denied|未安装|缺少依赖|未配置|no credentials|credentials not)/i;
 /** 规则 1：同段落出现的修复动作 → 说明是"踩坑+解法"，值得留下 */
@@ -55,7 +53,6 @@ const NAME_BAD_PREFIX_RE = /^(fix|debug|hotfix|tmp|temp|todo|wip|test|try)-/i;
 const NAME_DATE_RE = /(\d{8}|\d{4}-\d{2}-\d{2}|\d{4}_\d{2}_\d{2})/;
 const NAME_ISSUE_RE = /#\d+/;
 
-// ── A3 词表（2026-09-17 Phase 2 新增；质量门方案 §2 A3）────────────────────
 //
 // 触发事件：2026-09-17 14:04 autocreate 自动发布 2 个技能
 // （glob-glob-glob-glob / askuserquestion-todowrite-edit-read），正文 100% 是
@@ -85,7 +82,6 @@ const RECAP_STEP_RE = /调用\s*`?[\w\u4e00-\u9fa5-]+`?[^。\n]{0,40}确认输�
 export const TEMPLATE_SKELETON = Object.freeze([
   '适用场景', '前置条件', '步骤', '注意事项', '为什么', '避坑', '背景',
   '工具可用', '调用',
-  // ── 模型归属段（2026-10-03；由 lib/model-scope.js renderModelSection 渲染）──
   // ⚠️ **必须列进来**，否则 A3-1 `non-informative-body` 会把「## 适用模型」
   // 段里的模型名、百分比、复用注意当**实质知识**算进去 —— 一个只有
   // 工具复述 + 模型归属的空壳技能就能过 60 字符的信息量门。
@@ -98,8 +94,6 @@ const ONE_OFF_RE = /(\bPR\s*#?\d+|\bissue\s*#?\d+|#\d{2,}|\b20\d{2}-\d{2}-\d{2}\
 
 /** 去 boilerplate 后正文的实质字符下限 */
 export const MIN_INFORMATIVE_CHARS = 60;
-
-// ── 文本切分工具 ────────────────────────────────────────────────────────
 
 /** 按空行切段落（规则 1/3 的"同段落"判据） */
 function paragraphs(text) {
@@ -135,7 +129,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
     ? cfg.min_pattern_success_rate
     : DEFAULT_MIN_SUCCESS_RATE;
 
-  // ── 建议 C：候选命名约束（family: skill-format，blocker）─────────────
   // Hermes 判据："If the proposed name only makes sense for today's task, it's wrong."
   if (name) {
     if (NAME_BAD_PREFIX_RE.test(name)) {
@@ -155,7 +148,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
     }
   }
 
-  // ── 规则 2：对工具能力的负面断言（blocker）─────────────────────────────
   // Hermes 原文理由：这类话会硬化成模型引用数月的自我拒绝——今天写"浏览器工具
   // 不能用"，三个月后环境早修好了，模型还拿它当挡箭牌。
   for (const s of sentences(body)) {
@@ -167,7 +159,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
     }
   }
 
-  // ── 规则 1：环境依赖失败，但同段落没有解法（warn）─────────────────────
   // 环境相关的失败只许记**修复方法**，不许记结论（否则换个环境就是错的）。
   for (const p of paragraphs(body)) {
     if (ENV_FAILURE_RE.test(p) && !ENV_FIX_RE.test(p)) {
@@ -177,7 +168,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
     }
   }
 
-  // ── 规则 3：会话内自愈的瞬时错误（warn）───────────────────────────────
   for (const p of paragraphs(body)) {
     if (TRANSIENT_ERROR_RE.test(p) && !TRANSIENT_FIX_RE.test(p)) {
       findings.push(finding(SEMANTICS_FAMILY, 'warn', 'transient-error-without-handling',
@@ -186,7 +176,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
     }
   }
 
-  // ── 规则 4：未解决的失败不许包装成"推荐流程"（blocker）────────────────
   // 最要命的一条：对应"把失败写成经验"这一最危险的污染模式。
   // 注：检测层（建议 B）已先拦一道，这里是评估层兜底——防检测层漏网或门槛被调松。
   const sr = pattern?.successRate;
@@ -195,7 +184,6 @@ export function checkSkillSemantics({ draft, pattern = {}, cfg = {} } = {}) {
       `草稿声称"推荐/最佳实践"，但关联模式成功率仅 ${sr}（< ${minRate}）——未解决的失败不许包装成推荐流程，否则下一个会话会当真照做`));
   }
 
-  // ── A3（Phase 2）：四条"这是不是垃圾"的 blocker ────────────────────────
   // 与 A2（生成层具体值门）同尺：A2 在候选生成前拦，这里在评估层兜底
   // （防人工 modifyCandidate 绕过 A2，或将来 A2 被调松）。
   // 四条全部**字符串可判定**，不让生成者自评。

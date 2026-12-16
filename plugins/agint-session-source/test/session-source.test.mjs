@@ -22,7 +22,7 @@ const FULL_UPSTREAM = {
 
 const okFallback = async () => [{ dir: 'fb', path: '/tmp/fb', mtimeMs: 1 }];
 
-// ── 探测：完整 vs 半截 ──────────────────────────────────────────────────────
+// 探测：完整 vs 半截
 test('上游完整 ⇒ probeUpstream 返回服务', () => {
   assert.ok(probeUpstream(ctxWith(FULL_UPSTREAM)));
 });
@@ -39,8 +39,7 @@ test('上游不存在 / ctx 异常 ⇒ 判不可用，不抛', () => {
   assert.equal(probeUpstream({}), null, 'ctx 没有 get 方法也不该崩');
 });
 
-// ── 走哪条路 ────────────────────────────────────────────────────────────────
-
+// 走哪条路
 // ⛔ 2026-10-21 运行态取证后补的回归测试：
 //
 // 现象：重启后 AGINT 的会话读取**全部**悄悄走本地回落，"接上了 sessionQuery"是假话。
@@ -127,7 +126,7 @@ test('上游报错 ⇒ 也回落，但出声标 upstream-failed（不是 absent�
   assert.match(heard[0], /boom/, '要把上游的真实错误带出来');
 });
 
-// ── 反向判据：不许静默降级 ───────────────────────────────────────────────────
+// 反向判据：不许静默降级
 test('⛔ 没给 onFallback ⇒ 拒绝静默降级（直接抛，不悄悄回落）', async () => {
   const src = createSessionSource({
     ctx: ctxWith(undefined),
@@ -145,7 +144,7 @@ test('⛔ 没给 fallback ⇒ 构造即抛（不允许没有回落通道的会�
   );
 });
 
-// ── 形状对齐：上游结果与回落同形 ─────────────────────────────────────────────
+// 形状对齐：上游结果与回落同形
 // ⛔ 2026-10-21：夹具改成**上游真实形状** `SessionRecord{header:{id,createdAt},live,persisted}`。
 // 原先这里写 `{ id, updatedAt, path }` —— 那是本模块**以为**的上游形状，
 // 上游根本没有该形状 ⇒ 旧夹具测的是臆想，测不出"时间窗恒不过滤"这个真 bug。
@@ -200,7 +199,7 @@ test('上游拿不到 path ⇒ 留 null，不编造路径', async () => {
   assert.equal(got[0].path, null, '拿不到就留 null —— 编造路径比没有更坏');
 });
 
-// ── D1：readEvents（内容走上游，回落须出声）────────────────────────────────
+// D1：readEvents（内容走上游，回落须出声）
 test('readEvents：上游在 ⇒ 走上游 readSession，不碰磁盘', async () => {
   let readLocalCalled = 0;
   const snap = { session: { id: 's1' }, inheritedEventCount: 0, events: [{ seq: 1, type: 'x' }] };
@@ -257,7 +256,7 @@ test('readEvents：没注入 readLocal 就回落 ⇒ 明确报错（不许假装
   );
 });
 
-// ── F5 收口：会话日志文件名发现（唯一真相源）────────────────────────────
+// F5 收口：会话日志文件名发现（唯一真相源）
 // 背景：input-gateway 曾有两份硬编码三名字表且无后缀兜底。
 // 判据：直调生产 findSessionLogFile，fs 用内存夹具（不 mock 逻辑本身）。
 /** 造一个内存文件系统夹具：files = { '文件名': mtime }。 */

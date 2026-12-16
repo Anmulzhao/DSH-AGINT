@@ -39,8 +39,7 @@ function pattern(toolSequence, opt = {}) {
   };
 }
 
-// ── 基础：元工具识别 ─────────────────────────────────────────────────────
-
+// 基础：元工具识别
 test('isMetaTool：Agent 自我运维工具命中，任务工具不命中', () => {
   assert.equal(isMetaTool('memory_write'), true);
   assert.equal(isMetaTool('autocreate_stats'), true);
@@ -93,8 +92,7 @@ test('paramTokenCount：none/empty 不计入', () => {
   assert.equal(paramTokenCount({}), 0);
 });
 
-// ── 硬否决 ───────────────────────────────────────────────────────────────
-
+// 硬否决
 test('空序列 → EMPTY_SEQUENCE', () => {
   const v = judgeStandardizable(pattern([]));
   assert.equal(v.standardizable, false);
@@ -129,8 +127,7 @@ test('无参数结构 → NO_PARAM_STRUCTURE', () => {
   assert.equal(v.reason, VERDICT_REASONS.NO_PARAM_STRUCTURE);
 });
 
-// ── 通过 / 需人工 ────────────────────────────────────────────────────────
-
+// 通过 / 需人工
 test('典型文件处理流程 → 可标准化', () => {
   const v = judgeStandardizable(pattern(['read', 'edit']));
   assert.equal(v.standardizable, true);
@@ -166,8 +163,7 @@ test('scoreSignals：单调性——工具更多/步骤更长/参数更丰富 �
   assert.ok(scoreSignals({ ...base, hasReadWritePair: false }) < scoreSignals(base));
 });
 
-// ── 轨道 A（diagnosis）：接口存在性验证 ──────────────────────────────────
-
+// 轨道 A（diagnosis）：接口存在性验证
 test('轨道 A：无失败证据时不激活（现状）', () => {
   const v = judgeStandardizable(pattern(['read', 'write']), {
     diagnosis: { classify: () => ({ rootCause: 'REASONING_ERROR', confidence: 0.9 }) },
@@ -210,7 +206,7 @@ test('轨道 A：diagnosis 抛错 → 安全退回轨道 B', () => {
   assert.equal(v.standardizable, true);
 });
 
-// ── 生产真实模式（2026-09-09 回放，人工确认无价值）───────────────────────
+// 生产真实模式（2026-09-09 回放，人工确认无价值）
 //
 // 来源：agint_tool_stats.jsonl 全量回放（5368 条 / 332 任务实例）跨过
 // min_occurrence_count=3 的 7 个模式。给「跑一次 pwsh」建技能是荒谬的，
@@ -232,7 +228,7 @@ test('生产回放 7 个真实模式 → 7/7 被拒', () => {
   }
 });
 
-// ── Sprint 17 重审（2026-09-17）：memory_* 工具精确划分 ────────────────
+// Sprint 17 重审（2026-09-17）：memory_* 工具精确划分
 //
 // 之前 `memory_` 前缀一锅端，把 `pwsh → memory_read`（老板跨会话反复做的真实
 // 工作流）误杀。改后 `memory_read` / `memory_search` / `memory_stats` 是业务
@@ -274,8 +270,7 @@ test('Sprint 17 重审：混合序列（含 memory_write 即拒）', () => {
   assert.equal(v.reason, 'meta_tool', '任一 memory_write 命中即拒（混了写自管理的流程不是任务流程）');
 });
 
-// ── 设计稿 §14.2：50 个已知模式准确率 ────────────────────────────────────
-
+// 设计稿 §14.2：50 个已知模式准确率
 /** 期望可标准化的 25 个（真实工具名 + 有输入有输出 + 参数结构稳定） */
 const SHOULD_PASS = [
   ['read', 'edit'],

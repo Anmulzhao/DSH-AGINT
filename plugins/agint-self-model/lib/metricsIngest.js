@@ -167,7 +167,7 @@ export function createSnapshotIngest(opts = {}) {
     return { generatedAt, metrics: new Map(), seen: new Set() };
   }
 
-  // ── 空闲结算定时器（v0.7.6）──────────────────────────────────────────────
+  // 空闲结算定时器（v0.7.6）
   // 一次采集在同一个 generatedAt 下连发多条，没有"批结束"信号，所以批永远不会切换。
   // 用「多久没新事件了」代替「批结束信号」：超时即视作本批收完，自动结算。
   // unref 是必须的 —— 否则一个挂着的定时器会吊住整个进程不让它退出。

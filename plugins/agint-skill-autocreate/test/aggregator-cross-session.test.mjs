@@ -142,7 +142,6 @@ test('cross-session 元数据：firstSeenAt/lastSeenAt ISO 格式', () => {
   assert.match(tasks[0].lastSeenAt, /^\d{4}-\d{2}-\d{2}T/);
 });
 
-// ── 真实数据回放 fixture（CI 环境无 ~/.dsh 可跳过）────────────────────
 test('真实回放：~/.dsh/storages/agint_tool_stats.jsonl（若存在）', { skip: !existsSync(join(process.env.HOME || process.env.USERPROFILE || '', '.dsh/storages/agint_tool_stats.jsonl')) }, () => {
   const path = join(process.env.HOME || process.env.USERPROFILE || '', '.dsh/storages/agint_tool_stats.jsonl');
   const lines = readFileSync(path, 'utf8').split('\n').filter(Boolean);

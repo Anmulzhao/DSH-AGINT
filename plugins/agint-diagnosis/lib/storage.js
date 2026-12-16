@@ -25,7 +25,6 @@ import {
   LIMITS,
 } from './schema.js';
 
-// ── storage entry schema（带 metadata）────────────────────────────────────
 //
 // 这里的 schema 是 storage 层 KV record 的形态：包含 FROZEN 业务字段 +
 // storage 内部 metadata。FROZEN Service 接口会剥掉 metadata，只把业务
@@ -48,8 +47,6 @@ const reportEntrySchema = DiagnosisReportSchema.extend({
   kind: z.literal('report'),
 });
 
-// ── storage domain spec ──────────────────────────────────────────────────
-
 const name = 'agint-diagnosis';
 
 const spec = defineDomain({
@@ -61,8 +58,6 @@ const spec = defineDomain({
     reports: { valueSchema: reportEntrySchema },
   },
 });
-
-// ── 上限 helper（owner：lib/index.js 引用）────────────────────────────────
 
 const TABLE_TO_LIMIT_KEY = {
   annotations: 'ANNOTATIONS',
@@ -84,8 +79,6 @@ function checkLimit(table, count) {
   return null;
 }
 
-// ── 工具函数：随机 id / ISO now ──────────────────────────────────────────
-
 function randomId() {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
@@ -95,8 +88,6 @@ function randomId() {
 function nowIso() {
   return new Date().toISOString();
 }
-
-// ── entry 从 FROZEN 业务字段包成 storage record ──────────────────────────
 
 function packAnnotation(business) {
   return annotationEntrySchema.parse({
@@ -123,8 +114,6 @@ function packReport(business) {
     ...business,
   });
 }
-
-// ── 把 storage record 剥回 FROZEN 业务字段（Service 出口用）───────────────
 
 function unpackAnnotation(entry) {
   return {

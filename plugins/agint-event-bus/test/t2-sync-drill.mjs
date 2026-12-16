@@ -70,7 +70,6 @@ const envelope = (id = 'e1') => ({
   payload: { evaluationId: id, score: 0.8 },
 });
 
-// ── 场景 1：handler 抛错 ────────────────────────────────────────────────────
 {
   disposeBus();
   const { ctx, calls, deadletter } = makeCtx();
@@ -98,7 +97,6 @@ const envelope = (id = 'e1') => ({
     JSON.stringify(result?.deliveredTo));
 }
 
-// ── 场景 2：handler 超时 ────────────────────────────────────────────────────
 {
   disposeBus();
   const { ctx, calls } = makeCtx();
@@ -119,7 +117,6 @@ const envelope = (id = 'e1') => ({
   ok('场景2 在超时点附近返回不卡死', elapsed >= 200 && elapsed < 3000, `elapsed=${elapsed}ms`);
 }
 
-// ── 场景 3：bus 不可用（发布方视角软降级）──────────────────────────────────
 {
   disposeBus();
 
@@ -140,7 +137,6 @@ const envelope = (id = 'e1') => ({
   ok('场景3 publish 抛错 → 评分照常返回', s2.overall === 0.82 && s2.decision === 'PASS');
 }
 
-// ── 场景 4：sync 配额护栏 ───────────────────────────────────────────────────
 {
   disposeBus();
   let lastThrew = false;

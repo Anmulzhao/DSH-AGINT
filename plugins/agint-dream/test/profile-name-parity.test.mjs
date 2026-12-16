@@ -51,7 +51,6 @@ test.after(() => {
   for (const h of cleanups) rmSync(h, { recursive: true, force: true });
 });
 
-// ── dream 自己的行为 ───────────────────────────────────────────────────────
 test('① 显式 profile 最优先', () => {
   const h = home({ fact: 'desktop' });
   assert.equal(resolveDreamProfileName({ dshHome: h, env: {}, profile: 'ops' }), 'ops');
@@ -94,7 +93,6 @@ test('readInstalledProfile：缺失 / 坏 JSON / 缺字段 都返回 null 不抛
   assert.equal(readInstalledProfile(h), null);
 });
 
-// ── 与 mount 的口径一致性（fixture 排除目录探测层：两个 profile 都不放 agint-*）──
 test('parity: 各层与 agint-mount 的 resolveProfileName 结果一致', () => {
   const cases = [
     { label: '显式', opts: { profile: 'desktop' }, env: {} },
@@ -113,7 +111,6 @@ test('parity: 各层与 agint-mount 的 resolveProfileName 结果一致', () => 
   }
 });
 
-// ── resolveTargetPath 真的落到目标 profile ─────────────────────────────────
 test('resolveTargetPath：装到 desktop 时 host 副本走 desktop/plugins', () => {
   const h = home({ profiles: ['web', 'desktop'], withPlugins: ['desktop'], fact: 'desktop' });
   const got = resolveTargetPath({ id: 'agint-memory', kind: 'plugin' }, { DSH_HOME: h });

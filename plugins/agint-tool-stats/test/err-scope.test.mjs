@@ -90,8 +90,6 @@ test('gate.js：dispose 抛错时 agent/disposed 不向上抛', () => {
   assert.ok(logs.some((m) => m.includes('dispose 失败')), `日志应留下失败痕迹，实际: ${logs.join(' | ')}`);
 });
 
-// ── 静态审计 ────────────────────────────────────────────────────────────
-
 function listLibFiles(dir) {
   const out = [];
   for (const e of readdirSync(dir)) {

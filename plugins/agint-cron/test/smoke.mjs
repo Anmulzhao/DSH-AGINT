@@ -22,7 +22,6 @@ for (const j of jobs) {
   assert.ok(j.id && j.parsed, `job 含 id + parsed schedule: ${j.id}`);
 }
 
-// ── 失效两维度（提案 cdf41d63）────────────────────────────────────────────
 // 判据分两路：跑过的 job 与从未跑过的 job，各自的阈值来源不同。
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-08T00:00:00Z');

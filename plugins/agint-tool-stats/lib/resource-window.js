@@ -137,7 +137,6 @@ export function summarizeResourceWindow(records = [], turnRecords = [], { sinceM
   }
   const tasks = groups.size;
 
-  // ── turn 级 billing 聚合（2026-12-09 新增；2026-12-13 补 total/去重/覆盖率）──
   // 独立于工具级 token，不跟 deltaTokens 做加总。
   // 只累加 turn 级精确用量，null 与 0 严格区分。
   //

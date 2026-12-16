@@ -46,8 +46,6 @@ function state(rows, atts = []) {
   };
 }
 
-// ── 纯函数 ───────────────────────────────────────────────────────────────
-
 test('① rowHash 确定性，且正常召回不改变摘要', () => {
   const a = rowHash(ROW);
   assert.match(a, /^sha256:[0-9a-f]{64}$/);
@@ -145,8 +143,6 @@ test('⑪ frozen set 用 setId，且独立签发互不串扰', () => {
   assert.equal(r.baselineProvenance, 'ANCHORED');
   assert.equal(r.rows[0].targetId, frozen.setId);
 });
-
-// ── CLI ──────────────────────────────────────────────────────────────────
 
 function sandbox(rows = { 'st-1': ROW }) {
   const dsh = mkdtempSync(join(tmpdir(), 'attest-cli-'));

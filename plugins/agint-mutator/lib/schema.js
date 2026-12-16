@@ -81,8 +81,6 @@ export const MutationProposalSchema = z.object({
   createdAt: z.string(),
 });
 
-// ── Sprint 8 #4 扩：audit / sandbox / policy 决策字段 ──────────────────
-
 // FROZEN enum：sandbox verify 结果 6 值（设计稿 §二.1 commit 步骤 5）
 export const SandboxResultKindSchema = z.enum(['ok', 'fail', 'timeout', 'unsupported', 'sandbox-unavailable', 'unknown']);
 export const SANDBOX_RESULT_KINDS = Object.freeze(['ok', 'fail', 'timeout', 'unsupported', 'sandbox-unavailable', 'unknown']);

@@ -71,8 +71,6 @@ function loadPlugin(ctx, config) {
   return ctx.provides.get('agint.ovStrategy');
 }
 
-// ── ① bus 晚到：必须最终订阅上 ──────────────────────────────────────
-
 test('bus 晚于 apply 注册 → 晚挂后订阅建立（修复前 0 次）', () => {
   const tools = makeMockTools();
   const services = {};                      // 故意为空：apply 时 bus 还没来
@@ -96,8 +94,6 @@ test('bus 晚于 apply 注册 → 晚挂后订阅建立（修复前 0 次）', (
   assert.equal(subs[0].mode, 'async');
 });
 
-// ── ② 幂等：补挂不能重复订阅 ────────────────────────────────────────
-
 test('反复触发晚挂 → 订阅只建一次（否则每步都重订阅，事件重复处理）', () => {
   const tools = makeMockTools();
   const services = {
@@ -119,8 +115,6 @@ test('反复触发晚挂 → 订阅只建一次（否则每步都重订阅，事
   assert.equal(subs.length, 0, 'bus 一开始就在时，晚挂不得重复订阅');
   assert.equal(svc.status().observer.enabled, true, '观测开关仍开着');
 });
-
-// ── ③ 两半都活着才算修好（防「只补了一半」）────────────────────────
 
 test('半死形态回归：tools 晚到 + bus 晚到，两条晚挂路径都要活', async () => {
   const services = {};

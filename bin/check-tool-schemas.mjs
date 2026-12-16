@@ -46,7 +46,6 @@ async function loadDshTools() {
     candidates.push(path.join(npmRoot, '@deepseek-ai/dsh-tools/lib/index.js'));
   }
 
-  // ── 2026-10-19 新增（P1）：AGINT 自带 dsh 运行时 ────────────────────────
   // 本机实测：上面两个 APPDATA 位都不存在 ⇒ 裸跑必抛
   //   "cannot locate dsh-tools. Set DSH_TOOLS_PATH ..." （exit 1）。
   // 带 DSH_TOOLS_PATH 后是 119 schema / 0 invalid —— 说明**门禁自身不可用**，
@@ -220,7 +219,6 @@ for (const file of files) {
   const literals = extractSchemaLiterals(src);
   const rel = path.relative(process.cwd(), file);
 
-  // ── 静态嗅探（覆盖动态生成的 schema）──
   const hits = sniffArrayRequired(src);
   if (hits.length > 0) {
     sniffed += hits.length;

@@ -49,7 +49,7 @@ const name = 'agint-event-bus';
 const inject = ['storageDomain'];
 /** sync 订阅硬上限（设计稿 §A2.6 + schema yaml constraints） */
 export const SYNC_GLOBAL_LIMIT = 3;
-// ── 存储域声明（对齐 dsh-storage-domain defineDomain API） ─────────────
+// 存储域声明（对齐 dsh-storage-domain defineDomain API）
 // events 表 value：{ envelope, deliveries? }
 //   2026-11-12（结构性冗余清理）：写入不再写 payloadPreview 与顶层
 //   topic/source/occurredAt/traceId —— 它们全是 envelope 内同名字段的副本
@@ -129,7 +129,7 @@ const spec = defineDomain({
  */
 function apply(ctx, config = {}) {
     const disposers = [];
-    // ── lifecycle: dispose 时清订阅表 + ring buffer ──
+    // lifecycle: dispose 时清订阅表 + ring buffer
     ctx.effect(() => () => {
         try {
             disposeBus();
@@ -142,8 +142,8 @@ function apply(ctx, config = {}) {
             catch { /* ignore */ }
         }
     });
-    // ── 构造 EventBusContext 适配层（连接 host 平面到模块函数） ──
-    // ── 启动期写入代理表（2026-11-12，评估报告 §五 步骤 0）────────────────
+    // 构造 EventBusContext 适配层（连接 host 平面到模块函数）
+    // 启动期写入代理表（2026-11-12，评估报告 §五 步骤 0）
     //
     // ⛔ 修复前这里用的是 stubTable()（纯内存 Map），open 成功后 **整体替换**
     //    `busCtx.tables = { events: tblEvents, deadletter: tblDead }`。而 publish
@@ -180,7 +180,7 @@ function apply(ctx, config = {}) {
                 return m.inc(key, delta);
         },
     };
-    // ── 启动前补迁（2026-11-12，切换 per-record 布局的零丢失保证）──────────
+    // 启动前补迁（2026-11-12，切换 per-record 布局的零丢失保证）
     //
     // ⛔ **必须发生在 `ctx.storageDomain.open(spec)` 之前**。
     // dsh 的 domain 在 open() 时做一次 loadAll() 把介质读进内存，之后内存与磁盘
@@ -213,7 +213,7 @@ function apply(ctx, config = {}) {
     catch (err) {
         console.warn(`[agint-event-bus] 启动前补迁失败（不影响总线可用性）：${err?.message ?? err}`);
     }
-    // ── 打开 storageDomain（事件表 + 死信表；失败软降级为 stub） ──
+    // 打开 storageDomain（事件表 + 死信表；失败软降级为 stub）
     // open 返回 Promise：用 .then(onOk, onErr) 双回调处理，避免 async rejection
     // 逃逸成 unhandled rejection / fatal load failure。
     // ⚠️ 两条分支都必须把代理表 settle：成功 → attach(真实表) 补刷启动期写入；
@@ -253,7 +253,7 @@ function apply(ctx, config = {}) {
             earlyDeadletter.degrade();
         },
     );
-    // ── 死信 reaper（2026-10-07 补，S8）────────────────────────────────────
+    // 死信 reaper（2026-10-07 补，S8）
     // 「7 天保留」此前只写 ttl 字段、全仓无消费者——纸面约定，死信表无界增长。
     // 启动清一轮 + 每 24h 一轮；ctx.effect 保证 dispose 清 timer（PLUGIN-SPEC 维度 5）。
     const DEADLETTER_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -263,9 +263,9 @@ function apply(ctx, config = {}) {
     sweepOnce();
     const sweepTimer = setInterval(sweepOnce, DEADLETTER_SWEEP_INTERVAL_MS);
     ctx.effect(() => clearInterval(sweepTimer));
-    // ── 注册 3 Service ──
+    // 注册 3 Service
     ctx.provide('agint.eventBus.publish', (input) => publish(busCtx, input));
-    // ── B1（2026-11-02）：宿主事件 → 总线 ──────────────────────────────────
+    // B1（2026-11-02）：宿主事件 → 总线
     // 接 domain/changed（白名单域）与 workflow/end，理由与约束见 host-bridge.js 头注释。
     //
     // ⚠️ 挂在 provide 之后：桥接要用 publish，而 publish 依赖 busCtx，此处都已就绪。
@@ -321,7 +321,7 @@ function apply(ctx, config = {}) {
             };
         }
     });
-    // ── 保留窗口：events 表按时间淘汰（30 天默认）──────────────────────────
+    // 保留窗口：events 表按时间淘汰（30 天默认）
     //
     // 为什么需要：events 表此前**只增不删**（全仓无任何针对该表的 delete），
     // 实测 28.6 MB / 3 万余行，且每写一条事件都重写整份文件。
@@ -386,7 +386,7 @@ function apply(ctx, config = {}) {
         catch { /* 留痕失败不阻断主流程 */ }
         return { removed, kept: total - removed, wouldRemove: victims.length, dryRun: false };
     });
-    // ── umbrella 键（2026-09-24 补）────────────────────────────────────────
+    // umbrella 键（2026-09-24 补）
     // cordis 的 service store 是**扁平的**：provide('agint.eventBus.publish') 之后，
     // ctx.get('agint.eventBus') 恒为 undefined，且不报错。后果是全仓每个消费方
     // 都得自己写「先试全名、再试伞键」的回退链 —— 漏写一处就静默降级：

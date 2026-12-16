@@ -8,7 +8,6 @@ import * as plugin from '../lib/index.js';
 
 const { LIMITS, ProposeInputSchema, _proposePromptMutation, _proposeToolSynthesis, _proposeStrategyRewrite } = plugin;
 
-// ── fixtures（inline；用 clone 防止污染原 fixture） ────────────────────
 const FIX = {
   prompt: { source: 'attribution-driven', failureId: 'f-p1', rootCause: 'PROMPT_DEFICIENCY',
     expectedEffect: 'baseline ≥95% in 7d', rollbackCondition: 'regression → rollback', atomicScope: 'prompt',
@@ -136,7 +135,6 @@ test('Case: _proposeStrategyRewrite 独立 happy + missing', () => {
   assert.equal(_proposeStrategyRewrite(FIX.strategy, DIAG).ordering, 'replace');
   assert.throws(() => _proposeStrategyRewrite(FIX.strategy, null), /不可用/);
 });
-// ── PENDING 过期回收（2026-12-01）─────────────────────────────────────
 // 唯一索引「同 atomicScope 只允许 1 条 PENDING」+ 没有过期机制 ⇒ 一条卡死的 PENDING
 // 会把整个 scope 永久锁死。生产实证 05d2cddd：自建 0.6s 后开始挡自己，连挡 4 次 ≥2h。
 

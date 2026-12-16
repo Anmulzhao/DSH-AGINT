@@ -53,7 +53,7 @@ const Config = z.object({
   minScore: z.number().min(0).max(1).default(DEFAULTS.minScore),
   minRecall: z.number().int().positive().default(DEFAULTS.minRecall),
   minUniqueSessions: z.number().int().positive().default(DEFAULTS.minUniqueSessions),
-  // ── 2026-11-07（方案 C）：准入从「逐字复现」改成「形态 + LLM 裁决」──
+  // 2026-11-07（方案 C）：准入从「逐字复现」改成「形态 + LLM 裁决」
   // 老口径（repetition）要求「同一句逐字复现 ≥3 次且跨 ≥2 会话」。实测真实语料里
   // 这种形态几乎不存在（7 天窗口 129 个不同句子只有 1 个够门槛）⇒ 候选池被永久关死，
   // 梦境自 2026-10-21 起过门数持续为 0。
@@ -69,7 +69,7 @@ const Config = z.object({
   // 默认开、不阻断 sweep；要临时静音设 zeroHitAlert=false。
   zeroHitAlert: z.boolean().default(true),
   zeroHitAlertThreshold: z.number().int().positive().default(DEFAULT_ZERO_HIT_THRESHOLD),
-  // ── 2026-09-21：分级去重（方案 B，proposals/agint-dream-dedupe-lineage.md）──
+  // 2026-09-21：分级去重（方案 B，proposals/agint-dream-dedupe-lineage.md）
   // 「同源闭包」修复：候选与 existing 共享同一份会话来源，单一 0.6 阈值下 existing
   // 越全命中率越高，实测生产 406 条记忆把 83 条过门候选 100% 吃掉。
   // 出厂即开（K51 四件套：默认开 + 降级回落 + 审计 + 一键可关）。
@@ -77,12 +77,12 @@ const Config = z.object({
   dedupeTieredEnabled: z.boolean().default(DEFAULTS.dedupeTieredEnabled),
   dedupeHigh: z.number().min(0).max(1).default(DEFAULTS.dedupeHigh),
   dedupeMid: z.number().min(0).max(1).default(DEFAULTS.dedupeMid),
-  // ── 2026-09-28：工具错误信号诊断化过滤 ──
+  // 2026-09-28：工具错误信号诊断化过滤
   // 此前 extractCandidates 把工具 stderr 原文零过滤转成 lesson 候选，
   // `(no output) [exit code: 1]` 这类输出残骸被灌进长期记忆（score 恒 0.00）。
   // 出厂即开；kill-switch：设 false → 完全回退旧行为（全部放行）。
   toolErrorDiagnosticOnly: z.boolean().default(DEFAULTS.toolErrorDiagnosticOnly),
-  // ── 阶段 2（2026-11-07）：记忆维护（只读） ──
+  // 阶段 2（2026-11-07）：记忆维护（只读）
   // 证据路径审计 + 预加载候选 + 衰减体检。只进 diary，不改 memory、不改注入层。
   // 出厂即开（K51）；kill-switch：maintenanceEnabled=false。
   maintenanceEnabled: z.boolean().default(true),

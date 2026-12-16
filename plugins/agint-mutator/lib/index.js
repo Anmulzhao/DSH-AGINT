@@ -50,7 +50,7 @@ import { z } from 'zod';
 
 const name = 'agint-mutator';
 
-// ── PENDING 回收 TTL（2026-12-01）───────────────────────────────────────
+// PENDING 回收 TTL（2026-12-01）
 // 唯一索引「同 atomicScope 只允许 1 条 PENDING」+ 无过期 ⇒ 一条卡死的 PENDING
 // 会永久锁死该 scope（生产实证 05d2cddd）。TTL 默认 24h；置 0 或负数 = 关闭回收。
 const PENDING_TTL_ENV = 'AGINT_MUTATOR_PENDING_TTL_H';
@@ -140,7 +140,7 @@ const Config = z.object({
   worktreeBranchPrefix: z.string().default('agint-mut/'),
 });
 
-// ── 入参 schema（设计稿 §二.1：propose input 形态） ─────────────────────
+// 入参 schema（设计稿 §二.1：propose input 形态）
 // 业务 payload 字段由 caller 传（fixture / 人类 owner）；软依赖仅做「服务可用」守门。
 const PromptPayloadInputSchema = z.object({
   promptId: z.string().min(1), oldText: z.string(), newText: z.string(), diffStrategy: z.string().min(1),
@@ -173,8 +173,7 @@ const ProposeInputSchema = z.object({
   failureContext: z.record(z.unknown()).optional(),
 });
 
-// ── 内部 helper ────────────────────────────────────────────────────────
-
+// 内部 helper
 // 根据 rootCause 决定 MutationKind（设计稿 §二.2 表，宽松匹配）
 function pickKind(rootCause) {
   if (typeof rootCause !== 'string') return null;
@@ -198,7 +197,7 @@ function softDepOrThrow(ctx, serviceName, missingMsg) {
   return svc;
 }
 
-// ── 3 类 mutation 构造器本体（设计稿 §二.2 + §八：不调真 LLM） ──────────
+// 3 类 mutation 构造器本体（设计稿 §二.2 + §八：不调真 LLM）
 // 独立可测：export 出去供 test/propose.test.mjs 直接调用。
 // 表驱动：每个 kind 对应 (软依赖校验、payload 字段抽取、可选副作用)。
 const PROPOSERS = {
@@ -323,8 +322,7 @@ function apply(ctx, config = {}) {
     return unpackMetricsLog(entry);
   }
 
-  // ── FROZEN Service 出口（设计稿 §2.1） ────────────────────────────────
-
+  // FROZEN Service 出口（设计稿 §2.1）
   /**
    * `agint.mutator.propose(input) → MutationProposal`
    * 子任务 #3 实现：3 类 mutation 构造器本体（设计稿 §二.2 表）。
@@ -474,7 +472,7 @@ function apply(ctx, config = {}) {
     return view;
   }
 
-  // ── Sprint 8 #4：validate / commit / rollback ─────────────────────
+  // Sprint 8 #4：validate / commit / rollback
   // 设计稿 §2.1 / §二.3；不调真 LLM；commit 默认 verify 沙箱（决策 D3）。
   // 4 约束（设计稿 §二.3 D4）：原子性 / 可证伪 / 回滚条件 / 必填+payload 形态。
   const VALIDATE_EXPECTED_RE = /^.+ (>=|<=|>|<|==) \d+%? (在|within) \d+ 天?$/;
@@ -1249,7 +1247,7 @@ function apply(ctx, config = {}) {
     return { ok: true, ...unpackCommit(entry) };
   }
 
-  // ── Sprint 8 #5：3 条变异来源 Service + helpers（设计稿 §二.4） ──
+  // Sprint 8 #5：3 条变异来源 Service + helpers（设计稿 §二.4）
   function softDepOrReturn(name) { const s = ctx && typeof ctx.get === 'function' ? ctx.get(name) : null; return { available: Boolean(s), service: s }; }
   async function degrade(source, reason, details) {
     const tF = await t_findings();
@@ -1338,7 +1336,7 @@ function apply(ctx, config = {}) {
   ctx.provide('agint.mutator.checkLimit', checkLimit);
   ctx.provide('agint.mutator.limits', LIMITS);
 
-  // ── Sprint 12 / A6 — T1 影子期：subscribe diagnosis.completed ────────────────
+  // Sprint 12 / A6 — T1 影子期：subscribe diagnosis.completed
   // 目的：观测 agint-diagnosis.report() 完成（影子期；写观测行 + 计数器，不进 mutator 主决策）。
   // 红线（AGENTS.md / 设计稿 §A6）：
   //   - 软降级：bus 不可用静默（subscribe 返回 undefined 时记录一次 warn，后续不再尝试）
@@ -1390,7 +1388,7 @@ function apply(ctx, config = {}) {
     randomId, nowIso, contentHash, checkPendingUnique,
   });
 
-  // ── umbrella 键（2026-09-24 补）──────────────────────────────────────
+  // umbrella 键（2026-09-24 补）
   // cordis service store 扁平：只有全名子键时 ctx.get('agint.mutator') 恒 undefined。
   // agint-population 的 doMutatorRollback() 正是按命名空间取，且是 **D11 强制依赖** ——
   // 取不到就直接 throw，种群 cull / rollback 根本不可能执行。

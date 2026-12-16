@@ -291,7 +291,7 @@ export function main(argv = process.argv.slice(2)) {
     ? args.since
     : now - (Number.isFinite(args.days) && args.days > 0 ? args.days : DEFAULT_DAYS) * 86_400_000;
 
-  // ── 生效基线（验收遗留 2）─────────────────────────────────────────────
+  // 生效基线（验收遗留 2）
   // 优先级：--no-baseline > --effective-from > --activation-file / 默认基线文件
   let effectiveFrom = null;
   let activation = null;

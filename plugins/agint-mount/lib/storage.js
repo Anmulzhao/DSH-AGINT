@@ -85,7 +85,6 @@ export const LIMITS = Object.freeze({
     PROBE_HISTORY: 2000,
     ROLLBACK_LOG: 200,
 });
-// ── pack/unpack helpers（host-side 内部用） ─────────────────────────
 function zString() { return z.string().min(1); }
 function zLiteral(v) { return z.literal(v); }
 export function packTicket(t) {

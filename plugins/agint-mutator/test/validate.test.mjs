@@ -10,7 +10,6 @@ import * as plugin from '../lib/index.js';
 
 const { LIMITS } = plugin;
 
-// ── fixtures ────────────────────────────────────────────────────────
 const baseValidProposal = {
   id: 'p-base',
   kind: 'PROMPT_MUTATION',
@@ -45,8 +44,6 @@ function makeServices(opts = {}) {
   return { services, tables };
 }
 
-// ── Constraint 1 (atomicity)：kind 与 atomicScope 一致 ─────────────────
-
 test('约束1 happy: PROMPT_MUTATION+atomicScope=prompt', async () => {
   const { services } = makeServices();
   const out = await services['agint.mutator.validate']({ proposal: clone(baseValidProposal) });
@@ -66,8 +63,6 @@ test('约束1 fail: PROMPT_MUTATION+atomicScope=tool（kind 与 atomicScope 不�
   // proposal 状态未改（PENDING 不变；validate 不写 proposals 表）
   assert.equal(tables.proposals.size, 0);
 });
-
-// ── Constraint 2 (falsifiable)：expectedEffect 可被 D-QAF 证伪 ─────────
 
 test('约束2 happy: baseline 通过率 >= 95% 在 7 天', async () => {
   const { services } = makeServices();
@@ -115,8 +110,6 @@ test('约束3 fail: 空字符串 rollbackCondition', async () => {
   assert.equal(out.ok, false);
   assert.ok(out.findings.some((f) => /回滚条件/.test(f.message)));
 });
-
-// ── Constraint 4 (payload shape)：必填 + FROZEN 类型 ──────────────────
 
 test('约束4 happy: 合法 payload（promptId 匹配正则 + diffStrategy 白名单）', async () => {
   const { services } = makeServices();
@@ -169,8 +162,6 @@ test('约束4 fail: source 缺（空字符串）', async () => {
   assert.ok(out.findings.some((f) => /source/.test(f.message)));
 });
 
-// ── 集成：多约束同时违规 → findings 数组含多条，不抛错 ──────────────
-
 test('集成：多约束同时违规 → findings 数组有 ≥2 条，不写 proposals 表', async () => {
   const { services, tables } = makeServices();
   const bad = {
@@ -197,8 +188,6 @@ test('集成：4 约束全过 → findings 空数组', async () => {
   // validate 通过不写 findings 表
   assert.equal(tables.findings.size, 0);
 });
-
-// ── 边界 case 扩展（设计稿 §2.3 末段 + §3.2 验收 ≥2 fixture）────────────
 
 // 约束1 扩展：TOOL_SYNTHESIS+atomicScope=tool → PASS（与 PROMPT_MUTATION+prompt 对称）
 test('C1-2 约束1 happy: TOOL_SYNTHESIS+atomicScope=tool', async () => {

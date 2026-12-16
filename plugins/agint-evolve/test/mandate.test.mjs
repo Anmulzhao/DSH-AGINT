@@ -26,8 +26,6 @@ import { join } from 'node:path';
 import { apply } from '../lib/index.js';
 import { checkMandate, mandatePaths, MANDATE_STATES } from '../lib/mandate.js';
 
-// ── 纯函数层：范围判定 ──────────────────────────────────────────────
-
 test('M0 mandatePaths 归一：去重、排序、剥 ./ 与行号', () => {
   const got = mandatePaths(['plugins/b.md', './plugins/a.js:120', 'plugins/b.md', '  plugins/c/  ']);
   assert.deepEqual(got, ['plugins/a.js', 'plugins/b.md', 'plugins/c']);
@@ -38,8 +36,6 @@ test('M0b mandatePaths 丢掉空串与非字符串，不抛', () => {
   assert.deepEqual(mandatePaths(undefined), []);
   assert.deepEqual(mandatePaths('not-an-array'), []);
 });
-
-// ── M1 批准时落凭据 ────────────────────────────────────────────────
 
 test('M1 approve 时按正文路径落 mandate（含 policyVersion）', async () => {
   const root = await mkdtemp(join(tmpdir(), 'agint-mandate-'));
@@ -85,8 +81,6 @@ test('M1b 正文里没有可识别路径 ⇒ mandate.paths 为空数组而非 un
     await rm(root, { recursive: true, force: true });
   }
 });
-
-// ── M2 ⛔ 正文改宽 ⇒ 凭据失效 ───────────────────────────────────────
 
 test('M2 正文在批准后被改宽 ⇒ checkMandate 判 mismatch（不静默放行）', async () => {
   const root = await mkdtemp(join(tmpdir(), 'agint-mandate-'));
@@ -135,8 +129,6 @@ test('M2c 路径完全相同 ⇒ ok', () => {
   assert.equal(checkMandate(rec).state, MANDATE_STATES.OK, '顺序不同不算差异（已归一排序）');
 });
 
-// ── M3 ⛔ 三态：unknown ≠ mismatch ────────────────────────────────
-
 test('M3 老提案没有 mandate ⇒ unknown，不是 mismatch', () => {
   const legacy = { id: 'p-old', status: 'approved', body: '改 `plugins/x.js`' };
   const verdict = checkMandate(legacy);
@@ -164,8 +156,6 @@ test('M3c mandate.proposalId 与提案不符 ⇒ mismatch（凭据被挪用了�
   assert.ok(verdict.reason.includes('凭据'), '要说清是凭据归属错了，不是路径错了');
 });
 
-// ── M4 只读：checkMandate 不改传入对象 ────────────────────────────
-
 test('M4 checkMandate 不修改入参（判据必须是只读的）', () => {
   const rec = {
     id: 'p1', status: 'approved', body: '改 `plugins/a.js`',
@@ -175,8 +165,6 @@ test('M4 checkMandate 不修改入参（判据必须是只读的）', () => {
   checkMandate(rec);
   assert.equal(JSON.stringify(rec), snapshot);
 });
-
-// ── 辅助：最小存储域替身（同其它用例一套语义）──────────────────────
 
 function makeMockCtx(seeds = []) {
   const raw = new Map();

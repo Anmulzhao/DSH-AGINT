@@ -159,7 +159,6 @@ export function readRuntimeSources({
   const home = env.DSH_HOME || env.AGINT_DATA_HOME || null;
   const productionStorages = home ? resolve(join(home, 'storages')) : null;
 
-  // ── oracle 域：广播 / 处方计数 / 判尺标注周样本 ────────────────────────
   const domain = readDomainTables(storagesRoot, ORACLE_DOMAIN);
   const broadcasts = domain.ok ? rowsOf(domain.tables.oracle_broadcasts) : [];
   const weekly = broadcasts
@@ -168,14 +167,12 @@ export function readRuntimeSources({
 
   const proposalCount = weekly.reduce((n, r) => n + (Number.isFinite(Number(r.proposals)) ? Number(r.proposals) : 0), 0);
 
-  // ── 冻结集：外部锚定的唯一真值来源（处方 eligibility 依赖它）─────────
   const baseline = verifyBaseline(setsDir);
   const frozenLabels = baseline.usableFrozenLabels; // 三态：0 是真 0
   const labelAuthority = deriveAnchorAuthority(setsDir, baseline);
   const evidenceRef = `${BASELINE_EVIDENCE_PREFIX}${baseline.verdict}`;
   const anchorAvailable = frozenLabels.value > 0 && EXTERNAL_AUTHORITIES.includes(labelAuthority);
 
-  // ── 真实历史处方：evolve.proposal 里 oracle 源的行 ──────────────────
   // ⚠ 2026-11-07 实测纠正：weekly.proposals 是**数字**（[0,1,2,2,2,0,0] 合计 7），
   //    不是数组；拿 Array.isArray 判会误读成「0 条回流」。处方正文确实落在
   //    evolve.proposal 里，7 条全 applied，但都不带可证伪预测 / 外部锚。

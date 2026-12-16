@@ -426,7 +426,7 @@ export async function consolidate({
   }
 }
 
-// ── 分批整合（2026-10-07）─────────────────────────────────────────────
+// 分批整合（2026-10-07）
 // 起因（实测）：单批把 43 条候选塞给子代理，prompt 体量让 LLM 在
 // DEFAULT_TIMEOUT_MS(60s) 内跑不完 → `consolidation timeout (60000ms)`
 // → 整批落 heuristic-degraded → sweep 退回「见一条推一条」→ 当晚 76 条里

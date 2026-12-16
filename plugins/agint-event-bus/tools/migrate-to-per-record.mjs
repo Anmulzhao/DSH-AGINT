@@ -78,7 +78,6 @@ if (!APPLY) {
     process.exit(0);
 }
 
-// ── 自检：用 dsh 的 backend 打开该 unit，确认写出的文档能被 loadAll 读回 ──
 if (VERIFY) {
     console.log('\n── 自检：用 dsh backend 打开 unit 并 loadAll ──');
     try {

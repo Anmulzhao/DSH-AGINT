@@ -193,12 +193,12 @@ function apply(ctx, config) {
   const t_frozen = () => table('benchmark_frozen_set');
   const t_bucket = () => table('knowledge_buckets');
 
-  // ── Ledger（Phase 1 交付物 3 §4.3.4）─────────────────────────────────────
+  // Ledger（Phase 1 交付物 3 §4.3.4）
   // 链的**唯一写入口**。⛔ 不接 logBuffer：批量 flush 崩溃即 seq 空洞，
   // 而空洞在 ledger 里是安全事件（§4.3.4 纪律 2/3，lib/ledger.js 头部详述）。
   const ledger = createLedgerService({ getTable: t_ledger, now: nowIso, warn, bump });
 
-  // ── 外部锚定（§4.4.2）────────────────────────────────────────────────────
+  // 外部锚定（§4.4.2）
   // 必须在宿主内跑：独立进程写 agint_evolution.json 会被宿主下一次 put 覆盖
   // （lib/ledger.js 头部取证）。所以这里是**服务方法**，由 cron 的 ledger-anchor
   // 任务调用；bin/anchor-ledger.mjs 退化为只读预览。
@@ -228,7 +228,7 @@ function apply(ctx, config) {
     },
   });
 
-  // ── 历史重建（§4.3.5 / §4.6 #7）──────────────────────────────────────────
+  // 历史重建（§4.3.5 / §4.6 #7）
   // 取数与推导都不碰 fs 之外的写：apply 逐条走 ledger.appendEntry（唯一写入口）。
   // 时序硬约束由这里判定：链上已有实时条目 ⇒ 拒绝插入（lib/ledger-rebuild.js 头注）。
   const ledgerRebuild = createLedgerRebuildService({
@@ -238,8 +238,7 @@ function apply(ctx, config) {
     bump,
   });
 
-  // ── 写入 helpers ────────────────────────────────────────────────────────
-
+  // 写入 helpers
   /**
    * 把调用方给出的研究诊断归一成可存字符串（2026-11-11，RSI-Env 借鉴）。
    *
@@ -388,7 +387,7 @@ function apply(ctx, config) {
         return { ...updated, _deduped: true };
       }
     }
-    // ── 值域归一化（方案 B，2026-10-06 立项）───────────────────────────
+    // 值域归一化（方案 B，2026-10-06 立项）
     // 旧行为：越界 category/severity 走 .parse 抛错，调用方多数 catch{} 静默吞
     // ⇒ 真实失败无声丢失（7/14 写入点结构性死路）。新行为：已知值按映射表归位、
     // 未知值落 'other'，原始值写进 coercedFrom 留痕并 console.warn 可见，
@@ -508,8 +507,7 @@ function apply(ctx, config) {
     return { ...entry };
   }
 
-  // ── Contract 预测锁（Phase 1 交付物 1 §2.4.2）─────────────────────────
-
+  // Contract 预测锁（Phase 1 交付物 1 §2.4.2）
   /**
    * recordContractLock — 落一条预测锁定记录。
    *
@@ -586,7 +584,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ── Phase 1.1 支点 1b / R1′：预测的实际度量（设计里 Sprint 24 的那张表）────
+  // Phase 1.1 支点 1b / R1′：预测的实际度量（设计里 Sprint 24 的那张表）
   //
   // 本方法**只存不算**。跑测试、算 actualDelta、判死区全在 driver 的
   // `lib/outcome-measurer.js`；这里只做落盘 + 两道守门（不可覆盖、schema 校验）。
@@ -649,7 +647,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ── 知识桶（B 包）──────────────────────────────────────────────────────
+  // 知识桶（B 包）
   // 与 prediction_outcomes 相反：**可 upsert**。桶是派生统计，每周从不可覆盖的
   // 源头记录重算；覆盖是它唯一的更新方式，源头可重建 ⇒ 无篡改后门。
 
@@ -687,7 +685,7 @@ function apply(ctx, config) {
     return out;
   }
 
-  // ── Frozen 基准集快照（Phase 0.1 / Sprint 19）────────────────────────────
+  // Frozen 基准集快照（Phase 0.1 / Sprint 19）
   //
   // 为什么落在这里而不是别处：三层隔离的验收原文要求「Frozen 集的 hash 落
   // evolution-memory 防篡改」。它是**进化记忆**，不是任务记忆，也不属于
@@ -703,8 +701,7 @@ function apply(ctx, config) {
   const listFrozenSets = () => frozenSet.list();
   const verifyFrozenSet = (p) => frozenSet.verify(p);
 
-  // ── 读取 helpers ────────────────────────────────────────────────────────
-
+  // 读取 helpers
   /**
    * Query failure patterns.
    *
@@ -875,7 +872,7 @@ function apply(ctx, config) {
     limits: LIMITS,
   });
 
-  // ── Sprint 12 A1：订阅 evolution.proposed → 写 evolution_log ──────────────
+  // Sprint 12 A1：订阅 evolution.proposed → 写 evolution_log
   // 设计稿 §A1：population → (bus) → evolution-memory 的异步通路。
   //
   // 【2026-09-25 T2 切换：本边已无「影子」语义，事件路径即唯一权威路径】
@@ -888,8 +885,8 @@ function apply(ctx, config) {
   //      的真实语义是「事件 → 落库率」，**不是**「影子 vs 直连一致率」。
   //
   // ⛔ tag 兼容性（改动前必看，双向 grep 已确认消费方）：
-  //   - 'event-bus'        → bin/t2-reconcile.mjs:141 `isShadow` 判定依赖，**不可移除**
-  //   - 'shadow-ingest'    → eval/scenarios/driver.js:280 断言依赖，**不可移除**
+  // 'event-bus'        → bin/t2-reconcile.mjs:141 `isShadow` 判定依赖，**不可移除
+  // 'shadow-ingest'    → eval/scenarios/driver.js:280 断言依赖，**不可移除
   //      （名字已与语义不符——本边不再是影子；保留仅为不破坏主 driver 门禁）
   //   - 'stage:proposed'   → 本插件单测断言依赖
   //   新增 't2:authoritative' 标记权威身份（消费方只做 includes 判定，加 tag 安全）。

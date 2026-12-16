@@ -66,8 +66,6 @@ function stateOf(extra = {}) {
   });
 }
 
-// ── T0 根因回归 ──────────────────────────────────────────────────────────
-
 test('T0 根因回归：skills_dir 是数组时归档不再抛 ERR_INVALID_ARG_TYPE', async () => {
   const root1 = makeSkillsDir([{ name: 'a' }]);
   const root2 = makeSkillsDir([{ name: 'b' }]);
@@ -82,8 +80,6 @@ test('T0 根因回归：skills_dir 是数组时归档不再抛 ERR_INVALID_ARG_T
     cleanup(root1, root2);
   }
 });
-
-// ── T1 多根归档：各归各根 ────────────────────────────────────────────────
 
 test('T1 多根归档：技能归到它自己那个根的 .archive/，另一个根不受影响', async () => {
   const root1 = makeSkillsDir([{ name: 'in-root1' }]);
@@ -108,8 +104,6 @@ test('T1 多根归档：技能归到它自己那个根的 .archive/，另一个�
   }
 });
 
-// ── T2 恢复 ──────────────────────────────────────────────────────────────
-
 test('T2 恢复：unarchive 后目录回到原根原位', async () => {
   const root1 = makeSkillsDir([{ name: 'x' }]);
   const root2 = makeSkillsDir([{ name: 'y' }]);
@@ -132,8 +126,6 @@ test('T2 恢复：unarchive 后目录回到原根原位', async () => {
   }
 });
 
-// ── T3 目录名 ≠ frontmatter name ─────────────────────────────────────────
-
 test('T3 目录名 ≠ frontmatter name：按 dirName 定位物理路径', async () => {
   const root = makeSkillsDir([{ name: 'front-name', dirName: 'physical-dir' }]);
   try {
@@ -148,8 +140,6 @@ test('T3 目录名 ≠ frontmatter name：按 dirName 定位物理路径', async
   }
 });
 
-// ── T4 单根回归 ──────────────────────────────────────────────────────────
-
 test('T4 单根回归：skills_dir 仍是字符串时行为不变', async () => {
   const root = makeSkillsDir([{ name: 'x' }]);
   try {
@@ -163,8 +153,6 @@ test('T4 单根回归：skills_dir 仍是字符串时行为不变', async () => 
     cleanup(root);
   }
 });
-
-// ── T5 存量记录兼容 ──────────────────────────────────────────────────────
 
 test('T5 存量记录兼容：记录不带 rootDir 时在所有根里找目录；找不到则只改账不移动', async () => {
   const root1 = makeSkillsDir([{ name: 'legacy' }]);

@@ -240,7 +240,7 @@ test('sweep: diary markdown 含 P0/P2 扩展字段', async () => {
   }
 });
 
-// ── 2026-10-09 回归：deep-recovery 通道重复写入本轮主通道刚提升的候选 ──────
+// 2026-10-09 回归：deep-recovery 通道重复写入本轮主通道刚提升的候选
 //
 // 复现条件（对齐生产实况 agint.json 里 6 条 `deep-recovery from` 重复条目）：
 // 同一条主张跨 ≥2 天、≥3 条信号 ⇒ 主通道提升它，同时 recovery 通道的

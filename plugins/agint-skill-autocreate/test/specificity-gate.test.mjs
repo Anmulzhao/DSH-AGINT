@@ -37,8 +37,6 @@ const mkTask = (toolSequence, extra = {}) => ({
 
 const repeat = (seq, n = 3, extra = {}) => Array.from({ length: n }, () => mkTask(seq, extra));
 
-// ── 1. 纯函数判据 ──────────────────────────────────────────────────────
-
 test('classify: 纯脚手架序列 → scaffoldOnly', () => {
   const r = classifySpecificity(['glob', 'read', 'pwsh']);
   assert.equal(r.domain.length, 0);
@@ -87,8 +85,6 @@ test('白名单与脚手架名单不相交（否则判定自相矛盾）', () =>
   const overlap = [...DOMAIN_TOOLS].filter((t) => SCAFFOLD_TOOLS.has(t));
   assert.deepEqual(overlap, []);
 });
-
-// ── 2. detectPatterns 集成 ─────────────────────────────────────────────
 
 test('detect: 纯脚手架模式被拦下，不进 newRepeat', () => {
   const { newRepeat, blockedByLowSpecificity } = detectPatterns(repeat(['glob', 'read', 'pwsh']), {
@@ -185,8 +181,6 @@ test('detect: 低成功率优先于低特异性（成功率是更硬的否决）
   assert.equal(blockedBySuccessRate.length, 1);
   assert.equal(blockedByLowSpecificity.length, 0, '已因成功率被拦，不再重复计入特异性桶');
 });
-
-// ── 3. 信息量门（提案 2f5c70ce：检测层"信息量/形态"判据的信息半）─────────
 
 test('passesInformationGate: 含参数键的领域模式 → 通过', () => {
   assert.equal(passesInformationGate(['read', 'wiki_write'], { wiki_write: 'page_title:s' }), true);

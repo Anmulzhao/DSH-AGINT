@@ -85,8 +85,7 @@ export const DEFAULT_COVERAGE_MIN = 0.8;
 
 const err = (m) => new Error(m);
 
-// ── 权威读数（全部动态 import，不硬编码）───────────────────────────────
-
+// 权威读数（全部动态 import，不硬编码）
 /** 从 jobs.js 读当前默认 job 的真实 id 集合。 */
 export async function readDefaultJobIds() {
   const mod = await import(pathToFileURL(join(REPO_ROOT, 'plugins', 'agint-cron', 'lib', 'jobs.js')).href);
@@ -149,8 +148,7 @@ export function readFakeTableShape() {
   };
 }
 
-// ── 场景读取 ───────────────────────────────────────────────────────────
-
+// 场景读取
 function readScenario(fileRel, unitId) {
   const abs = join(REPO_ROOT, fileRel);
   if (!existsSync(abs)) throw err(`场景文件不存在：${fileRel}`);
@@ -164,7 +162,7 @@ function readScenario(fileRel, unitId) {
   return u;
 }
 
-// ── 归因器：每个探针负责一族 unitId ───────────────────────────────────
+// 归因器：每个探针负责一族 unitId
 //
 // 探针契约：输入 unit + 实时权威读数，输出 { category, reason, evidence[], fix }。
 // ⛔ 探针若拿不到证据，必须返回 category='NOT_ATTRIBUTED'，
@@ -486,8 +484,7 @@ export function attributeNegativeControl(unit, inventoryStatus) {
 }
 
 
-// ── 探针路由 ───────────────────────────────────────────────────────────
-
+// 探针路由
 /**
  * 按 unitId 选探针。
  * ⛔ 未登记的 unitId 不许走「兜底猜一个类」，直接 NOT_ATTRIBUTED ——
@@ -608,8 +605,7 @@ export async function attributeAll({ units, live = null, coverageMin = DEFAULT_C
   };
 }
 
-// ── 渲染 ───────────────────────────────────────────────────────────────
-
+// 渲染
 export function renderAttribution(a) {
   const L = [];
   L.push(`# eval 存量 FAIL 归因（${a.generatedAt.slice(0, 10)}）`);
@@ -685,8 +681,7 @@ export function renderAttribution(a) {
   return `${L.join('\n')}\n`;
 }
 
-// ── main ───────────────────────────────────────────────────────────────
-
+// main
 async function main() {
   const argv = process.argv.slice(2);
   const opts = { json: false, inventory: DEFAULT_INVENTORY, coverageMin: DEFAULT_COVERAGE_MIN, out: null };

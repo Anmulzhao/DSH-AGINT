@@ -25,8 +25,6 @@ import {
   LIMITS,
 } from './schema.js';
 
-// ── storage entry schema（带 metadata） ─────────────────────────────────────
-
 const variantEntrySchema = VariantSchema.extend({
   id: zString(),
   kind: zLiteral('variant'),
@@ -54,8 +52,6 @@ import { z } from 'zod';
 function zString() { return z.string().min(1); }
 function zLiteral(v) { return z.literal(v); }
 
-// ── storage domain spec ──────────────────────────────────────────────────
-
 const name = 'agint-population';
 
 const spec = defineDomain({
@@ -68,8 +64,6 @@ const spec = defineDomain({
     generation_log: { valueSchema: generationLogEntrySchema },
   },
 });
-
-// ── 上限 helper（owner：lib/index.js 引用） ─────────────────────────────────
 
 const TABLE_TO_LIMIT_KEY = {
   variants: 'VARIANTS',
@@ -92,8 +86,6 @@ function checkLimit(table, count) {
   return null;
 }
 
-// ── 工具函数：随机 id / ISO now ──────────────────────────────────────────────
-
 function randomId() {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === 'function') return c.randomUUID();
@@ -103,8 +95,6 @@ function randomId() {
 function nowIso() {
   return new Date().toISOString();
 }
-
-// ── entry 从 FROZEN 业务字段包成 storage record ─────────────────────────────
 
 function packVariant(business) {
   return variantEntrySchema.parse({
@@ -138,7 +128,6 @@ function packGenerationLog(business) {
   });
 }
 
-// ── 把 storage record 剥回 FROZEN 业务字段（Service 出口用） ──────────────────
 // 注：variant 不剥，因为 variant 本身就是 Service 出口的主表形态（区别于 diagnosis 的 annotation / cluster / report）
 // 这里仍保留 unpack* 以保持 API 一致性 + 防止未来扩展。
 
