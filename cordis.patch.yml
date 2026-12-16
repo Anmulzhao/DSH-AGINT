@@ -225,9 +225,64 @@
 
         # agint-tool-stats: tool usage profile. Listens on tools/result events,
         # appends to ~/.dsh/storages/agint_tool_stats.jsonl.
+        # 2026-12-13 老板令（工具面减法第一档）：关掉 toolGate.dryRun。
+        #   名单 39 个名字，当前 205 工具视图命中 25 个，省 15,799 B / 约 4.5k tokens。
+        #   回滚：dryRun 改回 true。
+        # 2026-12-13 第二档：extraDeny 追加 31 个「90 天零调用」工具。
+        #   取证：bin/tool-call-provenance.mjs --since-days 90（1671 会话，
+        #   root 816 / subagent 466 / cron 389），三类来源 total 均为 0。
+        #   口径：只收观测/诊断/管理面。三类刻意保留，不进名单：
+        #     ① cua_run_code（4682 B）：通用执行能力，用了就没了；
+        #     ② memory_provider_* 7 个（3607 B）：记忆服务故障时的修复面；
+        #     ③ mcp__tencent-docs__load_tools（379 B）：MCP 功能入口。
+        #   回滚：删掉 extraDeny 整段。
+        # Computer Use 观测层 L2。2026-12-14 立项，见 docs/CUA接入立项-20261214.md。
+        # 只监听 cua/operation-prepare|submit 落审计行，不改变任何操作（宿主契约：
+        # prepare 的 listener rejection 不阻止操作，故不做拦截）。
+        # ⛔ 脱敏：typeText/paste 只记长度，永不记文本（宿主明示可能含 secrets）。
+        # 回滚：enabled 改 false（不订阅、不落盘），或删本条并重启。
+        - id: agint-cua-guard
+          name: ./plugins/agint-cua-guard/lib/index.js
+          config:
+            enabled: true
         - id: agint-tool-stats
           name: ./plugins/agint-tool-stats/lib/index.js
-          config: {}
+          config:
+            toolGate:
+              enabled: true
+              dryRun: false
+              extraDeny:
+                - abtest_report
+                - abtest_start
+                - autocreate_modify
+                - autocreate_release
+                - autocreate_rollback
+                - budget_prior_report
+                - cordis_inspect
+                - cron_event_trigger_status
+                - curator_archive
+                - curator_pin
+                - curator_run_now
+                - curator_unarchive
+                - curator_unpin
+                - diagnosis_analyzeFailedSmoke
+                - diagnosis_annotate
+                - evolution_addFailure
+                - evolution_addSuccess
+                - evolution_decayScanRun
+                - evolution_flushLogBufferNow
+                - evolution_logPhase4Buffered
+                - input_gateway_channel_disable
+                - input_gateway_channel_enable
+                - input_gateway_set_quota
+                - ralph
+                - schedule_view
+                - skillGraph_export
+                - skillGraph_propose_consolidate
+                - skillGraph_recommend
+                - skillGraph_set_mode
+                - timeline_read
+                - user_terminal_list
 
 
         # agint-budget-prior: 预算先验（以经验驱动的测试时计算分配）。
@@ -319,7 +374,7 @@
             # 没有入口在执行它（决策系统侧登记为 CF-39）。
             # ⛔ 同样必须走 !!js 单行标量（多行块集合会让整份 patch 解析失败 ⇒ dsh 静默
             #   跳过整个 @agint/host ⇒ 智进消失）。⛔ 未配 ⇒ job 抛错不静默 skip（K134）。
-            propWatch: !!js "({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, python: ['py', '-3.14'], timeoutMs: 300000})"
+            propWatch: !!js "({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, contentRoot: process.env.AGINT_PROPWATCH_CONTENT, python: ['py', '-3.14'], timeoutMs: 300000})"
 
 
         # agint-self-model: read-only observer v0.7.1. Capability map

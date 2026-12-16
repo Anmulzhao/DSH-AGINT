@@ -109,7 +109,7 @@ async function main() {
   assert.equal(all[1].ranAt, r1.ranAt);
 
   // 9. 既有 propose / listProposals 仍可用（兼容 v0.1.0）
-  const p = await evo.propose({ title: 't', body: 'b' });
+  const p = await evo.propose({ title: 't', body: 'b', execMode: 'manual' });
   assert.ok(p.id);
   const list = await evo.listProposals();
   assert.equal(list.length, 1);

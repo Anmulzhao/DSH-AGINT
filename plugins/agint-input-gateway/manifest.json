@@ -26,10 +26,7 @@
       "tools": [
         "input_gateway_status",
         "input_gateway_channel_status",
-        "input_gateway_force_fetch",
-        "input_gateway_set_quota",
-        "input_gateway_channel_enable",
-        "input_gateway_channel_disable"
+        "input_gateway_force_fetch"
       ]
     },
     "storage": {

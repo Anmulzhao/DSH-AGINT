@@ -1,5 +1,34 @@
 # Changelog — agint-event-bus
 
+## 0.9.1 (2026-12-15) — 恢复被回退的 per-record 布局与启动期写入代理表
+
+**问题**：`3f8ecd7`（v0.28.0 收口，改动时间 11-04~11-11 一次性入库）把 `lib/index.js` 与
+`src/index.ts` 回退到 11-11 版，把 `527003d`（11-12）的**per-record 布局**与**启动期写入代理表**
+一起删掉。两个后果：
+
+1. **启动期事件丢失（真缺陷）**：`busCtx.tables` 初始化为 `stubTable()`，`open()` 完成后整体替换。
+   publish 早已 provide、宿主事件桥早已同步 attach ⇒ 启动最初数百毫秒内的事件全写进 stub，
+   替换时连 stub 一起丢弃：`published` 有数，events 表永远查不到。
+2. **写放大回归**：events 表回到 `single` 布局，每次 put 整份原子重写。生产 `agint_event_bus.json`
+   已 106 MB / 113,881 行。
+
+**修复**：两个文件恢复到 `3f8ecd7^`（该两文件在 3f8ecd7 之后无其他提交）。
+`check-wiring` 查 G 报的 `仅在 lib: agint.eventBus.prune` 同步归零。
+
+**验证**：`boot-buffer.test.mjs` 4/4 · 全包 60/60 · `node bin/check-wiring.mjs` PASS（0 硬缺口）·
+`node bin/verify-event-topics.mjs` exit 0。
+
+⚠️ **上线影响**：下次重启切回 per-record，`<storages>/agint_event_bus/` 开始写入；
+`<storages>/agint_event_bus.json` 原地保留（回滚路径 = 把 `layout` 改回 `'single'`）。
+首次启动按 30 天窗口迁移，窗口外历史由保留策略清掉。
+
+## 未发版（2026-12-13）— 上下文瘦身：摘除 1 条零调用工具
+
+**改动**：模型面摘除 eventBus_subscribe。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.9.0 (2026-11-03) — W1/W4：宿主事件桥扩容（subagent / skills / goal / workflow-phase）
 
 **一句话**：0.8.0 接上了「存储写入」与「工作流结束」两类信号，但盘点剩下的三类

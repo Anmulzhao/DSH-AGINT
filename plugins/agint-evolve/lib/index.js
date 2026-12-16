@@ -33,6 +33,9 @@ import { findingsFromSnapshot, buildReport } from './report.js';
 // 2026-12-02：findings → 提案草稿（纯函数）。⛔ 它不提交任何东西 ——
 // 提交与否由 writeReview 里的去重 / 冷却 / 配额决定，别把策略挪进这个模块。
 import { buildDrafts, chooseDrafts, AUTO_SOURCE_PREFIX } from './auto-propose.js';
+// 2026-12-13：提案入库前的目标资产锚定门（纯函数，判据与 driver 同宽）。
+// ⛔ 不要改成从 agint-evolution-driver import —— 跨插件源码 import 在部署位会 ENOENT。
+import { checkAnchor, anchorRejectionMessage } from './anchor-gate.js';
 // W8-3 审批凭据：纯函数模块，无外部依赖。
 // ⛔ 不要改成从 agint-evolution-driver import —— 跨插件源码 import 在部署位会 ENOENT。
 import { grantMandate, checkMandate } from './mandate.js';
@@ -102,6 +105,12 @@ const Config = z.object({
   // 与 evalAttributionPath 同款：部署位祖先里没有 test/ ⇒ 必须显式给，
   // 否则 knownRedUnresolved=true，周报明写「未采到」而不是「0 条红」。
   knownRedPath: z.string().min(1).optional(),
+  // 2026-12-13：锚定门用的仓库根。省略时按 env AGINT_REPO_ROOT → 逐级向上探测。
+  // 三处都解析不出 ⇒ anchorRepoFiles 传 null，锚定门**只跑弱门**（见 propose）。
+  // ⛔ 不在这里默认成某个固定路径：解析不出与「仓库里没这个文件」是两件事。
+  anchorRepoRoot: z.string().min(1).optional(),
+  // 锚定门总开关。出厂即开；关掉只用于排查「门是不是误拦了某条本该执行的提案」。
+  anchorGate: z.boolean().default(true),
 });
 
 /**
@@ -362,6 +371,14 @@ const spec = defineDomain({
 const PROPOSAL_STATUSES = ['proposed', 'approved', 'applied', 'rejected', 'wontfix'];
 const PROPOSAL_CATEGORIES = ['rule', 'skill', 'doc', 'preset', 'service', 'plugin', 'other'];
 
+// 锚定门扫仓库的忽略集与封顶（2026-12-13）。与 driver 的 REPO_SCAN_* 同值：
+// 两边判据不同源会让「门放行、driver 定位不到」这种矛盾无法取证。
+const ANCHOR_SCAN_IGNORES = new Set([
+  '.git', 'node_modules', '.workbuddy', 'dist', 'build', 'coverage',
+  '.agint-preimage', '.DS_Store',
+]);
+const ANCHOR_SCAN_MAX_FILES = 3000;
+
 /**
  * 提案行归一：补齐 2026-10-27 新增的阻塞字段（blocker / unblockCondition）。
  *
@@ -440,6 +457,77 @@ export function decorateProposal(rec, currentFormulaVersion) {
   };
 }
 
+/**
+ * 锚定门用的仓库文件清单（2026-12-13）。
+ *
+ * 判据与 driver `listRepoFiles` 同口径：跳过同一批忽略目录、同样封顶。
+ * 拿不到仓库根 ⇒ 返回 null（调用方据此只跑弱门），**不返回空数组**：
+ * 空数组在 checkAnchor 里等价于「仓库里一条都不存在」，会把所有提案一起拒掉。
+ *
+ * @param {string|null} repoRoot
+ * @returns {Promise<string[]|null>}
+ */
+async function listAnchorRepoFiles(repoRoot) {
+  if (!repoRoot) return null;
+  const { readdir } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const out = [];
+  const walk = async (dir) => {
+    if (out.length >= ANCHOR_SCAN_MAX_FILES) return;
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (out.length >= ANCHOR_SCAN_MAX_FILES) return;
+      if (e.name.startsWith('.') && e.name !== '.github') continue;
+      if (ANCHOR_SCAN_IGNORES.has(e.name)) continue;
+      const rel = join(dir, e.name).slice(repoRoot.length + 1).split('\\').join('/');
+      if (e.isDirectory()) await walk(join(dir, e.name));
+      else out.push(rel);
+    }
+  };
+  try {
+    await walk(repoRoot);
+  } catch {
+    return null;
+  }
+  // 扫到 0 个文件 = 仓库根解析错了（指向了空目录），不是「仓库里没这个文件」。
+  return out.length > 0 ? out : null;
+}
+
+/**
+ * 锚定门用的技能名清单（2026-12-13）。
+ *
+ * driver 的 `resolveSkillRoot` 按序试三处：仓库 `presets/agint/skills` →
+ * `$DSH_HOME/.agent-presets/agint/skills` → 插件自身上三级。这里取前两处
+ * （第三处在部署位必然 ENOENT，见 driver 那段注释）。
+ *
+ * 扫不到 ⇒ 返回空数组（不是 null）：空数组只表示「这条通道没有可用技能」，
+ * 门照常跑路径判据；返回 null 会被误当成「技能通道不可用」。
+ *
+ * @param {string|null} repoRoot
+ * @returns {Promise<string[]>}
+ */
+async function listAnchorSkillNames(repoRoot) {
+  const { readdir } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const roots = [];
+  if (repoRoot) roots.push(join(repoRoot, 'presets', 'agint', 'skills'));
+  if (process.env.DSH_HOME) roots.push(join(process.env.DSH_HOME, '.agent-presets', 'agint', 'skills'));
+  for (const r of roots) {
+    try {
+      const entries = await readdir(r, { withFileTypes: true });
+      const names = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+      if (names.length) return names;
+    } catch {
+      /* 试下一个根 */
+    }
+  }
+  return [];
+}
 
 function apply(ctx, config) {
   const root = resolve(config.root);
@@ -464,6 +552,33 @@ function apply(ctx, config) {
     : autoRoot
       ? resolve(autoRoot, 'eval', 'attribution', 'fail-attribution.json')
       : null;
+
+  // ── 锚定门（2026-12-13）──────────────────────────────────────────────
+  // 仓库根三级：config > env AGINT_REPO_ROOT > 逐级向上探测。
+  // 三级都拿不到 ⇒ anchorRepoFiles 传 null，门只跑弱门（见 propose）。
+  const anchorRepoRoot = config.anchorRepoRoot
+    ? resolve(config.anchorRepoRoot)
+    : String(process.env.AGINT_REPO_ROOT ?? '').trim() || repoRootFromHere();
+  const ANCHOR_GATE_ON = config.anchorGate !== false;
+  // 懒扫 + 只扫一次：propose 是低频操作，但一次全仓扫描仍要几十毫秒，
+  // 每次 propose 重扫既浪费也会让「同一条提案两次判据不同」变得可能。
+  let anchorFilesCache; // undefined = 没扫过；null = 扫不了；string[] = 清单
+  const anchorRepoFiles = async () => {
+    if (!ANCHOR_GATE_ON) return null;
+    if (anchorFilesCache === undefined) {
+      anchorFilesCache = await listAnchorRepoFiles(anchorRepoRoot);
+    }
+    return anchorFilesCache;
+  };
+  // 技能名清单：driver 先查技能通道，门必须同口径，否则会误拒「改 github-push 技能」这类提案。
+  let anchorSkillsCache; // undefined = 没扫过；string[] = 清单（扫不到给空数组）
+  const anchorSkillNames = async () => {
+    if (!ANCHOR_GATE_ON) return [];
+    if (anchorSkillsCache === undefined) {
+      anchorSkillsCache = await listAnchorSkillNames(anchorRepoRoot);
+    }
+    return anchorSkillsCache;
+  };
 
   // A1：自动提案的三个参数（出厂值在 schema 里，这里只做落地归一）。
   const AUTO = {
@@ -1235,6 +1350,10 @@ function apply(ctx, config) {
           category: d.category,
           source: d.source,
           assumedBy: d.assumedBy,
+          // 2026-12-13：模板显式声明的 manual 透传下去。
+          // 不传 ⇒ 走默认 immediate，由锚定门把关（正文没路径的模板已在
+          // auto-propose.js 里显式声明 manual，不会走到门里被拒）。
+          ...(d.execMode ? { execMode: d.execMode } : {}),
         });
         base.created.push({ id: rec.id, key: d.key, title: rec.title });
       } catch (err) {
@@ -1329,6 +1448,25 @@ function apply(ctx, config) {
         execAt: input.execAt,
       });
       if (!plan.ok) throw new Error(`agint-evolve: ${plan.reason}`);
+      // 2026-12-13：目标资产锚定门。提案入库前就判「执行器能不能定位到要改的文件」。
+      //
+      // 生产实测：43 条执行失败里 25 条是 `no target asset resolved`，
+      // 对应 22 条提案，其中 11 条正文一条仓库路径都没写。它们的代价不是失败一次：
+      // 批准即入队 ⇒ 1 秒内确定性失败 ⇒ 提案被结案成 not-actionable，
+      // 人的「批准」被机器判死，而机器从一开始就没有可改的东西。
+      //
+      // ⛔ 只拦会进自动执行队列的提案（execMode !== 'manual'）：manual 的提案是
+      //    给人看的分诊单，本来就不需要机器定位目标（oracle 的美谕提案全走这条）。
+      // ⛔ 拿不到仓库文件清单时只跑弱门 —— 部署位解析不出仓库根是常态，
+      //    在那里强拦会把所有提案一起拒掉（症状与「提案池断流」一模一样）。
+      if (plan.mode !== 'manual' && ANCHOR_GATE_ON) {
+        const verdict = checkAnchor(
+          { title: input.title, body: input.body, source: input.source ?? '' },
+          await anchorRepoFiles(),
+          await anchorSkillNames(),
+        );
+        if (!verdict.ok) throw new Error(anchorRejectionMessage(verdict));
+      }
       const rec = proposalSchema.parse({
         id: input.id ?? randomId(),
         title: input.title,

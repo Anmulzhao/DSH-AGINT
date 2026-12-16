@@ -362,19 +362,24 @@ function apply(ctx, config) {
     if (typeof ctx.on !== 'function') return;       // 宿主无钩子面 → 观测缺席
     try {
       const re = new RegExp(cfg.toolNamePattern, 'i');
+      // err-scope: waterfall-next —— post-execute 是宿主 waterfall。
+      //   cordis 4.2 起监听器抛错即断链（工具结果回不到调用方）⇒ 观测逻辑必须包住，
+      //   无论如何都要 return next()。
       const unsub = ctx.on('tools/post-execute', async (exec, result, next) => {
-        wireBusSubscriptions();                     // 每次工具调用都是一次补挂机会
-        const toolName = String(exec?.name || '');
-        if (re.test(toolName)) {
-          counters.observedTool += 1;
-          const errText = result?.error?.message || (result?.isError ? 'tool-error' : null);
-          publishEvent('ov.tool.called', {
-            tool: toolName,
-            argKeys: argKeys(exec?.arguments),
-            ok: !errText,
-            error: errText,
-          });
-        }
+        try {
+          wireBusSubscriptions();                     // 每次工具调用都是一次补挂机会
+          const toolName = String(exec?.name || '');
+          if (re.test(toolName)) {
+            counters.observedTool += 1;
+            const errText = result?.error?.message || (result?.isError ? 'tool-error' : null);
+            publishEvent('ov.tool.called', {
+              tool: toolName,
+              argKeys: argKeys(exec?.arguments),
+              ok: !errText,
+              error: errText,
+            });
+          }
+        } catch { /* 观测失败不阻断工具结果 */ }
         return next();
       });
       if (typeof unsub === 'function') unsubscribers.push(unsub);

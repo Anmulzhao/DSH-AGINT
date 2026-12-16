@@ -61,6 +61,28 @@ export const EVENT_TRIGGERS = Object.freeze([
 //    本常量供 log / 单测引用，两者一致性由 test/event-trigger.test.mjs 断言锁定。
 export const FAILURE_TOPIC = 'curator.run-failed';
 
+/**
+ * 把 runOne 之后的 job 状态翻成桥期待的返回值 `{ok,lastResult,lastError}`。
+ *
+ * WHY（2026-12-15 生产取证）：`lib/index.js` 的桥包装原写 `return runOne(job)`，
+ * 而 runOne 的 `finally` 之后再无 return ⇒ 恒 undefined ⇒ 桥的 `result?.ok === true`
+ * 恒 false ⇒ **每一次事件触发都误发 curator.run-failed（"runNow 未返回 ok"）**，
+ * 而 cron_state 同时记 lastResult=ok。生产已累积 45 条假失败。
+ * 后果不止日志：失败分支把 lastTriggeredAt 清空 ⇒ 6h / 24h 冷却被绕过，
+ * 技能目录每批变更都能再跑一次全量策展。
+ *
+ * 单测 stub 传的是 `{ok:true}`（test/event-trigger.test.mjs），遮住了这条接线，
+ * 所以判定逻辑必须搬成可单测的纯函数。
+ */
+export function outcomeOf(job) {
+  const err = job?.lastError ?? null;
+  return {
+    ok: err === null,
+    lastResult: job?.lastResult ?? null,
+    lastError: err ? (err.message ?? String(err)) : null,
+  };
+}
+
 export function createEventTriggerBridge({
   runNow,
   subscribe = null,
@@ -128,6 +150,14 @@ export function createEventTriggerBridge({
       const result = await runNow(trigger.jobId, {
         triggerSource: 'event:' + trigger.topic,
       });
+      // 「已在跑 / 无此 job」不是失败（2026-12-15 补）：包装层对这两种情形返回
+      // `{skipped:true,reason}`，此前落进失败分支 ⇒ 假 curator.run-failed +
+      // 冷却被清空。已在跑的那一次会自己发终态事件；这里只保留 pending，
+      // 冷却与失败计数都不动（没跑过，不能算已跑）。
+      if (result?.skipped === true) {
+        log('skipped', { jobId: trigger.jobId, reason: String(result?.reason ?? 'skipped') });
+        return;
+      }
       if (result?.ok === true) {
         s.pending = false;
         s.runs += 1;

@@ -54,10 +54,7 @@
         "autocreate_trigger_eval",
         "autocreate_stats",
         "autocreate_verify_llm",
-        "autocreate_release",
-        "autocreate_rollback",
-        "autocreate_list_releases",
-        "autocreate_modify"
+        "autocreate_list_releases"
       ]
     },
     "storage": {

@@ -1,0 +1,125 @@
+name: publish
+
+# 在 GitHub 发布 Release 时，把同一个版本发到 npm。
+# 触发：Release published（推荐）或手动 workflow_dispatch。
+# 前置：仓库 Secrets 里配 NPM_TOKEN（granular token，只给 @agint 范围 + publish 权限）。
+# 注意：npm 组织的 staged publishing 必须关闭。开着时 publish 只进暂存区，CLI 报成功但公众看不到，
+#       需维护者上网页批准；第 9 步会轮询 registry 并在 5 分钟后判红。
+# 免长期密钥的 OIDC 改法见文件末尾注释。
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '可选：要发布的 tag（如 v0.34.1）。留空则用当前 ref 的 package.json 版本'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Upgrade npm
+        # 发布链路的新特性（含 trusted publishing）要求 npm >= 11.5.1
+        run: npm install -g npm@^11.5.1
+
+      - name: Resolve version and check tag
+        id: ver
+        env:
+          REL_TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          pkg="$(node -p "require('./package.json').version")"
+          tag="${REL_TAG}"
+          tag="${tag#v}"
+          echo "release tag = ${tag} / package.json = ${pkg}"
+          echo "version=${pkg}" >> "${GITHUB_OUTPUT}"
+          if [[ ! "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::notice::非版本 tag（${tag}），跳过 tag 一致性校验，按 package.json 发布"
+            exit 0
+          fi
+          if [[ "${tag}" != "${pkg}" ]]; then
+            echo "::error::tag ${tag} 与 package.json ${pkg} 不一致。先改 package.json 再建 Release。"
+            exit 1
+          fi
+
+      - name: Auth check
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NPM_TOKEN}" ]]; then
+            echo "::error::缺 NPM_TOKEN。在仓库 Settings → Secrets and variables → Actions 里加。"
+            exit 1
+          fi
+          echo "npm user: $(npm whoami)"
+
+      - name: Check if version already on npm
+        id: exists
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -uo pipefail
+          v="${{ steps.ver.outputs.version }}"
+          if npm view "@agint/host@${v}" version >/dev/null 2>&1; then
+            echo "::notice::@agint/host@${v} 已经在 npm 上，跳过本次发布"
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "skip=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Publish safety gate
+        if: steps.exists.outputs.skip != 'true'
+        run: node bin/check-publish-safety.mjs
+
+      - name: Publish to npm
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --tag latest
+
+      - name: Verify version is live on npm
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -uo pipefail
+          v="${{ steps.ver.outputs.version }}"
+          for i in $(seq 1 20); do
+            if npm view "@agint/host@${v}" version >/dev/null 2>&1; then
+              echo "::notice::@agint/host@${v} 已可见"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::@agint/host@${v} 5 分钟内未出现在 registry。若该组织开了 staged publishing，需维护者在 npmjs.com 手动批准。"
+          exit 1
+
+# 换成 OIDC trusted publishing（免长期密钥）：
+#   1. npmjs.com 包页 → Settings → Trusted Publisher → GitHub Actions，
+#      填 owner=Anmulzhao、repo=DSH-AGINT、workflow=publish.yml
+#   2. 本文件 permissions 加 `id-token: write`
+#   3. 删掉 Auth check 步骤，publish 步骤去掉 NODE_AUTH_TOKEN，改：
+#        run: npm publish --access public --provenance --tag latest

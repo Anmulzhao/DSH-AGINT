@@ -37,45 +37,63 @@ import { isAbsolute, resolve } from 'node:path'
 
 const DEFAULT_PYTHON = ['py', '-3.14']
 const DEFAULT_TIMEOUT_MS = 300000
+/** 脚本内的 SPEC_DIR 常量（prop_watch.py:60）。改名要同步改脚本。 */
+const SPEC_DIR_NAME = 'prop_watch_specs'
 
 /**
  * 跑一次 prop_watch.py。
  *
  * @param {object} cfg
- * @param {string} cfg.root    决策系统根目录（工作目录）
- * @param {string} cfg.script  prop_watch.py 的绝对路径
+ * @param {string} cfg.root        决策系统框架仓目录（引擎与参数表所在；脚本的 --root）
+ * @param {string} cfg.script      prop_watch.py 的绝对路径
+ * @param {string} cfg.contentRoot 内容区目录（命题台账 / watch spec / prop_specs 所在；脚本的 --content-root）
  * @param {string[]} [cfg.python] 命令数组
  * @param {number} [cfg.timeoutMs]
  * @returns {object} 解析后的摘要
- * @throws {Error} 未配置 / 脚本不存在 / 超时 / 非零退出码 / 输出不是合法 JSON
+ * @throws {Error} 未配置 / 脚本不存在 / 内容区不存在 / 超时 / 非零退出码 / 输出不是合法 JSON
  */
 export function runPropWatch(cfg) {
-  if (!cfg || !cfg.root || !cfg.script) {
+  if (!cfg || !cfg.root || !cfg.script || !cfg.contentRoot) {
     throw new Error(
       'prop-watch: 未配置 agint-cron.config.propWatch —— ' +
-        '在 profile 的 cordis.patch.yml 里给 agint-cron 加 config.propWatch{root,script,python}',
+        '在 profile 的 cordis.patch.yml 里给 agint-cron 加 config.propWatch{root,script,contentRoot,python}',
     )
   }
   const root = resolve(String(cfg.root))
   const script = isAbsolute(String(cfg.script)) ? String(cfg.script) : resolve(root, String(cfg.script))
+  const contentRoot = resolve(String(cfg.contentRoot))
   if (!existsSync(script)) {
     throw new Error(`prop-watch: 脚本不存在 ${script}`)
   }
   if (!existsSync(root)) {
     throw new Error(`prop-watch: 决策系统根目录不存在 ${root}`)
   }
+  if (!existsSync(contentRoot)) {
+    throw new Error(`prop-watch: 内容区目录不存在 ${contentRoot}`)
+  }
+  // 脚本的 content_root_for(root, None) 直接把 --root 当内容区。漏传 --content-root 时
+  // spec 目录落到框架仓下 ⇒ 扫 0 条、退出码 0 ⇒ 「跑成功了但一条没扫」的假绿。
+  // 这里在 spawn 前先验 spec 目录，把路径错与「真没有命题」分开（K134 同款纪律）。
+  const specDir = resolve(contentRoot, SPEC_DIR_NAME)
+  if (!existsSync(specDir)) {
+    throw new Error(`prop-watch: 内容区里没有 ${SPEC_DIR_NAME}/ 目录 ${specDir} —— contentRoot 配错`)
+  }
 
   const python = Array.isArray(cfg.python) && cfg.python.length ? cfg.python : DEFAULT_PYTHON
   const timeoutMs = Number(cfg.timeoutMs) > 0 ? Number(cfg.timeoutMs) : DEFAULT_TIMEOUT_MS
 
-  const r = spawnSync(python[0], [...python.slice(1), script, '--root', root], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: timeoutMs,
-    maxBuffer: 32 * 1024 * 1024,
-    windowsHide: true,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
-  })
+  const r = spawnSync(
+    python[0],
+    [...python.slice(1), script, '--root', root, '--content-root', contentRoot],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    },
+  )
 
   if (r.error) {
     if (r.error.code === 'ETIMEDOUT') {

@@ -18,7 +18,7 @@
  *         config: {}
  */
 
-import { z } from '../../agint-quality/node_modules/zod/index.js';
+import { z } from 'zod';
 import { validateManifest, PromptManifestSchema } from './schema.js';
 import { renderPrompt, extractPlaceholders, checkPlaceholdersAgainstManifest } from './template-engine.js';
 import { staticCheckPrompt, runRegressionTests } from './static-check.js';

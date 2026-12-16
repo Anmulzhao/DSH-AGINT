@@ -72,40 +72,42 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'diagnosis_counterfactual',
-    description:
-      'Run a counterfactual simulation: "if X were different, would Y still occur?" ' +
-      '**ASK-gated** — produces a simulation result that mutator consumes.',
-    parameters: {
-      hypothesis: { type: 'object', required: true, additionalProperties: true,
-        description: 'Hypothesis spec: { change, target, expectedDiff? }' },
-      seed: { type: 'integer', description: 'Random seed for reproducible runs.' },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
-    },
-    execute(args) {
-      return counterfactual(args.hypothesis, { seed: args.seed });
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 diagnosis_counterfactual（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'diagnosis_counterfactual',
+    // description:
+      // 'Run a counterfactual simulation: "if X were different, would Y still occur?" ' +
+      // '**ASK-gated** — produces a simulation result that mutator consumes.',
+    // parameters: {
+      // hypothesis: { type: 'object', required: true, additionalProperties: true,
+        // description: 'Hypothesis spec: { change, target, expectedDiff? }' },
+      // seed: { type: 'integer', description: 'Random seed for reproducible runs.' },
+    // },
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
+    // },
+    // execute(args) {
+      // return counterfactual(args.hypothesis, { seed: args.seed });
+    // },
+  // }));
 
-  ctx.tools.register(defineTool({
-    name: 'diagnosis_cluster',
-    description: 'Cluster a batch of annotations into patterns (time-window based). **ASK-gated**.',
-    parameters: {
-      windowDays: { type: 'integer', description: 'Lookback window in days.' },
-      minOccurrences: { type: 'integer', description: 'Minimum occurrences to form a cluster (default 3).' },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
-    },
-    execute(args) {
-      return cluster({ windowDays: args.windowDays ?? 7, minOccurrences: args.minOccurrences ?? 3 });
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 diagnosis_cluster（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'diagnosis_cluster',
+    // description: 'Cluster a batch of annotations into patterns (time-window based). **ASK-gated**.',
+    // parameters: {
+      // windowDays: { type: 'integer', description: 'Lookback window in days.' },
+      // minOccurrences: { type: 'integer', description: 'Minimum occurrences to form a cluster (default 3).' },
+    // },
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
+    // },
+    // execute(args) {
+      // return cluster({ windowDays: args.windowDays ?? 7, minOccurrences: args.minOccurrences ?? 3 });
+    // },
+  // }));
 
   ctx.tools.register(defineTool({
     name: 'diagnosis_report',
@@ -137,44 +139,45 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'diagnosis_analyzeFailedSmoke',
-    description:
-      'Analyze a failed smoke test: which plugin/skill/topic + which root-cause class. ' +
-      '**ASK-gated** — feeds the dream mutator with attribution evidence.',
-    parameters: {
-      // 参数名断层修复（与 49ac5e58 同型，2026-11-18）：
-      // 旧 schema 只有一个 smokeRunId，服务层 analyzeFailedSmoke(payload) 要的却是
-      // 事件 payload { target, mode, reason, failedChecks, durationMs }。
-      // 而 agint-quality-sandbox **不存 smoke 运行记录**（只 publish sandbox.failed），
-      // 所以 smokeRunId 在系统里根本没有可查的实体 —— 传进来必然退化成 reason='unknown'。
-      // 现在工具直收 payload 各字段；smokeRunId 保留为「只记证据、不解析」的兼容位。
-      target: { type: 'object', additionalProperties: true,
-        description: 'Failed smoke target: { path, name }.' },
-      mode: { type: 'string', description: 'Sandbox run mode.' },
-      reason: { type: 'string',
-        description: 'Failure reason, e.g. "smoke-failed" / "timeout" / "plugin-not-found" / "import".' },
-      failedChecks: { type: 'array', items: { type: 'object', additionalProperties: true },
-        description: 'Failed checks: [{ name, detail }].' },
-      durationMs: { type: 'number', description: 'Run duration in ms.' },
-      smokeRunId: { type: 'string',
-        description: 'Legacy: smoke run id. No run store exists in AGINT, so it is recorded as evidence only and NOT resolved.' },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
-    },
-    execute(args) {
-      return analyzeFailedSmoke({
-        target: args.target,
-        mode: args.mode,
-        reason: args.reason,
-        failedChecks: Array.isArray(args.failedChecks) ? args.failedChecks : [],
-        durationMs: args.durationMs,
-        smokeRunId: args.smokeRunId,
-      });
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 diagnosis_analyzeFailedSmoke（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'diagnosis_analyzeFailedSmoke',
+    // description:
+      // 'Analyze a failed smoke test: which plugin/skill/topic + which root-cause class. ' +
+      // '**ASK-gated** — feeds the dream mutator with attribution evidence.',
+    // parameters: {
+      // // 参数名断层修复（与 49ac5e58 同型，2026-11-18）：
+      // // 旧 schema 只有一个 smokeRunId，服务层 analyzeFailedSmoke(payload) 要的却是
+      // // 事件 payload { target, mode, reason, failedChecks, durationMs }。
+      // // 而 agint-quality-sandbox **不存 smoke 运行记录**（只 publish sandbox.failed），
+      // // 所以 smokeRunId 在系统里根本没有可查的实体 —— 传进来必然退化成 reason='unknown'。
+      // // 现在工具直收 payload 各字段；smokeRunId 保留为「只记证据、不解析」的兼容位。
+      // target: { type: 'object', additionalProperties: true,
+        // description: 'Failed smoke target: { path, name }.' },
+      // mode: { type: 'string', description: 'Sandbox run mode.' },
+      // reason: { type: 'string',
+        // description: 'Failure reason, e.g. "smoke-failed" / "timeout" / "plugin-not-found" / "import".' },
+      // failedChecks: { type: 'array', items: { type: 'object', additionalProperties: true },
+        // description: 'Failed checks: [{ name, detail }].' },
+      // durationMs: { type: 'number', description: 'Run duration in ms.' },
+      // smokeRunId: { type: 'string',
+        // description: 'Legacy: smoke run id. No run store exists in AGINT, so it is recorded as evidence only and NOT resolved.' },
+    // },
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 2) }],
+    // },
+    // execute(args) {
+      // return analyzeFailedSmoke({
+        // target: args.target,
+        // mode: args.mode,
+        // reason: args.reason,
+        // failedChecks: Array.isArray(args.failedChecks) ? args.failedChecks : [],
+        // durationMs: args.durationMs,
+        // smokeRunId: args.smokeRunId,
+      // });
+    // },
+  // }));
 }
 
 export { apply, inject, name };

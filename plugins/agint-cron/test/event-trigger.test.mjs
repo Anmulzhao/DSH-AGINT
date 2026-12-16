@@ -10,7 +10,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEventTriggerBridge, EVENT_TRIGGERS, FAILURE_TOPIC } from '../lib/event-trigger.js';
+import { createEventTriggerBridge, EVENT_TRIGGERS, FAILURE_TOPIC, outcomeOf } from '../lib/event-trigger.js';
 
 // ⛔ node:test 下顶层 await import 必须在所有 test() 之前，否则撞 TDZ。
 const { compileJobs } = await import('../lib/jobs.js');
@@ -313,3 +313,31 @@ test('dispose 取消挂起 timer 与订阅，之后不再触发', async () => {
   await h.flush();
   assert.equal(h.calls.length, 0);
 });
+
+// ── 2026-12-15：假失败回归（生产已累积 45 条 curator.run-failed，全部是误报）──
+test('outcomeOf：runOne 无返回值 ⇒ 包装层必须自造 {ok}，不能恒判失败', () => {
+  // runOne 的 finally 之后没有 return ⇒ 旧写法 `return runOne(job)` 恒 undefined。
+  // 这条用例把「job 状态 → 桥返回值」的换算钉住，防止再退回直接透传。
+  assert.deepEqual(outcomeOf({ lastError: null, lastResult: { ok: true } }), {
+    ok: true, lastResult: { ok: true }, lastError: null,
+  });
+  const failed = outcomeOf({ lastError: { startedAt: 'x', message: 'EPERM: rename ...' }, lastResult: null });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.lastError, 'EPERM: rename ...');
+  assert.equal(failed.lastResult, null);
+  assert.equal(outcomeOf(undefined).ok, true, '空 job 不制造失败');
+});
+
+test('已在跑（skipped）不算失败：不发终态事件、不清冷却、pending 保持', async () => {
+  const h = harness({ runNowResult: { skipped: true, reason: 'running' } });
+  h.bridge.attach();
+  h.emit('input.signal.host.skills-change');
+  await h.flush();
+
+  assert.equal(h.calls.length, 1, '仍然尝试过 runNow');
+  assert.equal(h.pubs.length, 0, '⛔ 不能发假 curator.run-failed');
+  assert.equal(curator(h).failures, 0);
+  assert.equal(curator(h).pending, true, '没跑过 ⇒ 工作仍未完成');
+  assert.equal(curator(h).lastTriggeredAt, null);
+});
+

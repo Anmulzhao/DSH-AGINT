@@ -213,4 +213,40 @@ describe('判据正确性（不是「脚本能不能跑」）', () => {
     assert.equal(hit.bytes, 300, `取错了文件：${hit.path}`);
     assert.notEqual(hit.path, join(f.repo, 'AGENTS.md'), '取到了仓库内同名文件');
   });
+
+  // ── archive 场景（2026-12-13 KNOWLEDGE 压缩后新增判据）──────────────
+  // 正负对照成对：archive 里的引用不算 dangling，但两边都没有的仍必须 FAIL。
+  test('⑰ archive 里的 K 号不算 dangling（压缩后条目搬了家）', () => {
+    const f = fixture({
+      memory: '# M\n\n引 K7 与 K8。\n',
+      knowledge: '# K\n\n现行事实与索引，无 K 标题。\n',
+      extraFiles: { '.workbuddy/memory/KNOWLEDGE-archive.md': '# 存档\n\n## K7 甲\n\n## K8 乙\n' },
+    });
+    const r = runJson(['--memory-dir', f.memDir, '--repo', f.repo]);
+    assert.ok(!has(r, 'dangling-k'), codes(r).join(','));
+    assert.equal(r.report.stats.kHeadingsArchive, 2);
+    assert.equal(r.exitCode, 0);
+  });
+
+  test('⑱ 正文与 archive 都没有的 K 号仍 FAIL（防线没被削弱）', () => {
+    const f = fixture({
+      memory: '# M\n\n引 K7 与 K999。\n',
+      knowledge: '# K\n\n无 K 标题。\n',
+      extraFiles: { '.workbuddy/memory/KNOWLEDGE-archive.md': '# 存档\n\n## K7 甲\n' },
+    });
+    const r = runJson(['--memory-dir', f.memDir, '--repo', f.repo]);
+    assert.ok(has(r, 'dangling-k'), codes(r).join(','));
+    assert.equal(r.exitCode, 1);
+  });
+
+  test('⑲ 重复判据跨正文 + archive（声明仍能对上）', () => {
+    const f = fixture({
+      memory: '# M\n\n引 K1。\n\nK 号有 2 组重复：K1 / K2\n',
+      knowledge: '# K\n\n## K1 甲\n\n## K2 乙\n',
+      extraFiles: { '.workbuddy/memory/KNOWLEDGE-archive.md': '# 存档\n\n## K1 甲（历史）\n\n## K2 乙\n' },
+    });
+    const r = runJson(['--memory-dir', f.memDir, '--repo', f.repo]);
+    assert.ok(!has(r, 'dup-overdeclared'), codes(r).join(','));
+    assert.ok(!has(r, 'dup-count-mismatch'), codes(r).join(','));
+  });
 });

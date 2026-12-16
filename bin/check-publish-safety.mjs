@@ -98,6 +98,15 @@ const REQUIRED_IN_FILES = [
 ];
 
 const files = pkg.files;
+
+/**
+ * `files` 里以 `!` 开头的条目是**排除模式**（npm-packlist 语义），不是被包含的路径。
+ * 它与 ①a 危险路径、①b 备份残留、①d 路径存在性三项方向相反 —— 排除模式只会
+ * 收紧包内容，不可能把东西带进包。必须统一跳过，否则备份排除项会被 ①b 判成
+ * 「files 含备份残留」而反向报错（2026-12-15 加排除模式时实测）。
+ */
+const isExclude = (f) => typeof f === 'string' && f.startsWith('!');
+const includeFiles = Array.isArray(files) ? files.filter((f) => !isExclude(f)) : [];
 if (!Array.isArray(files) || files.length === 0) {
   err(
     'package.json 没有 `files` 白名单。' +
@@ -107,7 +116,7 @@ if (!Array.isArray(files) || files.length === 0) {
   );
 } else {
   // ①a 危险前缀
-  for (const f of files) {
+  for (const f of includeFiles) {
     for (const bad of FORBIDDEN_PREFIXES) {
       if (f === bad.prefix || f.startsWith(`${bad.prefix}/`)) {
         err(`files 含危险路径 "${f}" —— ${bad.reason}`);
@@ -115,7 +124,7 @@ if (!Array.isArray(files) || files.length === 0) {
     }
   }
   // ①b 备份残留（实测根目录有 *.bak-*，是最容易被 glob 捎带进去的一类）
-  for (const f of files) {
+  for (const f of includeFiles) {
     if (f.includes('bak-') || f.endsWith('.bak') || f.endsWith('~')) {
       err(`files 含备份残留 "${f}" —— 备份文件不该随包分发（实测根目录有 2 个 *.bak-*）。`);
     }
@@ -127,14 +136,14 @@ if (!Array.isArray(files) || files.length === 0) {
     }
   }
   // ①d 白名单里的路径必须真实存在（防拼错后静默少打包）
-  for (const f of files) {
+  for (const f of includeFiles) {
     if (!existsSync(join(REPO_ROOT, f))) {
       err(`files 里的 "${f}" 在仓库中不存在 —— 拼错路径会让包静默少内容，不会报错。`);
     }
   }
   // ①e 包内文件数合理性（防白名单写太宽）
   let est = 0;
-  for (const f of files) {
+  for (const f of includeFiles) {
     const p = join(REPO_ROOT, f);
     if (!existsSync(p)) continue;
     est += countFiles(p);

@@ -160,7 +160,10 @@ if (!dsh) {
   process.exit(2);
 }
 
-const require = createRequire(path.join(dsh.dir, 'noop.js'));
+// dsh.dir 可能经符号链接指向 kernel shim（$DSH_HOME/.agint-deps/kernel-*/node_modules/@deepseek-ai）。
+// CJS 解析不 realpath 符号链接路径，兄弟依赖 yaml 会找不到；先取真实路径再建 require。
+const dshRealDir = fs.realpathSync(dsh.dir);
+const require = createRequire(path.join(dshRealDir, 'noop.js'));
 let YAML;
 try {
   YAML = require('yaml');

@@ -28,7 +28,7 @@ import { classifyInactivity } from './staleness.js';
 import { compileJobs } from './jobs.js';
 import { defineDomain } from '@deepseek-ai/dsh-storage-domain';
 import { createHostBridge } from './host-schedule.js';
-import { createEventTriggerBridge } from './event-trigger.js';
+import { createEventTriggerBridge, outcomeOf } from './event-trigger.js';
 
 const name = 'agint-cron';
 const inject = ['timer', 'storageDomain'];
@@ -159,6 +159,12 @@ const Config = z
       .object({
         root: z.string().min(1),
         script: z.string().min(1),
+        // ⛔ 2026-12-15：上一行之下原本漏了 contentRoot。patch.yml 里写了
+        //   contentRoot，但 zod 默认 strip 未声明键 ⇒ 传播到 job 时已消失 ⇒
+        //   job 抛「未配置 propWatch」，而磁盘配置明明完整。生产证据：
+        //   agint_cron.json 的 prop-watch 自 2026-12-15T03:20 起 lastResult=error。
+        //   回归测试见 test/prop-watch.test.mjs「Config schema 保留 contentRoot」。
+        contentRoot: z.string().min(1),
         python: z.array(z.string().min(1)).min(1).nullish(),
         timeoutMs: z.number().int().positive().nullish(),
       })
@@ -312,7 +318,9 @@ function apply(ctx, config) {
         const job = jobById.get(id);
         if (!job) return Promise.resolve({ skipped: true, reason: `no job '${id}'` });
         if (job.running) return Promise.resolve({ skipped: true, reason: 'running' });
-        return runOne(job);
+        // ⛔ 必须回 `{ok,...}`：runOne 没有返回值，原写法恒 undefined ⇒ 桥把每次
+        //    事件触发都当失败（2026-12-15 生产取证，见 outcomeOf 的 WHY）。
+        return runOne(job).then(() => outcomeOf(job));
       },
       subscribe,
       publish: typeof publish === 'function' ? publish : null,

@@ -1,7 +1,56 @@
 # CHANGELOG
 
-本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)；破环性变更在顶部标注 (BREAKING)。
+## 未发版（2026-12-15）— prop-watch 静默停跑：schema 漏声明 contentRoot
 
+**症状**：`cron_state` 里 `prop-watch` 自 `2026-12-15T03:20` 起每次 `lastResult=error`，
+`lastError` 为「未配置 agint-cron.config.propWatch」，而 `cordis.patch.yml` 明明写了
+`root / script / contentRoot / python / timeoutMs`，`.env` 三个 `AGINT_PROPWATCH_*` 也都有值。
+
+**根因**：`Config.propWatch` 的 zod 定义漏了 `contentRoot`。zod object 默认 strip 未声明键
+⇒ patch 里的 contentRoot 解析后消失 ⇒ job 的 `!cfg.contentRoot` 恒真 ⇒ 每次抛错。
+与 2026-10-19 `agentsSizeGuard` 漏声明是同一类洞（K134：配置写了、能力静默不可用）。
+
+**修法**：`lib/index.js` 的 `propWatch` schema 加 `contentRoot: z.string().min(1)`；
+新增回归 `test/prop-watch.test.mjs`「Config schema 保留 contentRoot」（`Config.parse`
+后该键必须仍在，钉住「schema 少一句、生产停跑」这一类）。已同步部署位
+`.agint-bundle/plugins` 与 `profiles/desktop/plugins`。
+
+**验证**：`node --test plugins/agint-cron/test/prop-watch.test.mjs` 11/11。
+
+**影响面**：只让 job 拿到本来就配好的值；不改 job 行为，不改 cordis.patch.yml。
+
+## 未发版（2026-12-15）— 事件桥「每次触发都报失败」收口
+
+**缺陷**：`lib/index.js` 的桥包装写 `return runOne(job)`，而 `runOne` 在 `finally`
+之后没有 return ⇒ 恒 `undefined` ⇒ 桥的 `result?.ok === true` 恒 false ⇒ **每一次
+事件触发都发一条 `curator.run-failed`（error = "runNow 未返回 ok"）**，而 `cron_state`
+里同一轮 `lastResult` 是 `ok`。生产证据：12-15 00:51 重启后 2 条（curator-weekly /
+evolve-review，两者 `lastResult` 均 ok），旧存储里同类共 45 条。
+
+**副作用（比日志更重）**：失败分支把 `lastTriggeredAt` 清空 ⇒ 6h / 24h 冷却被绕过，
+技能目录每批变更都能再跑一次全量策展。
+
+**修法**：
+1. 新增 `outcomeOf(job)` 纯函数，把 job 状态翻成桥期待的 `{ok,lastResult,lastError}`；
+   包装层改为 `runOne(job).then(() => outcomeOf(job))`。
+2. 桥对 `{skipped:true}`（已在跑 / 无此 job）按**跳过**处理：不发终态事件、不动冷却、
+   失败计数不加、pending 保持。
+3. 单测原先直接传 `runNowResult: {ok:true}`，把这条接线遮住了；新增两条回归用例
+   （`outcomeOf` 换算 / `skipped` 不算失败）。
+
+**未修（同批发现，属另一主题）**：`runNow` 第二参 `triggerSource` 在包装层被吞掉，
+`runOne(job)` 也不接收 —— 注释里「终态事件自证是事件触发」这一条实际未落地。
+
+**验证**：`event-trigger.test.mjs` + `event-trigger-wiring.test.mjs` 25/25；
+本插件全包 272/272。
+
+## 未发版（2026-12-13）— 上下文瘦身：摘除 1 条零调用工具
+
+**改动**：模型面摘除 cron_event_trigger_status。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## [Unreleased]
 
 ### Fixed

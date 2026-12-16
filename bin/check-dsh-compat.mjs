@@ -475,6 +475,26 @@ function checkManifestContract(semver, runtimeVersion, dshRoot) {
   return issues;
 }
 
+/**
+ * 解析根副本版本必须等于真实宿主版本（2026-12-15）。
+ *
+ * 故障链（2026-12-14 实测）：宿主升到 0.3.0-rc.2，解析根 kernel shim 仍铺 rc.1。
+ * 宿主 boot 的兼容性预检（dsh-app-boot prepareProfileEntries）逐条读 manifest，
+ * 精确钉住 rc.1 的 32 行官方插件被 disabled，cordis:include 整行被拒；
+ * agentPresets 记录仍显示 broken 为空，界面无报错，但 agint 模块数为 0。
+ *
+ * 读不到宿主版本（CLI 形态 / 无 asar）时不判 —— 交给 checkHostVersion 发 info「没查」。
+ */
+function checkRuntimeCopyVersion(copyVersion, hostVersion) {
+  if (!hostVersion || copyVersion === hostVersion) return [];
+  return [{
+    level: 'critical',
+    kind: 'runtime-copy-drift',
+    message: `解析根副本 dsh ${copyVersion} 与真实宿主 ${hostVersion} 不一致：宿主兼容性预检会静默禁用钉旧版本的 preset 行（agint 挂载成功但模块数 0）`,
+    remedy: `把解析根 kernel shim 的 @deepseek-ai/dsh 对齐到 ${hostVersion}（改 package.json 版本后 npm install），再跑 check-roots 与 preset 预检回放`,
+  }];
+}
+
 /** C 项：VERSION 兼容矩阵声明的 tested 版本 vs 本机实际。 */
 function checkVersionDrift(runtimeVersion, semver) {
   const versionFile = path.join(REPO_ROOT, 'VERSION');
@@ -768,9 +788,14 @@ const refs = scanReferences();
  * 报 critical：判据树落后于宿主，A/B/C 三项对真实宿主无效（假绿）。
  *
  * ⛔ 不能改哨兵去「容忍漂移」——那等于拆掉抓假绿的判据。
- * ⛔ 也不能为对齐版本去重装 306 个包——重、易引入新 breaking。
  *
- * 正解：判据锚定**真实宿主**。宿主版本从 asar 的 dsh 运行时包读取
+ * 2026-12-15 更正：上面曾写「也不能为对齐版本去重装 306 个包」。实测不成立 ——
+ * npm install 约 2 分钟即可把 kernel shim 的 @deepseek-ai/* 全量对齐到宿主版本。
+ * 副本落后宿主的代价是静默故障：宿主 boot 的兼容性预检（prepareProfileEntries）
+ * 逐行禁用钉旧版本的 preset 行，agint 挂载成功但模块数 0，界面无报错。
+ * 所以「副本版本 == 宿主版本」是硬判据，见 checkRuntimeCopyVersion。
+ *
+ * 判据锚定**真实宿主**。宿主版本从 asar 的 dsh 运行时包读取
  * （resolveHostDshVersion，与 host-version.mjs 同源），副本版本只在
  * 扫描包名/peer 时作解析根。两者一致是常态；读不到宿主时哨兵会发
  * info「没查」，不会假装一致。
@@ -790,6 +815,8 @@ const issues = [
   ...checkProfileBundles(dsh.dir, installed),
   // 宿主版本对照：判据已锚定宿主，此调用在桌面版恒一致；CLI 形态按形态分流
   ...checkHostVersion(judgedVersion),
+  // 解析根副本对齐宿主（2026-12-15）：副本落后 ⇒ 宿主预检静默禁用 preset 行
+  ...checkRuntimeCopyVersion(dsh.version, hostRuntime?.version),
 ];
 
 const critical = issues.filter((i) => i.level === 'critical');

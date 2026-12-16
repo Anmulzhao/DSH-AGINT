@@ -48,6 +48,11 @@ export const AUTO_PROPOSALS = {
   'ingest.stale': {
     category: 'service',
     sourceKey: 'ingest.stale',
+    // 2026-12-13：这条模板的正文只写通道名（`adversarial` / `external-git`），
+    // 抽不出任何仓库路径 ⇒ 执行器必定判 not-actionable。它本来就是要人查上游的分诊单，
+    // 所以显式声明 manual：批准只改状态、不建自动执行任务。
+    // ⛔ 不是为了绕过锚定门 —— 是如实声明「这条没有机器可改的目标」。
+    execMode: 'manual',
     title: (facts) => `采集通道滞留：${facts.map((f) => f.id).join(' / ')}`,
     why: '2026-11-07 起五条采集线陆续停摆 23 天，期间 `errorCount` 全程为 0、'
       + '所有指标都显示「正常 —— 只是没有数据」。这类静默失效比崩溃贵，因为它不打断任何人。',
@@ -62,6 +67,8 @@ export const AUTO_PROPOSALS = {
   'cron.stale': {
     category: 'service',
     sourceKey: 'cron.stale',
+    // 2026-12-13：正文只写 job id（`oracle-daily`），抽不出仓库路径 ⇒ 同上，显式 manual。
+    execMode: 'manual',
     title: (facts) => `定时任务失效：${facts.map((f) => f.id).join(' / ')}`,
     why: 'cron 是 AGINT 唯一的节拍器。任务失效不会报错，只会「这一轮没发生」——'
       + '下游看到的永远是「没有新数据」，与「没有问题」长得一样。',
@@ -76,6 +83,8 @@ export const AUTO_PROPOSALS = {
   'cron.staleInactive': {
     category: 'service',
     sourceKey: 'cron.staleInactive',
+    // 2026-12-13：同上（正文只有 job id）。
+    execMode: 'manual',
     title: (facts) => `定时任务久未活动：${facts.map((f) => f.id).join(' / ')}`,
     why: '「从没跑过」与「过期没跑」是两个维度：过期通道对从未运行的任务看不见，'
       + '于是新加的 job 写错 id 也永远不会被点名。',
@@ -155,6 +164,9 @@ export function buildDrafts(findings, opts = {}) {
       body,
       category: tpl.category,
       assumedBy: 'agint-evolve:writeReview',
+      // 2026-12-13：模板可显式声明 manual（正文没有机器可改的目标）。
+      // 不声明 ⇒ 走默认计划（immediate），由锚定门在 propose() 里把关。
+      ...(tpl.execMode ? { execMode: tpl.execMode } : {}),
     });
   }
 

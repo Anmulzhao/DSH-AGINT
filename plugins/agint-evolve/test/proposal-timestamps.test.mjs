@@ -133,7 +133,7 @@ const seedRow = (over) => ({
 
 test('① propose() 返回的行带非空 createdAt / updatedAt', async () => {
   await withApp(async ({ evolve }) => {
-    const rec = await evolve.propose({ title: '新提案', body: '正文', category: 'other' });
+    const rec = await evolve.propose({ title: '新提案', body: '改 `plugins/agint-evolve/lib/index.js`', category: 'other' });
     assert.equal(typeof rec.createdAt, 'string');
     assert.notEqual(rec.createdAt, '', 'createdAt 不能为空：空串会让排序失去意义');
     assert.notEqual(rec.updatedAt, '');
@@ -176,7 +176,7 @@ test('④ 三个工具的 output schema 声明字段集 ⊇ 实际返回字段�
 
     // evolve_propose
     const proposed = await ctx._registered.find((t) => t.name === 'evolve_propose').execute(
-      { title: '校验用提案', body: '正文', category: 'other' },
+      { title: '校验用提案', body: '改 `plugins/agint-evolve/lib/index.js`', category: 'other' },
     );
     assertDeclaredCovers('evolve_propose', declared.get('evolve_propose'), proposed);
 

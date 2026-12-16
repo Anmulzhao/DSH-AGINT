@@ -401,39 +401,52 @@ function apply(ctx, config) {
   // ── 维护当前 session id（监听 session/created 拿 id） ──
   // 2026-10-21：同时留一份 session 对象引用 —— tokenMeter.measure() 要的是 Session
   // 实例而不是 id，只存 id 会让 token 计量恒 null（那是"看起来接上了其实没接"）。
+  // err-scope: host-aggregate —— session/created 是宿主 emit。
+  //   cordis 4.2 起监听器抛错不再被吞，会聚合抛回宿主调用方 ⇒ 本地必须兜住。
   ctx.on('session/created', (session) => {
-    currentSessionId = session?.id ?? session?.sessionId ?? null;
-    currentSession = session ?? null;
-    tokensBeforeCall = readTotalTokens(currentSession);
+    try {
+      currentSessionId = session?.id ?? session?.sessionId ?? null;
+      currentSession = session ?? null;
+      tokensBeforeCall = readTotalTokens(currentSession);
+    } catch (err) {
+      console.error('agint-tool-stats: session/created 监听失败（不阻断宿主）', err?.message ?? err);
+    }
   });
 
   // ── 核心：监听 tools/result（emit 模式，只追加写） ──
   // 签名：'(exec: ToolExecution, result: ToolExecutionResult) => undefined'
-  // emit 模式无 next()，不能修改结果。Listener failures are contained.
+  // emit 模式无 next()，不能修改结果。
+  // ⚠️ 原文写「Listener failures are contained」——**cordis 4.2 起不再成立**：
+  //   同步 emit 会跑完所有监听器再抛 AggregateError，抛错会回到宿主工具执行路径。
+  // err-scope: host-aggregate —— 本监听器内任何 throw 都必须就地吞掉。
   ctx.on('tools/result', (exec, result) => {
-    // token 增量：调用后测一次，减去调用前那次。两次都拿到了才有意义；
-    // 任一为 null 就写 null（"没测"），不写 0（那是"测得零"，会被下游当成真值）。
-    const tokensAfter = readTotalTokens(currentSession);
-    const deltaTokens =
-      tokensBeforeCall !== null && tokensAfter !== null
-        ? tokensAfter - tokensBeforeCall
-        : null;
-    // 下一次调用的基线 = 本次的终点
-    tokensBeforeCall = tokensAfter;
-    // 供下游区分「读不到 tokenMeter」与「这次恰好增量为 0」
-    // ⚠️ 这里必须在**每次**记录时重新判定上游在不在 —— 不能用 apply 时的快照
-    //   （那条快照恒为 null，会让 tokenSource 永远说"上游缺席"）。
-    const tokenSource = getTokenMeter() ? 'tokenMeter' : null;
+    try {
+      // token 增量：调用后测一次，减去调用前那次。两次都拿到了才有意义；
+      // 任一为 null 就写 null（"没测"），不写 0（那是"测得零"，会被下游当成真值）。
+      const tokensAfter = readTotalTokens(currentSession);
+      const deltaTokens =
+        tokensBeforeCall !== null && tokensAfter !== null
+          ? tokensAfter - tokensBeforeCall
+          : null;
+      // 下一次调用的基线 = 本次的终点
+      tokensBeforeCall = tokensAfter;
+      // 供下游区分「读不到 tokenMeter」与「这次恰好增量为 0」
+      // ⚠️ 这里必须在**每次**记录时重新判定上游在不在 —— 不能用 apply 时的快照
+      //   （那条快照恒为 null，会让 tokenSource 永远说"上游缺席"）。
+      const tokenSource = getTokenMeter() ? 'tokenMeter' : null;
 
-    writeQueue = writeQueue
-      .then(() => persist(exec, result, currentSessionId, jsonlPath, {
-        deltaTokens,
-        tokenSource,
-        storeArgs: config.storeArgs,
-      }))
-      .catch((err) => {
-        console.error('agint-tool-stats: persist failed', err.message);
-      });
+      writeQueue = writeQueue
+        .then(() => persist(exec, result, currentSessionId, jsonlPath, {
+          deltaTokens,
+          tokenSource,
+          storeArgs: config.storeArgs,
+        }))
+        .catch((err) => {
+          console.error('agint-tool-stats: persist failed', err.message);
+        });
+    } catch (err) {
+      console.error('agint-tool-stats: tools/result 监听失败（不阻断宿主）', err?.message ?? err);
+    }
   });
 
   // ── turn 级精确 token（2026-12-13，接上游 deriveTurnTokenUsage）────────

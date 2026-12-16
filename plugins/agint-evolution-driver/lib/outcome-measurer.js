@@ -248,7 +248,7 @@ export function nodeTestRunner({ repoRoot, files, timeoutMs = DEFAULT_RUN_TIMEOU
 //     展开深度与文件数都有上限，防止一张大图把探测拖死；
 //   - 裸包名 ⇒ 按 Node 的**向上查找**规则验 `node_modules/<pkg>`
 //     —— 从导入者所在目录逐级往上，插件自带 node_modules 也算数
-//     （这正是本仓的真实布局：`plugins/*/node_modules/zod`）。
+//     （这正是本仓的真实布局：逐层向上的 `node_modules/zod`）。
 // 探不到 ⇒ 照旧 NO_TEST_RUNTIME。假基线（插件 `import 'zod'` 全报
 // ERR_MODULE_NOT_FOUND ⇒ 23/123）依旧被挡在门外，只是不再误杀零依赖那一类。
 

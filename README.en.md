@@ -8,7 +8,7 @@ English | [中文](README.md)
 
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
-**v0.32.0** · 39 mounted plugins (39 mount declarations) · 1 preset · 25 preset tool rows · 13 skills · 30 cron jobs.
+**v0.34.2** · 37 mounted plugins (37 mount declarations) · 1 preset · 25 preset tool rows · 13 skills · 30 cron jobs.
 These are repository-level facts. Version: first row of `VERSION`. Plugins: `node bin/verify-manifests.mjs`. Preset and skill counts: `presets/agint/`. Live runtime numbers are not in this file (see `AGENTS.local.md`, not tracked).
 
 - **Philosophy**: beauty = simple + true + dependable + proactive + safe. When two of these conflict, the earlier one wins.
@@ -21,20 +21,30 @@ These are repository-level facts. Version: first row of `VERSION`. Plugins: `nod
 |---|---|---|
 | **bundle** | `@agint/host`: all plugins plus mount patches | `package.json` + `cordis.patch.yml` |
 | **preset** | The Zhinjin (智进) persona, its tool set and its skills; 1 preset: `agint` | `presets/agint/` |
-| **plugin** | 39 mounted plugins in 9 groups (preset / memory / governance / reflection & evolution / quality / closed loop / execution / observation / host lifecycle) | `plugins/agint-*/` |
+| **plugin** | 37 mounted plugins in 9 groups (preset / memory / governance / reflection & evolution / quality / closed loop / execution / observation / host lifecycle) | `plugins/agint-*/` |
 | **data** | Memory / rules / metrics / dreams / reviews | Runtime data. It does not enter the repository. |
 
 > Three sub-presets (`agint-blockchain` / `agint-investor` / `agint-ops`) moved to the private `agint-presets` repository on 2026-10-26. They ship as `@agint/presets`. Install this repository first.
 
 ## Install
 
-Prerequisites: Node.js ≥ 20 · python3 · `dsh` ≥ 0.1.7-rc.1 (matrix in [`VERSION`](./VERSION)) · the target profile is initialized.
+Prerequisites: Node.js ≥ 22 (24 LTS recommended) · python3 · `dsh` 0.2.2 – 0.3.x (matrix in [`VERSION`](./VERSION)) · the target profile is initialized.
 
 ```sh
 git clone https://github.com/Anmulzhao/DSH-AGINT.git ~/projects/AGINT
 cd ~/projects/AGINT
 ./install/install.sh --profile=web      # web is the default; use --profile=desktop for the desktop profile
 ```
+
+You can also install from npm. The package does not bundle `dsh`: install and initialize `dsh` first.
+
+```sh
+npm i -g @agint/host
+agint init --profile=desktop            # runs install/install.sh, then asserts registration
+agint verify                            # checks only, writes nothing
+```
+
+The npm route needs bash (built in on Linux/macOS; install Git for Windows) and python3. `agint init` prints manual steps and exits 2 when bash is missing.
 
 After the install, **restart the target profile**. The bundle layer and the profile layer do not hot-reload. To remove AGINT, run `./install/uninstall.sh`.
 
@@ -59,6 +69,21 @@ After you change a plugin, run four steps in order:
 4. `node bin/check-boundary.mjs` — the capability boundary is clean.
 
 The other self-checks (manifest / tool schema / memory layer / local-state write-back) carry their own usage notes in the scripts under `bin/`.
+
+## Release
+
+Do it in order:
+
+1. Bump `version` in `package.json`.
+2. Write what changed in the `## 当前` section of `VERSION`.
+3. Commit and push `main`.
+4. Create a GitHub Release. Use tag `v<version>`, for example `v0.34.1`.
+
+When the Release is published, `.github/workflows/publish.yml` runs three steps: check the tag against `package.json` → run `bin/check-publish-safety.mjs` → `npm publish --access public --tag latest`.
+
+Prerequisite: add `NPM_TOKEN` in repository Settings → Secrets. Use a granular token scoped to `@agint` with publish permission only. To avoid a long-lived secret, switch to OIDC trusted publishing. The comments at the end of the workflow show the three edits.
+
+This package does **not** use staged publishing. Before a release, confirm the npm organization has staged publishing turned off. When it is on, `npm publish` only moves the version into the staging area. The CLI still reports success, but the public cannot see it, and a maintainer must click Approve on the web. Step 9 of the workflow polls the registry and fails after 5 minutes if the version never appears.
 
 ## Documentation map
 

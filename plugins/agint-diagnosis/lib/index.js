@@ -34,9 +34,6 @@ import {
   unpackAnnotation,
   unpackCluster,
   unpackReport,
-  annotationEntrySchema,
-  clusterEntrySchema,
-  reportEntrySchema,
 } from './storage.js';
 import {
   AnnotationSchema,
@@ -774,24 +771,9 @@ function apply(ctx, config = {}) {
   // Sprint 12 / A3: 暴露 analyzeFailedSmoke 供 host-side / 测试调用
   ctx.provide('agint.diagnosis.analyzeFailedSmoke', analyzeFailedSmoke);
 
-  // 暴露调参 / 守门接口（host-side，不进 model 工具）
-  ctx.provide('agint.diagnosis.checkLimit', checkLimit);
-  ctx.provide('agint.diagnosis.limits', LIMITS);
-
-  // 暴露 pack/unpack helpers（host-side，后续算法实现要复用）
-  ctx.provide('agint.diagnosis.io', {
-    packAnnotation,
-    packCluster,
-    packReport,
-    unpackAnnotation,
-    unpackCluster,
-    unpackReport,
-    schemas: {
-      Annotation: annotationEntrySchema,
-      Cluster: clusterEntrySchema,
-      Report: reportEntrySchema,
-    },
-  });
+  // 2026-12-13 服务面减法：checkLimit / limits / io 三个平铺出口全仓零消费方，已撤除。
+  // 等价能力由下方 ctx.provide('agint.diagnosis', {...}) 伞键对象覆盖（一个能力不留两个入口）。
+  // 恢复 = 加回三行 provide 并同步四份副本。
 
   // ── umbrella 键（2026-09-24 补）──────────────────────────────────────
   // cordis service store 扁平：只有全名子键时 ctx.get('agint.diagnosis') 恒 undefined。

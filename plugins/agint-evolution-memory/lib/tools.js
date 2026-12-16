@@ -92,26 +92,27 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'evolution_logPhase4Buffered',
-    description:
-      'Buffered variant of logPhase4 (Sprint 10 v0.6.4 #7): async batch flush. ' +
-      'Returns { queued: true, id }. ASK-gated per Batch 2.1.',
-    parameters: {
-      entry: { type: 'object', required: true, additionalProperties: true,
-        description: 'EvolutionLogEntry: { targetId, targetKind, decision, scores?, findings?, tags?, evidence? }. '
-          + 'findings items must be { ruleId, severity(low|medium|high), detail? }; scores is { dim: number }. '
-          + 'evidence accepts a string or an object (object is JSON-serialized, unserializable becomes ""). '
-          + 'Empty evidence means "not checked", not "passed".' },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: `evolution_logPhase4Buffered: ${JSON.stringify(v)}` }],
-    },
-    execute(args) {
-      return logPhase4Buffered(args.entry).then((s) => JSON.parse(JSON.stringify(s)));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 evolution_logPhase4Buffered（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'evolution_logPhase4Buffered',
+    // description:
+      // 'Buffered variant of logPhase4 (Sprint 10 v0.6.4 #7): async batch flush. ' +
+      // 'Returns { queued: true, id }. ASK-gated per Batch 2.1.',
+    // parameters: {
+      // entry: { type: 'object', required: true, additionalProperties: true,
+        // description: 'EvolutionLogEntry: { targetId, targetKind, decision, scores?, findings?, tags?, evidence? }. '
+          // + 'findings items must be { ruleId, severity(low|medium|high), detail? }; scores is { dim: number }. '
+          // + 'evidence accepts a string or an object (object is JSON-serialized, unserializable becomes ""). '
+          // + 'Empty evidence means "not checked", not "passed".' },
+    // },
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: `evolution_logPhase4Buffered: ${JSON.stringify(v)}` }],
+    // },
+    // execute(args) {
+      // return logPhase4Buffered(args.entry).then((s) => JSON.parse(JSON.stringify(s)));
+    // },
+  // }));
 
   ctx.tools.register(defineTool({
     name: 'evolution_addFailure',
@@ -132,38 +133,40 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'evolution_addSuccess',
-    description:
-      'Record a success template into agint_evolution.success_template table (cap 50). ' +
-      'ASK-gated — destructive write.',
-    parameters: {
-      success: { type: 'object', required: true, additionalProperties: true,
-        description: 'SuccessTemplate: { template, sampleSize?, appliesTo?, evidence? }' },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: `evolution_addSuccess: ${JSON.stringify(v)}` }],
-    },
-    execute(args) {
-      return addSuccess(args.success).then((s) => JSON.parse(JSON.stringify(s)));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 evolution_addSuccess（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'evolution_addSuccess',
+    // description:
+      // 'Record a success template into agint_evolution.success_template table (cap 50). ' +
+      // 'ASK-gated — destructive write.',
+    // parameters: {
+      // success: { type: 'object', required: true, additionalProperties: true,
+        // description: 'SuccessTemplate: { template, sampleSize?, appliesTo?, evidence? }' },
+    // },
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: `evolution_addSuccess: ${JSON.stringify(v)}` }],
+    // },
+    // execute(args) {
+      // return addSuccess(args.success).then((s) => JSON.parse(JSON.stringify(s)));
+    // },
+  // }));
 
-  ctx.tools.register(defineTool({
-    name: 'evolution_flushLogBufferNow',
-    description:
-      'Force-flush the EvolutionLogBuffer (Sprint 10 v0.6.4 #7). ' +
-      'ASK-gated — blocking I/O operation.',
-    parameters: {},
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_a, v) => [{ type: 'text', text: `evolution_flushLogBufferNow: ${JSON.stringify(v)}` }],
-    },
-    execute() {
-      return flushLogBufferNow().then((s) => JSON.parse(JSON.stringify(s)));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 evolution_flushLogBufferNow（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'evolution_flushLogBufferNow',
+    // description:
+      // 'Force-flush the EvolutionLogBuffer (Sprint 10 v0.6.4 #7). ' +
+      // 'ASK-gated — blocking I/O operation.',
+    // parameters: {},
+    // output: {
+      // schema: { type: 'object', additionalProperties: true },
+      // render: (_a, v) => [{ type: 'text', text: `evolution_flushLogBufferNow: ${JSON.stringify(v)}` }],
+    // },
+    // execute() {
+      // return flushLogBufferNow().then((s) => JSON.parse(JSON.stringify(s)));
+    // },
+  // }));
 
   // ── write tools (1, no ask gate but side-effect) ─────────────────
 

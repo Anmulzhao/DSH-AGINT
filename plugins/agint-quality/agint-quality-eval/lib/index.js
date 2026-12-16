@@ -27,7 +27,7 @@
  *         config: {}
  */
 
-import { z } from '../../node_modules/zod/index.js';
+import { z } from 'zod';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -35,7 +35,7 @@ import {
   compositeScore,
   DIMENSION_KEYS,
 } from './evaluators.js';
-import { resolveWeights, validateWeights, DEFAULT_DIMENSION_WEIGHTS } from './weights.js';
+import { resolveWeights } from './weights.js';
 import { WeeklyScheduler } from './scheduler.js';
 import { enumeratePluginTargets } from './plugin-targets.js';
 import {
@@ -574,13 +574,9 @@ function apply(ctx, config) {
 
   ctx.provide('agint.qualityEvaluator', evaluator);
 
-  // 行动 #5（2026-09-28）：权重外置可配置服务面（get/validate/resolve + 内置默认）。
-  ctx.provide('agint.qualityEvaluator.weights', {
-    get: () => ({ ...resolvedWeights.weights }),
-    validate: (patch) => validateWeights(patch),
-    resolve: (patch) => resolveWeights(patch),
-    defaults: { ...DEFAULT_DIMENSION_WEIGHTS },
-  });
+  // 2026-12-13 服务面减法：权重外置服务的平铺出口全仓零消费方，已撤除。
+  // 权重数据仍由 ctx.provide('agint.qualityEvaluator', evaluator) 的 evaluator.weights 暴露。
+  // 恢复 = 加回该块并同步四份副本。
 
   // ── Sprint 13 §3.3 部署预算护栏（weekly hook 每周 ≤3 次自动部署）────────
   // 数据源 = quality-policy 既有 audit 日志（agint.evolution evolution_log），不自建存储。

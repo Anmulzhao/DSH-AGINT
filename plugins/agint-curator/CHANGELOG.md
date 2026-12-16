@@ -1,5 +1,12 @@
 # agint-curator 变更日志
 
+## 未发版（2026-12-13）— 上下文瘦身：摘除 5 条零调用工具
+
+**改动**：模型面摘除 curator_pin / curator_unpin / curator_archive / curator_unarchive / curator_run_now。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
+
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## v0.3.1 (2026-11-05) — 修订阅入参形状：`{topic,source}` → `SubscriptionSchema`
 
 **一句话**：v0.3.0 的 `skills/change` 订阅从未注册成功。入参用了事件 envelope 的

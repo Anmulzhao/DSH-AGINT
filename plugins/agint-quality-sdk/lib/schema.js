@@ -16,8 +16,7 @@
  *   - tags: 分类
  */
 
-// Use zod from sibling plugin dir (avoids redundant install). See install.sh for npm layout.
-import { z } from '../../agint-quality/node_modules/zod/index.js';
+import { z } from 'zod';
 
 /**
  * 单个变量的声明: 必须先声明再用, 防止拼错

@@ -73,7 +73,11 @@ test('M1b 正文里没有可识别路径 ⇒ mandate.paths 为空数组而非 un
   apply(ctx, { root });
   const evolve = ctx.get('agint.evolve');
   try {
-    const p = await evolve.propose({ title: '纯文字提案', body: '这里没有任何反引号路径。', category: 'other' });
+    const p = await evolve.propose({
+      title: '纯文字提案', body: '这里没有任何反引号路径。', category: 'other',
+      // 2026-12-13：无路径提案必须显式 manual（锚定门的出路②）。本条仍验 mandate.paths 为 []。
+      execMode: 'manual',
+    });
     const approved = await evolve.setStatus(p.id, 'approved', '批准');
     assert.deepEqual(approved.mandate.paths, [],
       '空范围要显式是 []，"抽不到路径"不能被读成"什么都能改"');

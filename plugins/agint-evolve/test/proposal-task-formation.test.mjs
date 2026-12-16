@@ -77,7 +77,7 @@ const futureIso = (ms) => new Date(Date.now() + ms).toISOString();
 
 test('① 新提案默认带自动计划；批准恰好形成一条 queued 任务', async () => {
   await withApp({}, async ({ evo, ctx }) => {
-    const rec = await evo.propose({ title: '补一个门禁', body: '在 bin/ 下加 check-x.mjs' });
+    const rec = await evo.propose({ title: '补一个门禁', body: '改 `plugins/agint-evolve/lib/index.js`' });
     assert.equal(rec.execMode, 'immediate', '新提案默认计划必须是 immediate');
     assert.equal(rec.status, 'proposed', '提议不是批准');
     assert.equal(jobsOf(ctx, rec.id).length, 0, '提议阶段不得建任务');
@@ -126,13 +126,13 @@ test('③ 显式 manual 是结构化否决：提议方声明「仅建议」后�
 
 test('④ kill-switch 回退默认，但不剥夺显式声明', async () => {
   await withApp({ defaultExecMode: 'manual' }, async ({ evo, ctx }) => {
-    const quiet = await evo.propose({ title: '默认回退', body: 'B' });
+    const quiet = await evo.propose({ title: '默认回退', body: '改 `plugins/agint-evolve/lib/index.js`' });
     assert.equal(quiet.execMode, 'manual', '配 manual 后新提案回到只批准');
     await evo.setStatus(quiet.id, 'approved');
     assert.equal(jobsOf(ctx, quiet.id).length, 0);
 
     // 负控制：kill-switch 管的是「默认」，不是封死自动执行。
-    const loud = await evo.propose({ title: '仍要自动', body: 'B', execMode: 'immediate' });
+    const loud = await evo.propose({ title: '仍要自动', body: '改 `plugins/agint-evolve/lib/index.js`', execMode: 'immediate' });
     assert.equal(loud.execMode, 'immediate');
     await evo.setStatus(loud.id, 'approved');
     assert.equal(jobsOf(ctx, loud.id).length, 1, '显式 immediate 仍可覆盖全局默认');
@@ -142,7 +142,7 @@ test('④ kill-switch 回退默认，但不剥夺显式声明', async () => {
 test('⑤ 定时计划：批准形成到期任务；缺时刻或非法模式一律抛错且不留行', async () => {
   await withApp({}, async ({ evo, ctx }) => {
     const at = futureIso(2 * 60 * 60 * 1000);
-    const rec = await evo.propose({ title: '定时', body: 'B', execMode: 'scheduled', execAt: at });
+    const rec = await evo.propose({ title: '定时', body: '改 `plugins/agint-evolve/lib/index.js`', execMode: 'scheduled', execAt: at });
     assert.equal(rec.execMode, 'scheduled');
     await evo.setStatus(rec.id, 'approved');
     const jobs = jobsOf(ctx, rec.id);

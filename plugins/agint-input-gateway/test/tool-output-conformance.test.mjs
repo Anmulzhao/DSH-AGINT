@@ -5,7 +5,7 @@
  * (proposal 1255b37a, follow-up action 1: copy this file pattern to the remaining tool modules).
  *
  * Module facts (each with file:line evidence):
- *   - The six tools are all defined in plugins/agint-input-gateway/lib/tools.js, and all read the
+ *   - The three tools are all defined in plugins/agint-input-gateway/lib/tools.js, and all read the
  *     ctx['agint.inputGateway'] service (tools.js:17).
  *   - output.schema is one shared constant 
  *     out = { type: 'object', additionalProperties: true } (tools.js:19), so the only violation
@@ -127,10 +127,9 @@ function assertConforms(tool, value, label) {
 
 const EXPECTED_TOOLS = [
   'input_gateway_status', 'input_gateway_channel_status', 'input_gateway_force_fetch',
-  'input_gateway_set_quota', 'input_gateway_channel_enable', 'input_gateway_channel_disable',
 ];
 
-test('Precondition: all six input-gateway tools are captured and every output.schema root is object', () => {
+test('Precondition: all three input-gateway tools are captured and every output.schema root is object', () => {
   const tools = captureTools(makeService());
   for (const name of EXPECTED_TOOLS) {
     assert.ok(tools[name], 'missing tool ' + name);
@@ -186,21 +185,8 @@ test('Positive: input_gateway_force_fetch real return value passes its own schem
   } finally { globalThis.setTimeout = realSetTimeout; }
 });
 
-test('Positive: input_gateway_set_quota / channel_disable / channel_enable real return values pass their own schemas', async () => {
-  const tools = captureTools(makeService());
-  const quota = await tools.input_gateway_set_quota.execute({ channelId: 'self-observation', quota: 42 });
-  assert.equal(quota.channelId, 'self-observation');
-  assert.equal(quota.quota, 42);
-  assertConforms(tools.input_gateway_set_quota, quota, 'set-quota');
-
-  const off = await tools.input_gateway_channel_disable.execute({ channelId: 'self-observation' });
-  assert.equal(off.enabled, false);
-  assertConforms(tools.input_gateway_channel_disable, off, 'channel-disable');
-
-  const on = await tools.input_gateway_channel_enable.execute({ channelId: 'self-observation' });
-  assert.equal(on.enabled, true);
-  assertConforms(tools.input_gateway_channel_enable, on, 'channel-enable');
-});
+// 2026-12-13 上下文瘦身：set_quota / channel_enable / channel_disable 三条零调用工具已从
+// 模型面摘除（tools.js 里保留注释代码）。本文件原先的正向用例随之一并删除。
 
 test('Convention check: tool.output.schema is already raw JSON Schema and must not be recompiled', () => {
   const tools = captureTools(makeService());

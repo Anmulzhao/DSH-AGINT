@@ -1,9 +1,12 @@
 # Changelog — agint-population
 
-> 所有破环性变更必须写入本文件。变更流程：FROZEN schema 修改走 L0 治理（人类多签 + 7 天影子 + major 版本），其它按 semver。
+## 未发版（2026-12-13）— 上下文瘦身：摘除 1 条零调用工具
 
----
+**改动**：模型面摘除 population_evaluate。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。
+`manifest.spec.cordis.tools` 同步摘名。service、事件钩子、render 均未改动。
 
+**依据**：2026-09-03 ~ 12-12 共 982 个会话、32,171 次工具调用统计，该组工具零调用。
+**验证**：`node --check` 通过；本插件测试全绿；`test/preset-rows-import.test.mjs` 与 `bin/check-patch-yaml.mjs` 通过。
 ## 0.6.6 (2026-10-31) — fixate 的「hash 校验」是装饰：改用真服务 `mutator.getCommit` 记凭据
 
 **纯接线修正，零 FROZEN schema 变更。**

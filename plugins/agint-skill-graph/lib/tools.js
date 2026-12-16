@@ -139,36 +139,37 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'skillGraph_recommend',
-    description:
-      '按任务意图列出技能（**默认 mode=list，不打分** —— 排序/选择交给调用方，对齐 §六 v0.3 结论）。' +
-      '**Read-only**。冷启动（零边）时 status=INSUFFICIENT_DATA + degraded=true，items 仍返回纯 intentMatch 列表。' +
-      '禁止项：不做学习排序、不做 embedding 召回、结果不写回统计（防回音室）。',
-    parameters: {
-      intent: { type: 'string', description: '任务意图（自由文本，规则关键词匹配）' },
-      mode: { type: 'string', description: 'list（默认，不打分）| score（实验性加权公式）' },
-      limit: { type: 'number', description: '最多返回多少条（默认 10）' },
-    },
-    output: {
-      ...out,
-      render: (_a, v) => {
-        const items = (v.items ?? []).slice(0, 10);
-        const head = `skillGraph_recommend: status=${v.status}${v.degraded ? ' degraded' : ''}${v.stale ? ' stale' : ''} `
-          + `health=${v.health} healthReason=${v.degradedReason ?? '-'}`;
-        if (!items.length) return [{ type: 'text', text: `${head}\n  （无候选）` }];
-        return [{
-          type: 'text',
-          text: `${head}\n` + items.map((i) => `  ${i.skillName}  ${i.score === undefined ? '' : `score=${i.score} `}${i.reason}`).join('\n'),
-        }];
-      },
-    },
-    async execute(args) {
-      const r = await svc.recommend({ intent: args.intent, context: {}, mode: args.mode });
-      const limit = Number(args.limit) > 0 ? Number(args.limit) : 10;
-      return json({ ...r, items: r.items.slice(0, limit) });
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 skillGraph_recommend（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'skillGraph_recommend',
+    // description:
+      // '按任务意图列出技能（**默认 mode=list，不打分** —— 排序/选择交给调用方，对齐 §六 v0.3 结论）。' +
+      // '**Read-only**。冷启动（零边）时 status=INSUFFICIENT_DATA + degraded=true，items 仍返回纯 intentMatch 列表。' +
+      // '禁止项：不做学习排序、不做 embedding 召回、结果不写回统计（防回音室）。',
+    // parameters: {
+      // intent: { type: 'string', description: '任务意图（自由文本，规则关键词匹配）' },
+      // mode: { type: 'string', description: 'list（默认，不打分）| score（实验性加权公式）' },
+      // limit: { type: 'number', description: '最多返回多少条（默认 10）' },
+    // },
+    // output: {
+      // ...out,
+      // render: (_a, v) => {
+        // const items = (v.items ?? []).slice(0, 10);
+        // const head = `skillGraph_recommend: status=${v.status}${v.degraded ? ' degraded' : ''}${v.stale ? ' stale' : ''} `
+          // + `health=${v.health} healthReason=${v.degradedReason ?? '-'}`;
+        // if (!items.length) return [{ type: 'text', text: `${head}\n  （无候选）` }];
+        // return [{
+          // type: 'text',
+          // text: `${head}\n` + items.map((i) => `  ${i.skillName}  ${i.score === undefined ? '' : `score=${i.score} `}${i.reason}`).join('\n'),
+        // }];
+      // },
+    // },
+    // async execute(args) {
+      // const r = await svc.recommend({ intent: args.intent, context: {}, mode: args.mode });
+      // const limit = Number(args.limit) > 0 ? Number(args.limit) : 10;
+      // return json({ ...r, items: r.items.slice(0, limit) });
+    // },
+  // }));
 
   ctx.tools.register(defineTool({
     name: 'skillGraph_list_for_prompt',
@@ -185,57 +186,60 @@ function apply(ctx) {
     },
   }));
 
-  ctx.tools.register(defineTool({
-    name: 'skillGraph_export',
-    description:
-      '⚠️ 写操作 · 需人工确认：导出图谱为 DOT（人看）或 JSONL（程序读），落 runtime 导出目录（gitignored）。',
-    parameters: {
-      format: { type: 'string', description: 'dot（默认）| jsonl' },
-    },
-    output: {
-      ...out,
-      render: (_a, v) => [{ type: 'text', text: `skillGraph_export: ${v.path}（${v.format}, nodes=${v.nodes}, edges=${v.edges}, bytes=${v.bytes}）` }],
-    },
-    async execute(args) {
-      return json(await svc.exportGraph({ format: args.format ?? 'dot' }));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 skillGraph_export（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'skillGraph_export',
+    // description:
+      // '⚠️ 写操作 · 需人工确认：导出图谱为 DOT（人看）或 JSONL（程序读），落 runtime 导出目录（gitignored）。',
+    // parameters: {
+      // format: { type: 'string', description: 'dot（默认）| jsonl' },
+    // },
+    // output: {
+      // ...out,
+      // render: (_a, v) => [{ type: 'text', text: `skillGraph_export: ${v.path}（${v.format}, nodes=${v.nodes}, edges=${v.edges}, bytes=${v.bytes}）` }],
+    // },
+    // async execute(args) {
+      // return json(await svc.exportGraph({ format: args.format ?? 'dot' }));
+    // },
+  // }));
 
-  ctx.tools.register(defineTool({
-    name: 'skillGraph_set_mode',
-    description:
-      '⚠️ 写操作 · 需人工确认：切换落盘档位 count-only（标定期，默认）↔ live。' +
-      '**未跑过标定期就切 live 会被拒绝并抛错**（§5.3 护栏，对齐 P2-1 不变量）。',
-    parameters: {
-      mode: { type: 'string', description: 'count-only | live' },
-    },
-    output: {
-      ...out,
-      render: (_a, v) => [{ type: 'text', text: `skillGraph_set_mode: → ${v.mode}` }],
-    },
-    async execute(args) {
-      if (!args.mode) throw new Error('skillGraph_set_mode: mode is required');
-      return json(await svc.setMode(args.mode));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 skillGraph_set_mode（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'skillGraph_set_mode',
+    // description:
+      // '⚠️ 写操作 · 需人工确认：切换落盘档位 count-only（标定期，默认）↔ live。' +
+      // '**未跑过标定期就切 live 会被拒绝并抛错**（§5.3 护栏，对齐 P2-1 不变量）。',
+    // parameters: {
+      // mode: { type: 'string', description: 'count-only | live' },
+    // },
+    // output: {
+      // ...out,
+      // render: (_a, v) => [{ type: 'text', text: `skillGraph_set_mode: → ${v.mode}` }],
+    // },
+    // async execute(args) {
+      // if (!args.mode) throw new Error('skillGraph_set_mode: mode is required');
+      // return json(await svc.setMode(args.mode));
+    // },
+  // }));
 
-  ctx.tools.register(defineTool({
-    name: 'skillGraph_propose_consolidate',
-    description:
-      '⚠️ 写操作 · 需人工确认：把一个关系簇作为**整合候选**提交给既有提案通道（agint.evolve.propose）。' +
-      '只建议、不执行 —— 整合的执行权归 curator + 老板（不变量 4：图谱不进决策）。',
-    parameters: {
-      clusterId: { type: 'string', description: 'skillGraph_clusters 返回的 clusterId' },
-    },
-    output: {
-      ...out,
-      render: (_a, v) => [{ type: 'text', text: `skillGraph_propose_consolidate: proposalId=${v.proposalId} members=${(v.members ?? []).join(' / ')}` }],
-    },
-    async execute(args) {
-      if (!args.clusterId) throw new Error('skillGraph_propose_consolidate: clusterId is required');
-      return json(await svc.proposeConsolidate(args.clusterId));
-    },
-  }));
+  // [2026-12-13 上下文瘦身] 摘除 skillGraph_propose_consolidate（3 个月零调用）；恢复 = 取消本段注释
+  // ctx.tools.register(defineTool({
+    // name: 'skillGraph_propose_consolidate',
+    // description:
+      // '⚠️ 写操作 · 需人工确认：把一个关系簇作为**整合候选**提交给既有提案通道（agint.evolve.propose）。' +
+      // '只建议、不执行 —— 整合的执行权归 curator + 老板（不变量 4：图谱不进决策）。',
+    // parameters: {
+      // clusterId: { type: 'string', description: 'skillGraph_clusters 返回的 clusterId' },
+    // },
+    // output: {
+      // ...out,
+      // render: (_a, v) => [{ type: 'text', text: `skillGraph_propose_consolidate: proposalId=${v.proposalId} members=${(v.members ?? []).join(' / ')}` }],
+    // },
+    // async execute(args) {
+      // if (!args.clusterId) throw new Error('skillGraph_propose_consolidate: clusterId is required');
+      // return json(await svc.proposeConsolidate(args.clusterId));
+    // },
+  // }));
 }
 
 export { apply, inject, name };

@@ -165,11 +165,24 @@ export function installToolGate(ctx, options = {}) {
     log(`已 restrict: deny ${hit.length}/${deny.length} 个（agent ${agent.id ?? '?'}）`);
   };
 
-  const onCreated = ({ agent }) => { attach(agent); };
+  // err-scope: host-aggregate —— agent/created / disposed 是宿主同步 emit。
+  //   cordis 4.2 起监听器抛错会聚合抛到宿主调用方（agent 创建/销毁流程），
+  //   所以 attach/dispose 的失败必须在本插件内吞掉，只留日志。
+  const onCreated = ({ agent }) => {
+    try {
+      attach(agent);
+    } catch (err) {
+      log(`agent ${agent?.id ?? '?'}: attach 失败（不阻断宿主创建）: ${err?.message ?? err}`);
+    }
+  };
   const onDisposed = ({ agent }) => {
-    const dispose = masks.get(agent);
-    masks.delete(agent);
-    dispose?.();
+    try {
+      const dispose = masks.get(agent);
+      masks.delete(agent);
+      dispose?.();
+    } catch (err) {
+      log(`agent ${agent?.id ?? '?'}: dispose 失败（不阻断宿主销毁）: ${err?.message ?? err}`);
+    }
   };
 
   ctx.on('agent/created', onCreated, { global: true });

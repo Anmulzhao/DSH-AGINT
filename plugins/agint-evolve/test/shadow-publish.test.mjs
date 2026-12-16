@@ -65,7 +65,7 @@ async function makeEvolve(ctxOverrides = {}) {
 
 const PROPOSAL = {
   title: '把事件总线影子发布接上',
-  body: 'evolution.proposed 缺生产发布方',
+  body: '改 `plugins/agint-evolve/lib/index.js`：evolution.proposed 缺生产发布方',
   category: 'plugin',
   source: 'manual-audit',
 };
