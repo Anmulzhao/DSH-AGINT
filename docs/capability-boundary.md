@@ -113,6 +113,7 @@
 | agint-voice-hotkey | 0.2.5 | **C（与宿主重复）** | 自建热键/录音/SSE ⇒ dsh 已有 `dsh-experimental-client-ui-voice-input` 与 `dsh-voice-mode` |
 | agint-update-check | 0.1.0 | C | 更新检测与部署控制面（宿主运维外壳）。**REMOVED（2026-11-18 老板拍板撤挂，代码保留）** |
 | agint-budget-prior | 0.1.1 | E | 预算先验：把「这类任务过去花了多少」沉淀为该指纹的成本/质量先验，下一轮同类请求按先验选档位（经验沉淀 → 决策改进，属进化层）。**消费宿主原语而非自建**：`session/event`（turn/step/usage）、`agent/inbox/inserted`、`agent/pre-step`、`agent.model.select()`；不自读会话日志、不自建 token 计量、不自建调度。2026-12-02 新增时按本节判据裁决；v0.1.1 补两条边界：子代理默认不读不写（省钱逻辑不得改自我进化）、`blocked` 是 pre-step 策略拦截不计模型失败。 |
+| agint-cua-guard | 0.1.0 | E | Computer Use 观测层 L2：订阅 `cua/operation-prepare` 与 `cua/operation-submit`，落元数据审计（`typeText`/`paste` 只记长度）；只供度量、不做拦截（宿主 prepare 无拒绝钩子）。2026-12-14 按本节判据裁决，见 `docs/CUA接入立项-20261214.md` |
 
 ### 2.1 挂载分组（2026-10-28）
 

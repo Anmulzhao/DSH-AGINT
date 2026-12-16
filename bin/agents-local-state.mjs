@@ -140,7 +140,7 @@ function probe() {
   const skipped = [...new Set([...host.keys(), ...repo.keys()])].filter((n) => {
     const h = host.get(n);
     const r = repo.get(n);
-    return !(h.hash && r && r.hash);
+    return !(h && h.hash && r && r.hash);
   });
   const hostOnly = [...host.keys()].filter((n) => !repo.has(n));
   const repoOnly = [...repo.keys()].filter((n) => !host.has(n));
