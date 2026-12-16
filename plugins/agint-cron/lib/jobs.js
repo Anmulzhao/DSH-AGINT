@@ -33,6 +33,8 @@
  *   abtest-observe    daily 06:30 A/B 实验观察打分（候选对→语料→执行+打分→配对 report；LLM 密集，预算帽 60）
  *   prop-watch        daily 11:20 命题自动跟踪重判（扫命题库→拉新证据→重判→追加判定行）
  *   agents-rule-audit daily 12:00 AGENTS.md 引用体检（路径/脚本/服务/cron id 是否还成立）
+ *   storage-prune-weekly Sun 07:00 存储回收（各域保留期 + .bak 归档 + 孤儿 tmp；默认 dry-run）
+ *   storage-guard-daily  daily 12:30 存储体量日度量（域字节/行数/日增/JSONL/备份；只读）
  *
  * 排期硬约束（由 test/schedule-layout.test.mjs 强制）：
  *   ① 任意两个 job 不得落在同一分钟（含 daily × weekly 交叉）
@@ -40,7 +42,7 @@
  *   ③ curator-weekly 必须早于 evolve-review（周复盘要吃本周策展报告）
  */
 
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { parseCron, nextFire, lastFire } from './cron.js';
 import { auditSpecIndex } from './spec-index-audit.js';
 import { auditEvolutionReconcile } from './evolution-reconcile-audit.js';
@@ -1260,6 +1262,229 @@ export const defaultJobs = [
         judgmentsAppended: result.judgmentsAppended,
         eventEmitted,
       };
+    },
+  },
+  {
+    // ── 存储回收（2026-12-16）─────────────────────────────────────────────
+    //
+    // 病：`runStoragePrune()` 全仓**没有任何调用点**，30 条 cron job 无一负责回收；
+    // 各域自带的保留期（trajectory 90d / events 30d / metrics 90d / tool-stats 30d）
+    // 全部「策略存在、永不执行」。本 job 就是那个缺失的调用点。
+    //
+    // 排期 Sun 07:00：trajectory 的 PRUNE_CRON 声明的是 `0 6 * * 0`，但 06:00 已被
+    // input-gateway-watchdog 占用（schedule-layout 原则① 禁止同分钟）。07:00 与
+    // 06:45 / 08:30 均 ≥15 分钟，是语义上最近的可用槽位。
+    //
+    // ⛔ 默认 dry-run（runStoragePrune 的 dryRun 默认 true）。真删需要二选一：
+    //   ① config.storagePrune.dryRun === false（长期开关）；
+    //   ② $DSH_HOME 下存在 agint_storage_prune_apply_once 标记（一次性 apply，
+    //      跑完自动删除 ⇒ 不会遗留成长期真删）。
+    //   删除是不可逆动作，无人值守任务不允许默认执行它。
+    id: 'storage-prune-weekly',
+    name: '存储回收',
+    schedule: '0 7 * * 0', // Sun 07:00
+    description: '按各域已有保留期回收（events/metrics/trajectory/toolStats）+ .bak 归档 + 孤儿 tmp（默认 dry-run）',
+    action: async (services) => {
+      const { runStoragePrune, appendPruneAudit, defaultAuditPath, hasApplyOnceMarker, clearApplyOnceMarker, APPLY_ONCE_MARKER } =
+        await import('./storage-prune.js');
+      const { resolveStorageRoot } = await import('./storage-guard.js');
+      const cfg = services['agint.storagePrune'] ?? {};
+      const storageRoot = resolveStorageRoot({ root: cfg.storageRoot ?? null });
+      const markerPath = join(dirname(storageRoot), APPLY_ONCE_MARKER);
+      const marker = hasApplyOnceMarker(markerPath);
+      // 默认 dry-run：只有配置显式 false 或标记存在才真删。
+      const dryRun = marker ? false : cfg.dryRun !== false;
+
+      const result = await runStoragePrune({
+        services,
+        storageRoot,
+        dryRun,
+        backupDir: cfg.backupDir ?? null,
+        tmpMaxAgeHours: cfg.tmpMaxAgeHours,
+      });
+
+      const steps = result.steps ?? [];
+      const removedByDomain = {};
+      for (const s of steps) {
+        if (s.status === 'ok') removedByDomain[s.step] = s.removed ?? 0;
+      }
+      const errorSteps = steps.filter((s) => s.status === 'error');
+      const fileErrors = result.files?.errors ?? [];
+      const summary = {
+        dryRun: result.dryRun,
+        applyOnce: marker,
+        storageRoot,
+        removedByDomain,
+        removedTotal: Object.values(removedByDomain).reduce((a, b) => a + b, 0),
+        archivedBackups: result.files?.backups?.archived?.length ?? 0,
+        deletedBackups: result.files?.backups?.deleted?.length ?? 0,
+        tmpCandidates: result.files?.tmp?.candidates?.length ?? 0,
+        deletedTmp: result.files?.tmp?.deleted?.length ?? 0,
+        totalFreedBytes: result.totalFreedBytes ?? 0,
+        skipped: steps.filter((s) => s.status === 'skipped').map((s) => s.step),
+        errors: [...errorSteps.map((s) => `${s.step}: ${s.reason}`), ...fileErrors],
+      };
+
+      // 审计：每次运行一行（含 dry-run）。路径与快照同层，不放进 storages/。
+      const auditPath = cfg.auditPath ?? defaultAuditPath(storageRoot);
+      let audit = null;
+      try {
+        audit = appendPruneAudit(auditPath, { at: new Date().toISOString(), ...summary });
+      } catch (error) {
+        summary.errors.push(`audit: ${error?.message ?? error}`);
+      }
+
+      // 度量：把每域删了多少写成时间序列。指标缺席不阻断回收。
+      let metricsRecorded = 0;
+      const metrics = services['agint.metrics'];
+      if (typeof metrics?.record === 'function') {
+        const rows = Object.entries(removedByDomain).map(([domain, removed]) => ({
+          key: `storage.prune.removed.${domain}`,
+          value: removed,
+          unit: 'count',
+          label: `存储回收删除行数 ${domain}`,
+          meta: { dryRun: result.dryRun, applyOnce: marker },
+        }));
+        rows.push({
+          key: 'storage.prune.freedBytes', value: summary.totalFreedBytes, unit: 'bytes',
+          label: '存储回收释放字节（.bak 归档 + 孤儿 tmp）', meta: { dryRun: result.dryRun },
+        });
+        rows.push({
+          key: 'storage.prune.errors', value: summary.errors.length, unit: 'count',
+          label: '存储回收错误数', meta: { errors: summary.errors.slice(0, 10) },
+        });
+        try {
+          const r = await metrics.record(rows);
+          metricsRecorded = r?.count ?? 0;
+        } catch (error) {
+          summary.errors.push(`metrics: ${error?.message ?? error}`);
+        }
+      }
+      summary.metricsRecorded = metricsRecorded;
+      summary.auditPath = audit?.path ?? null;
+      summary.auditLines = audit?.lines ?? null;
+
+      // 观测出口：lastResult 只存 'ok'，回收结果必须自己发出来才在宿主外可见。
+      const publish = services['agint.eventBus.publish'];
+      if (typeof publish === 'function') {
+        try {
+          await publish({ topic: 'storage.prune.ran', version: 1, source: 'agint-cron', payload: summary });
+        } catch { /* 发不出去不该让回收判失败 */ }
+      }
+
+      // 标记只在**跑完之后**清（apply 前清会吞掉一次批准；跑完清最多重跑一次，幂等）。
+      if (marker) clearApplyOnceMarker(markerPath);
+
+      // 失败可见：归档/keep 自检失败说明「回滚点可能已消失」，必须让调度层记 failed。
+      if (summary.errors.length > 0) {
+        throw new Error(`storage-prune: ${summary.errors.join(' ｜ ')}`);
+      }
+      return summary;
+    },
+  },
+  {
+    // ── 存储体量日度量（2026-12-16）─────────────────────────────────────────
+    //
+    // 病：storage-guard.js 早就写好了（域字节 / 行数 / 日增 / 备份占用 / 事件 topic），
+    // 但它**没有任何调度入口** ⇒ 28 项指标里没有一项覆盖存储体积。
+    //
+    // 排期 daily 12:30：12:00 是 agents-rule-audit，12:30 与它相隔 30 分钟；
+    // 选在白天是为了缺口告警能在老板在线时被看到。
+    //
+    // 职责边界：本 job **只读** —— 扫描、落快照、写指标、报缺口。
+    // 删除一律在 storage-prune-weekly（且默认 dry-run）。度量与回收分开，
+    // 才能出现「有回收路径 / 没回收路径」这张对照表。
+    id: 'storage-guard-daily',
+    name: '存储体量日度量',
+    schedule: '30 12 * * *', // daily 12:30
+    description: '扫存储域体积/行数/日增/JSONL/备份占用 → 写指标 + 快照，报「没有回收路径」的域（只读）',
+    action: async (services) => {
+      const guard = await import('./storage-guard.js');
+      const cfg = services['agint.storageGuard'] ?? {};
+      const storageRoot = guard.resolveStorageRoot({ root: cfg.storageRoot ?? null });
+      const dshHome = guard.resolveDshHome();
+
+      const scan = guard.scanStorage(storageRoot);
+      // 存储根之外的只增目录：预算先验的决策审计（设计 §6.4 明确不自动删）
+      scan.extras = guard.scanExtraDirs([{
+        label: 'budget-prior-audit',
+        dir: join(dshHome, 'budget-prior', 'audit'),
+        note: 'budget-prior/lib/audit.js：不可篡改审计，清理必须人来删',
+      }]);
+
+      const snapshotPath = cfg.snapshotPath ?? join(dshHome, guard.SNAPSHOT_FILE);
+      const today = guard.dayKey();
+      const snapshots = guard.loadSnapshot(snapshotPath).snapshots;
+      // 同日重跑时，上一份必须是**另一天**的快照，否则 delta 会变成「今天减今天」= 恒 0。
+      const previous = snapshots.find((s) => s && s.date !== today) ?? null;
+      const rows = guard.buildGuardMetrics({ scan, previous, today });
+      const gaps = guard.retentionGaps(scan);
+
+      // 记忆库重复内容组数（无保留期域的可解释读数；不删，只报）。
+      let duplicateGroups = null;
+      const memory = services['agint.memory'];
+      if (typeof memory?.list === 'function') {
+        try {
+          const all = await memory.list();
+          const seen = new Map();
+          for (const m of all ?? []) {
+            const k = `${m?.type ?? ''}\u0000${m?.content ?? ''}`;
+            seen.set(k, (seen.get(k) ?? 0) + 1);
+          }
+          duplicateGroups = [...seen.values()].filter((n) => n > 1).length;
+          rows.push({
+            key: 'storage.memory.duplicateGroups',
+            value: duplicateGroups,
+            unit: 'count',
+            label: '记忆库内容重复组数（写入端已去重，历史重复待 decay/人工）',
+            meta: { entries: all?.length ?? 0 },
+          });
+        } catch { /* 记忆域不可用 ⇒ 少一个读数，不影响存储度量 */ }
+      }
+
+      const metrics = services['agint.metrics'];
+      let metricsRecorded = 0;
+      if (typeof metrics?.record === 'function') {
+        try {
+          metricsRecorded = (await metrics.record(rows))?.count ?? 0;
+        } catch (error) {
+          console.warn('[agint-cron:storage-guard-daily] 指标写入失败：' + (error?.message ?? error));
+        }
+      }
+
+      let snapshotSaved = false;
+      try {
+        guard.saveSnapshot(snapshotPath, guard.toSnapshot(scan, { now: Date.now() }));
+        snapshotSaved = true;
+      } catch (error) {
+        console.warn('[agint-cron:storage-guard-daily] 快照写入失败：' + (error?.message ?? error));
+      }
+
+      const summary = {
+        root: storageRoot,
+        snapshotPath,
+        metrics: rows.length,
+        metricsRecorded,
+        snapshotSaved,
+        totalBytes: scan.totalBytes,
+        totalRows: scan.totalRows,
+        backups: scan.backups?.length ?? 0,
+        tmpFiles: scan.tmpFiles?.length ?? 0,
+        jsonl: (scan.jsonl ?? []).map((f) => ({ name: f.name, bytes: f.bytes, lines: f.lines })),
+        duplicateGroups,
+        gaps,
+        checkedAt: new Date().toISOString(),
+      };
+
+      if (gaps.length > 0) {
+        // 只报不抛：没有保留期是**治理缺口**，不是本 job 的故障。
+        // 抛错会让调度层把纯观测任务记 failed，反而掩盖真正的错误。
+        console.warn(
+          '[agint-cron:storage-guard-daily] 无回收路径的存储项 ' + gaps.length + ' 项：' +
+          gaps.map((g) => `${g.name}(${g.reason})`).join(' ｜ '),
+        );
+      }
+      return summary;
     },
   },
 ];
