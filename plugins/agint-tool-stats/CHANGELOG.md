@@ -3,6 +3,19 @@
 > 本文件此前缺失（manifest 声明了 `CHANGELOG.md` 但文件不存在），2026-10-02 补建。
 > 条目来源：`git log -- plugins/agint-tool-stats`，只记录有提交可查的变更。
 
+## Unreleased (2026-12-16) — 恢复 Timeline 规划工具
+
+### Fixed
+
+- **工具闸门误藏 Timeline 规则所依赖的 5 个工具**：DSH 0.3.0-rc.3 已在 AGINT 中挂载
+  `@deepseek-ai/dsh-timeline` 并注入任务规划规则，但 `DEFAULT_DENY` 仍 deny
+  `timeline_tree` / `timeline_tasks` / `timeline_pull` / `timeline_reply`，
+  `cordis.patch.yml` 的 `extraDeny` 又 deny `timeline_read`。结果：规则要求建树和
+  更新进度，模型却看不到任何 `timeline_*` 工具。本次从两处名单移除这 5 个名字，
+  其余名单不动。
+- **回归保护**：`test/gate.test.mjs` 新增默认名单与 `cordis.patch.yml` 两项检查；
+  dryRun/allow 用例改用非 Timeline 工具作样本，避免断言因名单解除而空转。
+
 ## 0.4.0 (2026-12-13) — turn 级精确 token：接上游 `deriveTurnTokenUsage`
 
 `deltaTokens` 不动。新增一条并列数据源，补上精度与覆盖率。

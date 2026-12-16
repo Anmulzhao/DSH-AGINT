@@ -39,11 +39,10 @@
 
 /** 默认 deny 名单。名字取自线上真实 header，不是仓库 defineTool 统计。 */
 export const DEFAULT_DENY = Object.freeze([
-  // 时间线（人机界面用，模型不该直接操作）
-  'timeline_tasks',
-  'timeline_tree',
-  'timeline_reply',
-  'timeline_pull',
+  // 时间线 5 个核心规划工具（2026-12-16 解除 deny）：DSH 0.3.0-rc.3 的 Timeline
+  // 已接管 AGINT 的任务规划，系统提示要求用 timeline_tree/tasks/pull 建树、更新、
+  // 收尾，用 timeline_read/reply 读计划、回讨论。再 deny 会让规则没有工具承接。
+  // 回归测试看 test/gate.test.mjs；部署位配置还须同步清掉 extraDeny 里的 timeline_read。
   // 会话调试/追踪
   'session_event_read',
   'session_event_trace',

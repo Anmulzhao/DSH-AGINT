@@ -236,6 +236,10 @@
         #     ② memory_provider_* 7 个（3607 B）：记忆服务故障时的修复面；
         #     ③ mcp__tencent-docs__load_tools（379 B）：MCP 功能入口。
         #   回滚：删掉 extraDeny 整段。
+        # 2026-12-16 老板令：Timeline 5 个规划工具曾被第一档/第二档 deny，与 DSH
+        #   0.3.0-rc.3 的 Timeline 规则冲突（规则要求建树/更新/收尾，模型却看不到工具）。
+        #   处理：gate.js 默认名单移除 tree/tasks/pull/reply；本表 extraDeny 移除
+        #   timeline_read。5 个工具全部恢复给模型，回滚 = git revert 同一改动并重部署。
         # Computer Use 观测层 L2。2026-12-14 立项，见 docs/CUA接入立项-20261214.md。
         # 只监听 cua/operation-prepare|submit 落审计行，不改变任何操作（宿主契约：
         # prepare 的 listener rejection 不阻止操作，故不做拦截）。
@@ -281,7 +285,6 @@
                 - skillGraph_propose_consolidate
                 - skillGraph_recommend
                 - skillGraph_set_mode
-                - timeline_read
                 - user_terminal_list
 
 
