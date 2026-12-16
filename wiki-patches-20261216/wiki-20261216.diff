@@ -1,0 +1,1190 @@
+diff --git "a/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md" "b/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+index 4e61aab..c6f65c4 100644
+--- "a/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
++++ "b/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+@@ -54,8 +54,8 @@
+ ## 相关
+ 
+ - [AGINT-工作日志-2026-09-04](工作日志-2026-09-04.md)：Batch 1 收口状态
+-- [0.7.1-静默维护期](../0.7.1-静默维护期.md)：运维期退出条件 + Batch 2 时序
+-- [插件准入-9维度](../插件准入-9维度.md)：9 维度 + plugin-preflight 5 步
++- 0.7.1 静默维护期（原 wiki 页已归档）：运维期退出条件 + Batch 2 时序
++- [插件准入-10维度](./插件准入-10维度)：8 硬性 + 3 附加维度 + plugin-preflight 5 步
+ - `D:\DSH\project\DSH-AGINT\docs\evolution-framework.md`：D-QAF / HARM / L0 变更路径
+ - `D:\DSH\project\DSH-AGINT\AGENTS.md`：preset 红线 + ask 门禁规则
+ 
+diff --git a/Home.md b/Home.md
+index 0514574..b8012bd 100644
+--- a/Home.md
++++ b/Home.md
+@@ -1,104 +1,28 @@
+ # AGINT-智进
+ 
+-> 基于 DeepSeek Harness (dsh) 的**自进化智能体框架**。
++基于 DeepSeek Harness（dsh）的自进化智能体框架：把 dsh 当 runtime，在它之上做长期记忆、定时反思、规则门禁、指标与 D-QAF 质量评估。AGINT = **AGI INTelligence**，不 fork dsh，本体不含业务逻辑。
+ 
+-AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套「持续自进化」的能力：长期记忆、定时反思、规则门禁、进化指标、周复盘、梦境整合、**D-QAF 质量评估**。
++**当前版本 v0.34.2（2026-12-16）** · 37 个插件已挂载 · 1 套 preset · 25 条工具行 · 13 个 skills · 30 个 cron job。
++数字取自 [VERSION](https://github.com/Anmulzhao/DSH-AGINT/blob/main/VERSION) 与 `node bin/verify-manifests.mjs`；仓库发版 ≠ 宿主已换码，宿主未重启前运行的仍是旧代码。
+ 
+-**仓库**：GitHub [Anmulzhao/DSH-AGINT](https://github.com/Anmulzhao/DSH-AGINT) ｜ 文档站位于本 Wiki。
++## 近三个版本
+ 
+-**当前状态**：**v0.34.0（2026-12-14 快照，尚未打 tag）** —— 适配 dsh 0.3.0-rc.1（代码零改动）+ 工具面 135 → 110 减法 + CUA 观测层落地。逐版说明见 [变更日志](./变更日志) 与 `VERSION` 表。仓库版本 ≠ 宿主进程已换码：12-13 已部署到 desktop 位，宿主 App 未重启前运行中的进程仍跑旧码。
++- **v0.34.2**（12-16）部署健壮性：quality 子插件 8 处 zod 相对借位改裸 `from 'zod'`；zod bootstrap 只留 bundle 依赖根
++- **v0.34.1**（12-15）npm 发布链：新增 `agint init` / `agint verify`；修三处装不上的阻断点
++- **v0.34.0**（12-14）适配 dsh 0.3.0-rc.1，插件零代码改动；工具面 135 → 110；新增 `agint-cua-guard`
+ 
+-近三个版本的主线（详见 [路线图](./路线图)）：
+-- **v0.34.0**（2026-12-14）—— 适配 dsh 0.3.0-rc.1：42 个插件零代码改动通过逐关实测；三处必须知道的门（`engines.node` 抬到 `^24.22.3 || >=26.13.1` · cordis 4.2 emit 改聚合抛错 · 工具执行器改注册表）；新增 `check-roots` / `check-preset-resolve` 两道门；摘除 25 条零调用工具（工具面 135 → 110）；`agint-cua-guard` 观测层只留痕不留内容。
+-- **v0.33.0**（2026-12-11）—— 撤除 4 个被宿主覆盖 / 自重复 / 运维层取代的插件；工具面静态减法（restrict gate）；`redeploy` 重启改由 systemd 托管，不再自 spawn 抢端口；宿主 `claudeCodeMods` 适配（turn.complete hook / band / event-bus / D-QAF 双数据源）；新增 `host-gap-probe` 与 `tool-call-provenance`。
+-- **v0.32.0**（2026-12-04）—— OV 1.0.1 适配（`agint-ov-strategy` 0.2.0 BREAKING）；事件快路径通电 + fail-closed 配置门禁；规则体检器接 cron（job 29 → 30）。
++逐版见 [变更日志](./变更日志)，当前阶段见 [路线图](./路线图)。
+ 
+-✅ **v0.14.0 的部署边界已收口（2026-10-27）**：本机部署位已重装并重启（`install/redeploy.sh` 全绿：install exit 0 / 端口 19s 就绪 / 27 cron job / 无 `skipping profile bundle`），preset 工具行锚定这处改动随之落地，`check-wiring` 复跑显示**零漂移**。**仍待做**：三个子 preset 已不在本仓，需另装 `agint-presets` 私有仓才会回到 UI。v0.11.0 的「restart lib 未同步」旧判断已订正，见 [架构](./架构) 的 2026-10-05 口径订正。[路线图](./路线图) ｜ [变更日志](./变更日志) ｜ [安装与使用](./安装与使用) ｜ [与 dsh 的关系](./与dsh的关系) ｜ [待做清单](./AGINT-路线图待做清单-20261003)
++## 从哪读起
+ 
+-> 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
+-
+----
+-
+-## 设计哲学
+-
+-> **美是 AGINT 的起源与终极追求。**
+-
+-美 = 简洁 + 真实 + 靠谱 + 主动 + 安全。冲突时取前者：
+-
+-| 取 | 舍 |
+-|---|---|
+-| 简洁 | 冗余 |
+-| 真实 | 讨好 |
+-| 靠谱 | 聪明 |
+-| 主动 | 被动 |
+-| 安全 | 效率 |
+-
+-完整论述见 [设计与哲学](./设计与哲学)；工程化检查项见 [进化哲学检查项](./进化哲学检查项)。
+-
+-## 概念速览
+-
+-| 核心概念 | 链接 |
++| 我想… | 读 |
+ |---|---|
+-| **D-QAF 四阶段流水线**（静态准入 → 动态沙箱 → 集成演练 → 灰度发布） | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) |
+-| **HARM 四维指标**（Homogeneity / Alignment / Reduction / Mutability） | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) |
+-| **进化记忆层**（区别于任务记忆，D-QAF 自动落点） | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) |
+-| **运行时架构**（preset / plugin / patch / data 四层） | [架构](./架构) |
+-| **与 dsh 的关系**（不 fork、user-patch + agent-preset 注入） | [与 dsh 的关系](./与dsh的关系) |
+-| **插件目录**（2026-12-14 实测：37 条挂载声明 / 25 工具行 / 30 cron job） | [插件目录](./插件目录) |
+-| **概念区分**（skill vs plugin、preset 对比、挂载通道、profiles） | [概念区分](./概念区分) |
+-
+-## 文档地图
+-
+-- **框架**
+-  - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
+-  - [设计与哲学](./设计与哲学)
+-  - [论智进之美](./agint-aesthetic-treatise)
+-  - [进化哲学检查项](./进化哲学检查项)
+-  - [架构](./架构)
+-  - [与 dsh 的关系](./与dsh的关系)
+-  - [安全边界](./安全边界)
+-  - [插件目录](./插件目录)
+-- **指南**
+-  - [安装与使用](./安装与使用)
+-  - [词汇表](./词汇表)
+-  - [FAQ](./FAQ)
+-  - [贡献指南](./贡献指南)
+-- **研究**
+-  - [研究文档概览](./研究文档概览)
+-  - [复盘档案](./复盘档案)
+-- **路线 / docs**
+-  - [路线图](./路线图)
+-  - [路线图 · 已完成阶段归档](./路线图-已完成)
+-  - [路线图待做清单（建账 10-03 · 10-05 复核）](./AGINT-路线图待做清单-20261003)
+-  - [变更日志](./变更日志)
+-  - [docs 归档](./docs-归档)
+-- **设计方案**
+-  - [下一阶段优化路线图（修订版）](./DSH-AGINT%20下一阶段优化路线图（修订版）)
+-  - [Phase-0 验证体系形式化与补强](./Phase-0%20验证体系形式化与补强%20设计方案)
+-  - [Phase-1 Evidence-Based Evolution](./Phase-1%20Evidence-Based%20Evolution%20设计方案)
+-  - [Phase-2 Adaptive Evolution Engine](./Phase-2%20Adaptive%20Evolution%20Engine%20设计方案)
+-  - [Phase-3 Self-Improving Harness Ecosystem](./Phase-3%20Self-Improving%20Harness%20Ecosystem%20设计方案)
+-
+-## 仓库结构
+-
+-```
+-AGINT/
+-├── README.md / README.en.md
+-├── AGENTS.md               给 AGINT agent 自己读的工作守则
+-├── VERSION                 AGINT ↔ dsh 兼容矩阵（部署契约，改错版本跑不起来）
+-├── cordis.patch.yml        bundle 挂载声明（当前 37 条）
+-├── presets/agint/          1 套 preset：人格 + 25 条工具行 + 13 个 skills
+-├── plugins/                46 个扫描目录，37 条挂载声明（含 3 个嵌套单元；未挂载 9 个 = 容器 / 空壳 / 纯工具插件 / 纯函数库 / 嵌套单元）
+-├── bundles/                bundle 构建产物
+-├── packages/               仓库内部分包
+-├── docs/                   正式设计文档 / 架构 / 插件契约 / 品牌规范 / 已知盲区
+-├── eval/                   评估集（场景 / e2e / 分层 sidecar）
+-├── install/                安装 / 卸载 / redeploy 脚本
+-├── docker/                 容器部署
+-├── bin/                    门禁与运维脚本（check-* / verify-manifests / 各回写工具）
+-├── archived-plugins/       撤除插件的归档位（当前 `agint-voice-hotkey`；12-11 撤的 4 个已删除，见 git 历史）
+-├── patches/ · profile-patches/ · proposals/ · fixtures/
+-└── market-index.json       插件市场索引
+-```
+-
+-**注意**：`wiki/`（内部知识库）、`dreams/`、`reviews/`、`研究文档/` 与早期设计稿是**运行时数据或不进版本控制的过程文档**；本 Wiki 仅发布**框架本体**与精选的研究/复盘内容。
++| 搞懂这是什么 | [概念区分](./概念区分) · [设计与哲学](./设计与哲学) |
++| 装起来 | [安装与使用](./安装与使用) |
++| 看现在有哪些插件 | [插件目录](./插件目录) |
++| 改插件 / 加插件 | [插件准入 10 维度](./插件准入-10维度) · [PLUGIN-SPEC](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/PLUGIN-SPEC.md) |
++| 看进化闭环 | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) · [进化哲学检查项](./进化哲学检查项) |
++| 看已曝光的盲区 | [已知问题-索引](./已知问题-索引) |
++| 看历史 | [复盘档案](./复盘档案) · [文档地图](./index) · [首页快照 v0.6.5](./归档-首页快照-v0.6.5) |
++
++> 全站清单：[文档地图](./index)。Wiki 与主仓 `docs/` 的分工：叙述留在 Wiki，事实与契约以主仓为准；旧快照页页头均标了对应主仓文档。
+diff --git "a/Phase-0 \351\252\214\350\257\201\344\275\223\347\263\273\345\275\242\345\274\217\345\214\226\344\270\216\350\241\245\345\274\272 \350\256\276\350\256\241\346\226\271\346\241\210.md" "b/Phase-0 \351\252\214\350\257\201\344\275\223\347\263\273\345\275\242\345\274\217\345\214\226\344\270\216\350\241\245\345\274\272 \350\256\276\350\256\241\346\226\271\346\241\210.md"
+index 902983f..274ea88 100644
+--- "a/Phase-0 \351\252\214\350\257\201\344\275\223\347\263\273\345\275\242\345\274\217\345\214\226\344\270\216\350\241\245\345\274\272 \350\256\276\350\256\241\346\226\271\346\241\210.md"	
++++ "b/Phase-0 \351\252\214\350\257\201\344\275\223\347\263\273\345\275\242\345\274\217\345\214\226\344\270\216\350\241\245\345\274\272 \350\256\276\350\256\241\346\226\271\346\241\210.md"	
+@@ -65,7 +65,7 @@ Phase 0 的核心任务不是"从零建设验证体系"，而是**把 v0.8.6~v0.
+ | 能力 | 现有实现（证据） | 缺什么 |
+ |---|---|---|
+ | 进化记录 | `agint-evolution-driver` v0.2.10 的 proposal → mutation → D-QAF → policy 链路（`路线图.md:31`） | 没有形式化 Contract schema；字段散落在 driver / population / event_bus 三处 |
+-| 评估场景集 | `eval/scenarios/*.scenario.json` 约 36 文件 + `driver.js` 全量回归；92/104 三次连跑稳定（`AGINT‐智进.md:9`） | **场景计量单位未定义**；无 Evolution/Validation/Frozen 分区 |
++| 评估场景集 | `eval/scenarios/*.scenario.json` 约 36 文件 + `driver.js` 全量回归；92/104 三次连跑稳定（`归档-首页快照-v0.6.5.md:9`） | **场景计量单位未定义**；无 Evolution/Validation/Frozen 分区 |
+ | 统计评估 | HARM 四维 + Bonferroni + Cohen's d ≥0.3（`架构.md:280`）+ `checkDeployBudget`（`架构.md:354`） | 指标散落在 quality-eval / abtest / population，无统一 Evaluation Report 格式 |
+ | 安全边界 | `security-boundary.yaml` 唯一定义源 + L0-frozen + `self-model-isolation` 族（`架构.md:336-347`） | 门禁是本地脚本，无 CI 强制；L0 变更审计日志无防篡改 |
+ | 静态门禁 | `bin/check-l0-frozen.mjs`（含 `.test.mjs`）、`bin/check-wiring.mjs`（含 `.test.mjs`）、`bin/check-dsh-compat.mjs`、`bin/verify-umbrella.mjs`、`bin/check-storage-table-api.mjs`、`bin/check-tool-schemas.mjs` | **全部本地手动跑；仓库无 `.github/`**，无自动化 |
+@@ -106,7 +106,7 @@ v1.0 直接写"从 104 个场景中分配 60/32/12"，但**从未定义"一个
+ | 候选单位 | 数量级 | 证据 |
+ |---|---|---|
+ | `.scenario.json` 文件数 | 约 36（含 `dedicated/` 子目录 2 个） | Glob 实测 `eval/scenarios/**` |
+-| `driver.js` 全量回归的场景计数 | 104（其中 92 PASS / 12 fail） | `Sprint12-设计稿.md:159`、`AGINT‐智进.md:9` |
++| `driver.js` 全量回归的场景计数 | 104（其中 92 PASS / 12 fail） | `Sprint12-设计稿.md:159`、`归档-首页快照-v0.6.5.md:9` |
+ | 单测断言数 | 216 → 256+ → 累计增长 | `Sprint12-设计稿 .md:5`「216 单测 PASS」、`Sprint12-派活清单.md:23`「累计 256+ 单测」 |
+ 
+ **三者不是一回事**。104 很可能是一个 `.scenario.json` 内含多个 case 展开后的计数（例如 `agint-mount-s11-01..08` 8 个文件，但 `Sprint11` 记「8 e2e 全 PASS」）。
+@@ -194,7 +194,7 @@ driver.js **只扫自身所在目录、不递归**，因此 `eval/scenarios/dedi
+     "claimedTotal": 104,
+     "claimedPass": 92,
+     "claimedFail": 12,
+-    "claimSource": "Sprint12-设计稿.md:159 / AGINT‐智进.md:9",
++    "claimSource": "Sprint12-设计稿.md:159 / 归档-首页快照-v0.6.5.md:9",
+     "measuredTotal": 0,
+     "delta": 0,
+     "deltaExplanation": ""     // 若实测 ≠ 104，必须在此说明原因，不得静默采用实测值
+diff --git "a/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md" "b/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"
+index b9183f3..4715fac 100644
+--- "a/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"	
++++ "b/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"	
+@@ -17,7 +17,7 @@
+ Phase 0 Sprint 18 已产出 `eval/scenarios/inventory.json`（实测，非推算）。其 `reconciliation` 段自证：
+ 
+ ```
+-claimedTotal:  104      claimSource: Sprint12-设计稿.md:159 / AGINT‐智进.md:9 / 路线图.md:188
++claimedTotal:  104      claimSource: Sprint12-设计稿.md:159 / 归档-首页快照-v0.6.5.md:9 / 路线图.md:188
+ measuredTotal: 123      measuredPass: 118    measuredFail: 5
+ delta: 19
+ driverSummaryLine: "118 passed, 5 failed, 0 skipped (of 123)"
+@@ -37,7 +37,7 @@ complete: true
+ | Phase 0 §3.2.2 三层配额 | 基数 104，60/25/15% ⇒ 62/26/16 | 基数 **123** ⇒ **74/31/18** | 配额按 123 重算；`inventory.json` 已是权威源 |
+ | Phase 1 §5 「12 存量 fail 归因 ≥80%」 | 分母 12，目标 ATTRIBUTED ≥10 | **fail 只剩 5 个** | **交付物 4 的对象已变**：目标改为 ≥4/5；`pendingUnits` 已由 inventory 列出 |
+ | Phase 2 §3.6 护栏 G4（归因覆盖率 <80% 禁用 PRIOR_GUIDED） | 分母 12，实测 66.7% | 分母 5，当前 **0/5 已归因**（`failCategory` 全为 null） | G4 **仍触发**，但达标难度大幅下降（只需归因 4 个） |
+-| 全项目文档口径 | 「92/104 全量基线 3 次连跑稳定」 | 118/123 | `AGINT‐智进.md:9`、`路线图.md:188` 等多处需更新 |
++| 全项目文档口径 | 「92/104 全量基线 3 次连跑稳定」 | 118/123 | `归档-首页快照-v0.6.5.md:9`、`路线图.md:188` 等多处需更新 |
+ 
+ **5 个 fail 单元的实测清单**（来自 `inventory.json` 的 `attribution.pendingUnits`）：
+ 
+@@ -1300,7 +1300,7 @@ Phase 3 ──▶ 后续
+ | Phase 2 §3.6 G4 | 归因覆盖率分母 12 → **5**；当前 0/5 已归因，G4 仍触发但达标成本大幅降低 | ★★★ |
+ | Phase 2 §2.5.1 | memory 域仅 1 个评估单元 ⇒ 记忆改进**无法通过场景集验证**，强化 `recall_outcomes` 埋点的必要性 | ★★ |
+ | 修订版路线图 §Phase 1 | 同上，fail 数与归因目标 | ★★ |
+-| `AGINT‐智进.md:9`、`路线图.md:188` | 「92/104 全量基线」→ 118/123（或标注为 v0.6.5 历史快照） | ★★ |
++| `归档-首页快照-v0.6.5.md:9`、`路线图.md:188` | 「92/104 全量基线」→ 118/123（或标注为 v0.6.5 历史快照） | ★★ |
+ | `架构.md:83` | 存储域清单中 `agint_memory` → 实测域名是 `agint`（Phase 2 §5.1 已发现） | ★★ |
+ 
+ ### 9.3 识别出的独立机会项（不属 Phase 3，需单独拍板）
+diff --git "a/Sprint10-\350\256\276\350\256\241\347\250\277.md" "b/Sprint10-\350\256\276\350\256\241\347\250\277.md"
+index d4079dc..635f105 100644
+--- "a/Sprint10-\350\256\276\350\256\241\347\250\277.md"
++++ "b/Sprint10-\350\256\276\350\256\241\347\250\277.md"
+@@ -1,10 +1,10 @@
+ ```markdown
+ # sprint-10-设计稿-2026-08.md — AGINT 架构解耦与安全性能收口
+-> 本稿依据优化后的 [`ROADMAP.md`](./ROADMAP.md) §P6 Sprint 10 重写版编写。Sprint 10 是 P6 进化闭环引擎的**收口与纠偏 Sprint**。
++> 本稿依据优化后的 [路线图](./路线图) §P6 Sprint 10 重写版编写。Sprint 10 是 P6 进化闭环引擎的**收口与纠偏 Sprint**。
+ > 
+ > **核心使命**：放弃早期「将动态能力塞入 `agint-quality` 基座」的妥协，全面回归 dsh 的插件化初衷。通过剥离沙箱插件、新增静态检查与 A/B 测试独立插件，解除基座的「上帝对象」化趋势；同时落地 syscall 白名单、异步 I/O 缓冲与回滚事务语义，为 P7 的 L3 跃迁（动态插件挂载）扫清基础设施债。
+ > 
+-> 完整收口见 [`docs/evolution-framework.md`](./docs/evolution-framework.md)；哲学锚点见 [`PHILOSOPHY.md`](./PHILOSOPHY.md)。
++> 完整收口见 [docs/evolution-framework.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-framework.md)；哲学锚点见 [设计与哲学](./设计与哲学)。
+ ---
+ ## §〇 关键决策（老板拍板项）
+ | # | 决策 | 备注 |
+@@ -165,7 +165,7 @@ agint.abtest.report({ testId }) → { winner: 'A'|'B'|'inconclusive', pValue: nu
+ | 5 | 基座 deprecation 代理清理 | v0.7 | v0.6.3 保留 1-week 兼容代理，v0.7 清理 |
+ ---
+ ## §十 哲学对齐检查
+-> 依据 `PHILOSOPHY.md` 五条黄金准则与 ROADMAP 架构修正声明。
++> 依据 [设计与哲学](./设计与哲学) 五条黄金准则与路线图架构修正声明。
+ ### §十.1 简洁 > 冗余（概念正交 > 物理挤压）
+ - **停止基座膨胀**：新增静态检查、A/B 测试能力必须独立成插件，禁止塞入 `agint-quality` 基座导致上帝对象。
+ - 净增代码预算：`agint-quality-static` ≤300 行，`agint-abtest` ≤200 行，`agint-mutator` 回滚事务 ≤200 行，profile 文件 ≤200 行。
+diff --git "a/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 591bd74..871d7db 100644
+--- "a/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -1,7 +1,7 @@
+ # Sprint 11 / `agint-mount` v0.6.5 — 哲学对齐检查
+ 
+ > **状态**：✅ 已完成（2026-08-28，Sprint 11 收口 = P6 收口）
+-> **对照基准**：[Sprint 11 设计稿 §六](Sprint11-设计稿%20.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7/8/9 哲学对齐检查体例
++> **对照基准**：[Sprint 11 设计稿 §六](Sprint11-设计稿.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7/8/9 哲学对齐检查体例
+ > **触发时机**：Sprint 11 子任务 5 个 + 1 个集成对接 全部收口（哲学对齐章节）
+ > **实测数据**：见各章节 `当前状态` 表
+ 
+@@ -221,7 +221,7 @@ Sprint 11 哲学对齐检查 5 条 + 张力平衡 5 条 + 行数预算 3 条：
+ ## 来源
+ 
+ - Sprint 11 设计稿 §六：哲学对齐检查 5 条原始要求
+-  - 文件路径：`AGINT.wiki/Sprint11-设计稿 .md` 第 184-191 行
++  - 文件路径：`Sprint11-设计稿.md` 第 184-191 行
+ - Sprint 9 哲学对齐检查：体例参考（5 条 + 张力平衡 + 行数预算 + 收口结论 + Sprint 启动前置 + 遗留 TODO + 来源）
+   - 文件路径：`AGINT.wiki/Sprint9-哲学对齐检查.md`
+ - Sprint 10 复盘：DSH subagent 粒度原则 + 已知瑕疵段格式
+diff --git "a/Sprint11-\350\256\276\350\256\241\347\250\277 .md" "b/Sprint11-\350\256\276\350\256\241\347\250\277.md"
+similarity index 100%
+rename from "Sprint11-\350\256\276\350\256\241\347\250\277 .md"
+rename to "Sprint11-\350\256\276\350\256\241\347\250\277.md"
+diff --git "a/Sprint12-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint12-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 8bf257f..21c034e 100644
+--- "a/Sprint12-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint12-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -1,7 +1,7 @@
+ # Sprint 12 / `agint-event-bus` v0.7.0 — 哲学对齐检查
+ 
+ > **状态**：✅ 收口（2026-08-30，Sprint 12 收口 = P7 第一段「总线化」）
+-> **对照基准**：[Sprint 12 设计稿 §六](Sprint12-设计稿%20.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7/8/9/10/11 哲学对齐检查体例
++> **对照基准**：[Sprint 12 设计稿 §六](Sprint12-设计稿.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7/8/9/10/11 哲学对齐检查体例
+ > **实测数据**：见各章节「当前状态」表（本轮收口逐项核实）
+ 
+ 本章是 P 阶段验收 / 重大 PR 的强制章节（AGENTS.md「v0.2+ 强制」）。逐条给出实测状态 + 风险 + 是否需要行动。
+diff --git "a/Sprint12-\346\264\276\346\264\273\346\270\205\345\215\225.md" "b/Sprint12-\346\264\276\346\264\273\346\270\205\345\215\225.md"
+index 3c3bfdf..91e5588 100644
+--- "a/Sprint12-\346\264\276\346\264\273\346\270\205\345\215\225.md"
++++ "b/Sprint12-\346\264\276\346\264\273\346\270\205\345\215\225.md"
+@@ -1,6 +1,6 @@
+ # Sprint 12 / v0.7.0 — 派活清单（智进）
+ 
+-> **目的**：把 [Sprint12-设计稿](./Sprint12-设计稿%20.md) 的两块工作流拆给 subagent，每条线 owner 明确、不变量清晰、验收点可验。智进自己不写代码，只负责派活、收尾、验收、挂仪表盘。
++> **目的**：把 [Sprint12-设计稿](./Sprint12-设计稿.md) 的两块工作流拆给 subagent，每条线 owner 明确、不变量清晰、验收点可验。智进自己不写代码，只负责派活、收尾、验收、挂仪表盘。
+ > **范围**：v0.7.0「**仅仓库发版 + 文档就绪 + 总线骨架埋好**」——T1 影子期在 v0.7.0 内不属于「挂载进 prod」范围。
+ > **张力仲裁**（老板 2026-08-29 已签）：B8 顺延 Sprint 13 / 去掉 T2 时间硬约束（影子期开始即可）/ 工作流 B 5 项并行 / 仅仓库发版 / bus 命名沿用 `agint-event-bus`。
+ > **前置基线**：v0.6.5 / Sprint 11 已发（P6 收口）；216 测试 PASS；92/104 全量 3 次连跑稳定；plugin-check 8 维度全过；L0-frozen 0 命中。
+diff --git "a/Sprint12-\350\256\276\350\256\241\347\250\277 .md" "b/Sprint12-\350\256\276\350\256\241\347\250\277.md"
+similarity index 100%
+rename from "Sprint12-\350\256\276\350\256\241\347\250\277 .md"
+rename to "Sprint12-\350\256\276\350\256\241\347\250\277.md"
+diff --git "a/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 80c43c4..e0e7dfa 100644
+--- "a/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -2,7 +2,7 @@
+ > 本页镜像自备份 `~/.dsh/.backup/wiki-AGINT-20260826-091908/AGINT/sprint-7-哲学对齐检查.md`。本地运行时 wiki 已删,备份在 DSH backup 目录。
+ 
+ > **状态**：✅ 已完成（2026-08-24，子任务 #6 收官）
+-> **对照基准**：[Sprint 7 设计稿 §六](sprint-7-设计稿-2026-08.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md)
++> **对照基准**：[Sprint 7 设计稿 §六](Sprint7-设计稿.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md)
+ > **触发时机**：子任务 #6（eval 场景集 + 反事实压测）收口，硬门槛 5 条全部 PASS
+ 
+ 本章节是 P 阶段验收 / 重大 PR 的强制章节（AGENTS.md「v0.2+ 强制」）。逐条给出当前实测状态 + 风险 + 是否需要行动。
+@@ -156,7 +156,7 @@ Sprint 7 哲学对齐检查 5 条：
+ ## 来源
+ 
+ - Sprint 7 设计稿 §六：哲学对齐检查 5 条原始要求
+-  - 文件路径：`wiki/AGINT/sprint-7-设计稿-2026-08.md` 第 95-100 行
++  - 文件路径：`wiki/AGINT/Sprint7-设计稿.md` 第 95-100 行
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」
+   - 文件路径：`/home/anmul/projects/AGINT/AGENTS.md`
+ - 实测 mtime：`plugins/agint-diagnosis/`（20:21-20:46，#6 子任务 0 改动）
+diff --git "a/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index d3724f9..2314b92 100644
+--- "a/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -2,7 +2,7 @@
+ > 本页镜像自备份 `~/.dsh/.backup/wiki-AGINT-20260826-091908/AGINT/sprint-8-哲学对齐检查.md`。本地运行时 wiki 已删,备份在 DSH backup 目录。
+ 
+ > **状态**：✅ 已完成（2026-08-26，Sprint 8 #6 子任务收官）
+-> **对照基准**：[Sprint 8 设计稿 §六](sprint-8-设计稿-2026-08.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7 哲学对齐检查体例
++> **对照基准**：[Sprint 8 设计稿 §六](Sprint8-设计稿.md) + [AGENTS.md 哲学护栏](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) + Sprint 7 哲学对齐检查体例
+ > **触发时机**：Sprint 8 #6 子任务（eval 场景集 + runner + 哲学对齐章节）收口，硬门槛 7 条全部 PASS
+ > **设计阶段稿**：见同文件早期版本（2026-08-25 老板审核前，含设计阶段预期 + 待验证项）；本版为收口实测版，按 Sprint 7 体例替换 §实测数据章节 + §收口结论 + §遗留 TODO
+ 
+@@ -199,7 +199,7 @@ Sprint 8 哲学对齐检查 5 条：
+ ## 来源
+ 
+ - Sprint 8 设计稿 §六：哲学对齐检查 5 条原始要求
+-  - 文件路径：`wiki/AGINT/sprint-8-设计稿-2026-08.md` 第 271-278 行
++  - 文件路径：`wiki/AGINT/Sprint8-设计稿.md` 第 271-278 行
+ - Sprint 7 哲学对齐检查：体例参考
+   - 文件路径：`wiki/AGINT/sprint-7-哲学对齐检查.md`（实测章节 5 段 + 收口表 + 遗留 TODO + 来源段）
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」+ 工作守则红线
+diff --git a/_Footer.md b/_Footer.md
+index 4d1ef33..bc7a446 100644
+--- a/_Footer.md
++++ b/_Footer.md
+@@ -1 +1 @@
+-**AGINT** — 基于 DeepSeek Harness 的自进化智能体框架 · 美是起源与终极追求
++**AGINT** · v0.34.2 · 基于 DeepSeek Harness 的自进化智能体框架 · [主仓](https://github.com/Anmulzhao/DSH-AGINT)
+diff --git a/_Sidebar.md b/_Sidebar.md
+index 84fc53c..5f0455c 100644
+--- a/_Sidebar.md
++++ b/_Sidebar.md
+@@ -1,45 +1,33 @@
+-**AGINT 文档** ｜ [首页](./Home)
++**AGINT 文档** ｜ [首页](./Home) ｜ [文档地图](./index)
+ 
+-- **[框架]**
+-  - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
++- **框架**
++  - [概念区分](./概念区分)
+   - [设计与哲学](./设计与哲学)
+-  - [论智进之美](./agint-aesthetic-treatise)
+-  - [美之神谕层 技术方案](./agint-aesthetic-oracle)
++  - [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM)
+   - [进化哲学检查项](./进化哲学检查项)
+   - [架构](./架构)
+   - [与 dsh 的关系](./与dsh的关系)
+   - [安全边界](./安全边界)
++- **插件**
+   - [插件目录](./插件目录)
+-  - [插件规格 agint-diagnosis](./插件规格-agint-diagnosis)
+-  - [插件规格 agint-mutator](./插件规格-agint-mutator)
+-- **[指南]**
++  - [插件准入 10 维度](./插件准入-10维度)
++  - [插件规格一览](./index#插件)
++- **指南**
+   - [安装与使用](./安装与使用)
+   - [词汇表](./词汇表)
+   - [FAQ](./FAQ)
+   - [贡献指南](./贡献指南)
+-- **[概念]**
+-  - [概念区分](./概念区分)
+-- **[路线]**
++- **版本与路线**
+   - [路线图](./路线图)
+-  - [路线图 · 已完成阶段归档](./路线图-已完成)
+-  - [路线图待做清单（2026-10-03 建账 · 10-05 复核）](./AGINT-路线图待做清单-20261003)
++  - [路线图-已完成](./路线图-已完成)
+   - [变更日志](./变更日志)
+-- **[设计方案]**
+-  - [下一阶段优化路线图（修订版）](./DSH-AGINT%20下一阶段优化路线图（修订版）)
+-  - [Phase-0 验证体系形式化与补强](./Phase-0%20验证体系形式化与补强%20设计方案)
+-  - [Phase-1 Evidence-Based Evolution](./Phase-1%20Evidence-Based%20Evolution%20设计方案)
+-  - [Phase-2 Adaptive Evolution Engine](./Phase-2%20Adaptive%20Evolution%20Engine%20设计方案)
+-  - [Phase-3 Self-Improving Harness Ecosystem](./Phase-3%20Self-Improving%20Harness%20Ecosystem%20设计方案)
+-- **[运维与方法]**
+-  - [插件挂载情况](./插件挂载情况)
+-  - [挂载清单-2026-09-16](./挂载清单-2026-09-16)
++- **运维与盲区**
+   - [挂载-重启红线](./挂载-重启红线)
+-  - [文档-运维-safe-update-sop](./文档-运维-safe-update-sop)
+-  - [经验教训技能沉淀（2026-09-29 起持续更新）](./AGINT-经验教训技能沉淀-20260929)
+-- **[研究]**
+-  - [研究文档概览](./研究文档概览)
++  - [safe-update-sop](./文档-运维-safe-update-sop)
++  - [已知问题-索引](./已知问题-索引)
++  - [插件挂载情况（历史）](./插件挂载情况)
++- **归档**
++  - [归档索引](./归档-索引)
+   - [复盘档案](./复盘档案)
+-  - [复盘 Sprint8](./复盘-Sprint8)
+-- **[docs 归档]**
++  - [研究文档概览](./研究文档概览)
+   - [docs 归档](./docs-归档)
+-  - [插件规范](./插件规范-PLUGIN-SPEC)
+diff --git a/code.md b/code.md
+index c273e0a..8115e93 100644
+--- a/code.md
++++ b/code.md
+@@ -1,6 +1,6 @@
+ ## 不做的事
+ 
+-> 以下红线依据 `PHILOSOPHY.md` 黄金准则与架构修正声明（2026-08-26）制定，冲突时取前者。
++> 以下红线依据 [设计与哲学](./设计与哲学) 的黄金准则与架构修正声明（2026-08-26）制定，冲突时取前者。
+ 
+ ### 架构与集成
+ - **不 fork dsh 源码**：dsh 是上游 runtime，AGINT 仅通过 user-patch 层与 agent-preset 层注入能力。
+diff --git a/index.md b/index.md
+index 3e38b78..ab57576 100644
+--- a/index.md
++++ b/index.md
+@@ -1,53 +1,39 @@
+-# AGINT Wiki 总目录
+-> 本页镜像自备份 `~/.dsh/.backup/wiki-AGINT-20260826-091908/AGINT/index.md`。本地运行时 wiki 已删,备份在 DSH backup 目录。
++# 文档地图
+ 
+-> 本目录是 AGINT 自进化系统的**知识索引**。所有 AGINT 相关文档从此处可达，避免知识孤岛。
+-> 创建于 2026-08-21，作为 `evolve_review`-driven 治理减负的第一项（对应 Codex 外部观察"治理重量逼近临界点"——解药是"更精确的治理"，而非"更多治理"）。
++> 全站索引。入口见 [Home](./Home)。**事实与契约以主仓为准**：版本看 [VERSION](https://github.com/Anmulzhao/DSH-AGINT/blob/main/VERSION)，计数跑 `node bin/verify-manifests.mjs`。Wiki 页只做叙述与导航，标注快照版本的页面请回主仓核对。
+ 
+-## 核心概念
++## 框架
+ 
+-- [profiles-explained](profiles-explained.md) —— profile / preset / host plugin 三层关系（基础必读）
+-- [presets-comparison](presets-comparison.md) —— 三个 preset（agint / agint-blockchain / agint-investor）的工具与技能差异
+-- [skill-vs-plugin](skill-vs-plugin.md) —— Skill 和 Plugin 是两件事，不要混用
+-- [plugin-mounting-channels](plugin-mounting-channels.md) —— Plugin 挂载的双通道规则，避免 duplicate loader entry id
++| 主题 | Wiki | 主仓权威版 |
++|---|---|---|
++| 概念边界 | [概念区分](./概念区分) | — |
++| 设计哲学 | [设计与哲学](./设计与哲学) | [AGENTS.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/AGENTS.md) |
++| 自进化闭环 / D-QAF / HARM | [自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) | [docs/evolution-framework.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-framework.md) |
++| 哲学检查项 | [进化哲学检查项](./进化哲学检查项) | [docs/evolution-philosophy-checkpoints.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-philosophy-checkpoints.md) |
++| 运行时架构 | [架构](./架构) | [docs/architecture.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/architecture.md) |
++| 与 dsh 的边界 | [与 dsh 的关系](./与dsh的关系) | [docs/dsh-integration.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/dsh-integration.md) |
++| 安全边界 | [安全边界](./安全边界) | [docs/security-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/security-boundary.md) |
+ 
+-## 方法论（评分 / 决策 / 沉淀）
++## 插件
+ 
+-- [哲学护栏一级市场评分](方法论-哲学护栏一级市场评分.md) —— 3 维度 × 5 子项 × 半星粒度的标的评分方法论（skill: `agint-investor/skills/philosophy-ic-check`，首例：宇树科技）
+-- [哲学护栏·老板速查](方法论-哲学护栏-老板速查.md) —— 一页 cheat sheet，30 秒看懂评级 + 仓位 + 反差警报
+-- [智进自评与短期记忆落库](方法论-智进自评与短期记忆落库.md) —— 三步法（列维度→查硬数据→反事实）+ 落库分流规则；解决"老板问分数时如何不拍脑袋"（2026-09-04）
++- 现况：[插件目录](./插件目录)（46 个扫描目录 / 37 条挂载声明 / 30 cron）
++- 准入：[插件准入 10 维度](./插件准入-10维度) · [PLUGIN-SPEC](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/PLUGIN-SPEC.md)
++- 规格：[memory](./插件规格-agint-memory) · [wiki](./插件规格-agint-wiki) · [metrics](./插件规格-agint-metrics) · [tool-stats](./插件规格-agint-tool-stats) · [evolve](./插件规格-agint-evolve) · [mutator](./插件规格-agint-mutator) · [dream](./插件规格-agint-dream) · [diagnosis](./插件规格-agint-diagnosis) · [quality](./插件规格-agint-quality) · [quality-sandbox](./插件规格-agint-quality-sandbox) · [rules](./插件规格-agint-rules) · [cron](./插件规格-agint-cron) · [evolution-memory](./插件规格-agint-evolution-memory) · [self-model](./插件规格-agint-self-model) · [memory-provider](./插件规格-agint-memory-provider) · [executor](./插件规格-agint-executor) · [trajectory](./插件规格-agint-trajectory) · [compress-guard](./插件规格-agint-compress-guard) · [budget-prior](./插件规格-agint-budget-prior) · [update-check（已退役）](./插件规格-agint-update-check)
+ 
+-## 复盘与事故
++## 指南
+ 
+-- [Sprint-4-复盘-2026-08](Sprint-4-复盘-2026-08.md) —— Sprint-4 阶段复盘（v0.1 → v0.2 过渡）
+-- [dream-host-state-recovery](dream-host-state-recovery.md) —— host state 恢复流程（与 plugin lifecycle 配套）
++[安装与使用](./安装与使用) · [词汇表](./词汇表) · [FAQ](./FAQ) · [贡献指南](./贡献指南) · [挂载-重启红线](./挂载-重启红线) · [safe-update-sop](./文档-运维-safe-update-sop)
+ 
+-## 操作类（docs/operations/）
++## 版本与路线
+ 
+-- [safe-update-sop](../../docs/operations/safe-update-sop.md) —— 挂载 / 重启 / 回滚 SOP
+-- [dsh-restart-incident-20260821](../../docs/operations/dsh-restart-incident-20260821.md) —— 2026-08-21 重启事故复盘
+-- [codex-handshake-20260821](../../docs/operations/codex-handshake-20260821.md) —— Codex 第一次握手（含调用 SOP）
++[路线图](./路线图) · [路线图-已完成](./路线图-已完成) · [变更日志](./变更日志) · [待做清单 20261003](./AGINT-路线图待做清单-20261003)
+ 
+-## 规范与框架（docs/）
++## 已知问题
+ 
+-- [architecture](../../docs/architecture.md) —— AGINT 运行时架构
+-- [evolution-framework](../../docs/evolution-framework.md) —— D-QAF / HARM / 进化记忆层
+-- [evolution-philosophy-checkpoints](../../docs/evolution-philosophy-checkpoints.md) —— 哲学对齐检查项
+-- [security-boundary](../../docs/security-boundary.md) —— 安全边界
+-- [dsh-integration](../../docs/dsh-integration.md) —— DSH 集成边界
+-- [PLUGIN-SPEC](../../docs/plugins/PLUGIN-SPEC.md) —— 插件准入 8 维度
+-- [v0.2-install-security](../../docs/lessons/v0.2-install-security.md) —— v0.2 安装与安全教训
+-- [v0.1-install-and-load-bugfixes](../../docs/lessons/v0.1-install-and-load-bugfixes.md) —— v0.1 安装与加载 bugfix
++[已知问题-索引](./已知问题-索引) · [插件挂载情况（2026-09 历史）](./插件挂载情况) · [治理负债](./文档-运维-治理负债)
+ 
+-## 元信息
++## 研究 · 复盘 · 归档
+ 
+-- 顶层文档：本目录
+-- schema：`wiki/WIKI_SCHEMA.md`（不被 lint 视为知识条目）
+-- lint 误报已知：`presets-comparison.md` line 140 已记录 `wiki_lint` 把相对链接误判为 broken；本文档建立后 `wiki/AGINT/*` 互相引用闭环，所有 orphan 应自然消除。
++[研究文档概览](./研究文档概览) · [复盘档案](./复盘档案) · [docs 归档](./docs-归档) · [首页快照 v0.6.5](./归档-首页快照-v0.6.5) · [归档索引（设计稿 / 事故 / 其他留档）](./归档-索引)
+ 
+-## 维护约定
+-
+-- 任何新增 AGINT/ 下的 `.md`，**必须在本目录加一行**反向引用，否则会被 lint 报 orphan。
+-- wiki 间交叉引用写法约定：本目录用 markdown 标准链接形式（lint 兼容），其他 AGINT 文档保留 obsidian 双中括号风格（lint 已知误报，不阻断阅读）。
+-- 真正的 lint 修复应在 `agint-wiki/lib/index.js` 加 `.md` 后缀兜底（建议通过 `bin/agint-mount.sh edit-source` 走完整流程，下次挂载/更新插件时顺带修）。
+-- 路径扁平约定：`AGINT/<分类>-<主题>.md` 平铺在 AGINT/ 根，**分类名作为命名前缀**（如 `方法论-哲学护栏...`），不建文件系统子目录。命名空间靠前缀做。
++投研方法论（随 `agint-presets` 迁出，留档）：[哲学护栏·老板速查](./方法论-哲学护栏-老板速查) · [一级市场评分](./方法论-哲学护栏-一级市场评分) · [智进自评与短期记忆落库](./方法论-智进自评与短期记忆落库)
+diff --git a/wiki-self-check.md b/wiki-self-check.md
+deleted file mode 100644
+index 7f6cef1..0000000
+--- a/wiki-self-check.md
++++ /dev/null
+@@ -1,13 +0,0 @@
+-# Wiki 自检
+-
+-**写入时间**: 2026-05-21
+-**来源**: 老板当面测试
+-
+-## 内容
+-这是一次 wiki 功能的连通性测试，验证：
+-- `wiki_write` 能落盘
+-- `wiki_read` 能读回
+-- `wiki_list` 能列出来
+-
+-## 结论
+-如能成功读回，说明 wiki 通道完好。
+diff --git "a/\344\270\216dsh\347\232\204\345\205\263\347\263\273.md" "b/\344\270\216dsh\347\232\204\345\205\263\347\263\273.md"
+index 75268a9..d2bb619 100644
+--- "a/\344\270\216dsh\347\232\204\345\205\263\347\263\273.md"
++++ "b/\344\270\216dsh\347\232\204\345\205\263\347\263\273.md"
+@@ -2,7 +2,9 @@
+ 
+ > AGINT 怎么用 dsh、依赖了哪些 dsh 内部约定、dsh 升级时哪里会断。
+ >
+-> 安全边界、D-QAF 评估硬约束：详见 `docs/security-boundary.md` 和 `docs/evolution-framework.md`。
++> 安全边界、D-QAF 评估硬约束：详见 [docs/security-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/security-boundary.md) 和 [docs/evolution-framework.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-framework.md)。
++>
++> **本页为 v0.34.0 快照**，权威版见 [docs/dsh-integration.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/dsh-integration.md)。
+ 
+ ## 我们用了 dsh 什么
+ 
+@@ -124,7 +126,7 @@ v0.13.0 升到 0.9.2，修桌面 profile 的重启链路三条：重启复现 GU
+ |---|---|---|
+ | 沙盒执行 bwrap / Landlock / Seatbelt | dsh 选其一 | `agint-quality-sandbox` 复用 |
+ | `tools/pre-execute` waterfall 拦截 | dsh 暴露 | `agint-rules` 监听 + `agint-quality-contract` 同名规则 |
+-| 持久化域互斥 | dsh storage 域机制 | storage 域严格互斥（每个插件独占一个域，40 个插件目录）。⚠️ 注意 `agint.memory` 的域是 `agint`（无 `_memory` 后缀），`agint_memory_provider` 属另一插件 |
++| 持久化域互斥 | dsh storage 域机制 | storage 域严格互斥（每个插件独占一个域，37 个已挂载插件）。⚠️ 注意 `agint.memory` 的域是 `agint`（无 `_memory` 后缀），`agint_memory_provider` 属另一插件 |
+ | Approval prompt（人类否决权） | dsh 询问机制 | `agint-quality-contract` L0 变更触发 |
+ | `dsh_restart` 用户主动重启 | dsh 工具 | `agint-quality-policy` 变更后触发 |
+ 
+@@ -166,9 +168,9 @@ gh api "repos/deepseek-ai/deepseek-harness/commits?path=apps/cli&per_page=15" \
+ 
+ > `check-dsh-compat` 的版本判据有两层：包副本（`$DSH_HOME/.agint-deps/dsh-runtime`）与**真实宿主**（Electron `resources/app.asar`）。两层不一致 = critical；查不到宿主 = info（明说「没查」，不报「一致」）。
+ 
+-## 已知耦合点（dsh 0.2.1-rc.2 实测）
++## 已知耦合点（dsh 0.3.0-rc.3 实测）
+ 
+-> 兼容下限 `0.1.7-rc.1`，实测上限 `0.2.1-rc.2`（见仓库 `VERSION` 兼容矩阵）。
++> 兼容区间 `>=0.2.2-0 <0.4.0`（`package.json` `engines.dsh`）；实测 0.3.0-rc.3，历史实测值见 [VERSION](https://github.com/Anmulzhao/DSH-AGINT/blob/main/VERSION) 兼容矩阵。
+ 
+ - `tools/pre-execute` / `tools/post-execute` waterfall 名字
+ - `tools/result` 事件名
+diff --git "a/\345\217\230\346\233\264\346\227\245\345\277\227.md" "b/\345\217\230\346\233\264\346\227\245\345\277\227.md"
+index 8861440..b7d33b7 100644
+--- "a/\345\217\230\346\233\264\346\227\245\345\277\227.md"
++++ "b/\345\217\230\346\233\264\346\227\245\345\277\227.md"
+@@ -4,6 +4,19 @@
+ >
+ > **2026-12-14 补记**：新增 v0.33.0 / v0.34.0 两条。「本页缺 v0.29.0 / v0.30.0」的声明仍有效，明细以仓库 `VERSION` 表为准。
+ 
++> **2026-12-16 补记**：新增 v0.34.1 / v0.34.2 两条。**本页仍缺 v0.29.0 / v0.30.0**（已知），明细以仓库 [VERSION](https://github.com/Anmulzhao/DSH-AGINT/blob/main/VERSION) 为准。历史条目保留当时口径，当前值见 [插件目录](./插件目录)。
++
++## [v0.34.2] — 2026-12-16 — 部署健壮性加固（不碰插件对外行为）
++
++> **内容**：① quality 子插件 8 处 `../../node_modules/zod` 相对借位改裸 `from 'zod'`（npm 平铺拓扑下借位落空 ⇒ `ERR_MODULE_NOT_FOUND`）；② `agint-zod-bootstrap.sh` 删除 sibling / 镜像位 zod 副本，只留 bundle 依赖根作裸引解析入口；③ 4 个嵌套插件 peer zod 范围对齐 `^3.0.0 || ^4.0.0`。
++> **校验**：62/62 单测 PASS · `check-wiring` PASS · 8 个改动入口 import 冒烟全通。
++
++## [v0.34.1] — 2026-12-15 — npm 发布链收口（不碰插件对外行为）
++
++> **内容**：① 新增 `agint init` / `agint verify`（`bin/lib/agint-init.mjs`，调包内 `install/install.sh` + 注册断言）；② 修三个装不上的阻断点：`find_local_zod` 支持包根向上查找、`mklink /J` 收敛为 cmd → Junction → `ln` 三级兜底、`files` 补 `profile-patches/`；③ 新增 `publish.yml`：Release 触发 npm 发布。
++> **实测**：`npm pack` 4832 文件 / 3.88 MB · 干净目录 `npm i @agint/host` 成功 · `agint verify --profile=desktop` 六项全绿。
++> **注意**：`engines.node` 本版放宽到 `>=22.0.0`，12-16 因 `engines-node-weaker` 判据回调为 `^24.22.3 || >=26.13.1`（与宿主对齐），勿用旧值。
++
+ ---
+ 
+ ## [v0.34.0] — 2026-12-14 — 适配 dsh 0.3.0-rc.1（代码零改动）+ 工具面 135 → 110
+diff --git "a/\345\244\215\347\233\230\346\241\243\346\241\210.md" "b/\345\244\215\347\233\230\346\241\243\346\241\210.md"
+index 4cdc600..4a97256 100644
+--- "a/\345\244\215\347\233\230\346\241\243\346\241\210.md"
++++ "b/\345\244\215\347\233\230\346\241\243\346\241\210.md"
+@@ -6,5 +6,11 @@ AGINT 采纳**周复盘**作为进化闭环的一部分（周日 cron 自动跑
+ |---|---|
+ | [2026-08-22 周复盘](./复盘-2026-08-22周) | 本周指标、失效任务、断链/矛盾、规则冗余与改进提案 |
+ | [Sprint 4 复盘](./复盘-Sprint4) | Sprint 4 阶段迭代复盘 |
++| [Sprint 8 复盘](./复盘-Sprint8) | Sprint 8 阶段迭代复盘 |
++| [Sprint 10 复盘](./复盘-Sprint10) | Sprint 10 阶段迭代复盘 |
++| [Sprint 11 复盘](./复盘-Sprint11) | Sprint 11 阶段迭代复盘 |
++| [Sprint 13 复盘](./复盘-Sprint13) | Sprint 13 阶段迭代复盘 |
++| [2026-09-06 复盘](./复盘-2026-09-06) | 周复盘 |
++| [2026-09-10 Hermes 对比与三条建议因果分析](./复盘-2026-09-10-Hermes对比与三条建议因果分析) | 外部对照专项 |
+ 
+ > 复盘方法：采集 memory / wiki / cron / rules / metrics 数据快照 → 自动发现失效任务 / 断链 / 矛盾 / 规则冗余 / 指标恶化 → 写 `reviews/`。数据快照不进入版本控制（runtime 数据）。
+diff --git "a/\345\256\211\345\205\250\350\276\271\347\225\214.md" "b/\345\256\211\345\205\250\350\276\271\347\225\214.md"
+index 5b85515..d8e2793 100644
+--- "a/\345\256\211\345\205\250\350\276\271\347\225\214.md"
++++ "b/\345\256\211\345\205\250\350\276\271\347\225\214.md"
+@@ -4,7 +4,7 @@
+ >
+ > **核心原则**：所有约束**在 dsh 启动阶段即生效**，不依赖任何 plugin。`agint-rules` 与 `agint-quality-contract` 互为冗余校验。
+ >
+-> **本文是 `dsh-security-boundary.yaml` 的人类可读版本**。YAML 形式的源文件见 `install/dsh-security-boundary.yaml`（v0.3 落地）。
++> **源文件说明**：`install/dsh-security-boundary.yaml` 已不在仓库（v0.3 后并入 [docs/security-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/security-boundary.md)），**权威版以该文为准**；本页为 v0.34.0 快照。
+ 
+ ---
+ 
+diff --git "a/\345\256\211\350\243\205\344\270\216\344\275\277\347\224\250.md" "b/\345\256\211\350\243\205\344\270\216\344\275\277\347\224\250.md"
+index 5d5bebe..fa0ccc7 100644
+--- "a/\345\256\211\350\243\205\344\270\216\344\275\277\347\224\250.md"
++++ "b/\345\256\211\350\243\205\344\270\216\344\275\277\347\224\250.md"
+@@ -1,13 +1,13 @@
+ # 安装与使用
+ 
+-> 当前版本 **v0.34.0**（2026-12-14，未打 tag）。仓库发版 ≠ 已部署：一条命令 `./install/redeploy.sh` 做「铺部署位 + 核验 + 重启 + 启动后核验」（fail-closed，约 55s，exit 0 即验收证据）；只装不重启用 `--no-restart`，只核验用 `--verify-only`。v0.33.0 起重启交给 systemd 托管，脚本不再自 spawn。
++> 当前版本 **v0.34.2**（2026-12-16）。仓库发版 ≠ 已部署：一条命令 `./install/redeploy.sh` 做「铺部署位 + 核验 + 重启 + 启动后核验」（fail-closed，约 55s，exit 0 即验收证据）；只装不重启用 `--no-restart`，只核验用 `--verify-only`。v0.33.0 起重启交给 systemd 托管，脚本不再自 spawn。
+ >
+ > ⚠️ **v0.14.0 有结构变化**：三个子 preset（blockchain / investor / ops）已迁出本仓 → 单独私有仓 `agint-presets`，本仓只产出母 preset `agint`；要那三套角色须另装该仓。
+ 
+ ## 前置
+ 
+-- Node.js ≥ 20
+-- `@deepseek-ai/dsh` ≥ **0.1.7-rc.1**（实测 0.2.1-rc.2，见仓库 `VERSION` 兼容矩阵）
++- Node.js **^24.22.3 || >=26.13.1**（`package.json` `engines`；12-15 曾放宽 `>=22.0.0`，12-16 因宿主导入门槛回调，勿用旧值）
++- `@deepseek-ai/dsh` **>=0.2.2-0 <0.4.0**（`engines.dsh`；实测 0.3.0-rc.3，见 [VERSION](https://github.com/Anmulzhao/DSH-AGINT/blob/main/VERSION)）
+ - 目标 profile 已初始化：先跑一次 `dsh --profile <名>`，生成 `$DSH_HOME/profiles/<名>/package.json`
+ - **python3 必需**（patch 校验 + 无 rsync 时的文件同步）
+ - 可选：`rsync`（没有则自动回退 python3，只影响复制速度）
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-compaction-veto-gap.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-compaction-veto-gap.md"
+new file mode 100644
+index 0000000..ad74514
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-compaction-veto-gap.md"
+@@ -0,0 +1,8 @@
++# 已知问题：压缩否决权缺口
++
++> **状态**：未解 · **权威版**：[docs/known-limitations/compaction-veto-gap.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/compaction-veto-gap.md) · 摘要整理于 2026-12-16
++
++- 宿主压缩（自动 + `/compact`）**照常发生**，AGINT 没有否决权
++- B 档补偿**每次都跑**，但 2026-11-06 复核 11 条全部 `status: PASSED` / `insightsExtracted: 0`
++- 结论：检查点可恢复（raw 兜底），但别把「提不出洞察」当功能缺陷——那取决于流量
++- 别再用旧名 `pre-compact-hook-gap`：那份草案的标题本身是错的
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-curriculum-challenge-never-attempted.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-curriculum-challenge-never-attempted.md"
+new file mode 100644
+index 0000000..3e1a93d
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-curriculum-challenge-never-attempted.md"
+@@ -0,0 +1,7 @@
++# 已知问题：课程挑战从未被出队执行
++
++> **状态**：未解 · **权威版**：[docs/known-limitations/curriculum-challenge-never-attempted.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/curriculum-challenge-never-attempted.md) · 摘要整理于 2026-12-16
++
++- `agint_curriculum.challenges` 2026-11-06 为 **5 条**，按每周 +1 自然积压
++- `curriculum.challenge-verdicted` 总线**仍 0 条**：`submit()` 判定路径跑过一次（`status=passed`），但那是**带外提交**（无活跃宿主 ctx），`publishEvent` 无处可发
++- 症状/取证两节记录的是订正前观测，当前值以原文表格为准
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-completed-upstream-starved.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-completed-upstream-starved.md"
+new file mode 100644
+index 0000000..fc15fdb
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-completed-upstream-starved.md"
+@@ -0,0 +1,7 @@
++# 已知问题：diagnosis.completed 上游断供
++
++> **状态**：未解（待产品决策） · **权威版**：[docs/known-limitations/diagnosis-completed-upstream-starved.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/diagnosis-completed-upstream-starved.md) · 摘要整理于 2026-12-16
++
++- 两道守门叠加 ⇒ `diagnosis.completed` 恒 0：`failure_pattern` **5 条**，距 `COLD_START_MIN = 10` 还差 5
++- `agint_diagnosis.annotations` / `clusters` 均 **0**
++- 2026-11-06 裁定「维持现状」；是否往 `failure_pattern` 喂样本属**产品决策**，不是接线问题
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-report-loop.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-report-loop.md"
+new file mode 100644
+index 0000000..d319e3f
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-diagnosis-report-loop.md"
+@@ -0,0 +1,8 @@
++# 已知问题：诊断报告自激膨胀
++
++> **状态**：已掐断 · **权威版**：[docs/known-limitations/diagnosis-report-loop.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/diagnosis-report-loop.md) · 摘要整理于 2026-12-16
++
++- `agint_diagnosis.reports` **14 条、41 天零增长**（2026-09-26 事故后清理值）
++- 三道守门在位，`diagnosis-watchdog` cron 在跑（最近 tick 2026-11-05 11:00Z）
++- 未闭环：**「谁在调」没有直接证据**；熔断是否被咬过读不到
++- 复发时按原文「一条命令定位法」取证
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-shadow-publish-gap.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-shadow-publish-gap.md"
+new file mode 100644
+index 0000000..8fe7daf
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-shadow-publish-gap.md"
+@@ -0,0 +1,8 @@
++# 已知问题：事件总线影子发布缺口
++
++> **状态**：未解 · **权威版**：[docs/known-limitations/event-bus-shadow-publish-gap.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/event-bus-shadow-publish-gap.md) · 摘要整理于 2026-12-16
++
++- 总线 2026-11-06：**29,185 条 / 死信 0 / 主题 38**
++- `node bin/check-wiring.mjs` **当前红（exit 1）**：2 个 `NO_SUBSCRIBER` —— `input.signal.host.subagent-start`、`start`/`end` 这一对
++- §6.15 宣布清零的 4 处接线**没有回退**，但其中 2 处至今未触发
++- 总线仍是 **T1 影子期（publish-only）**：主路径直连，别按事件驱动排查主链
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-single-file-full-rewrite.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-single-file-full-rewrite.md"
+new file mode 100644
+index 0000000..82424b9
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-event-bus-single-file-full-rewrite.md"
+@@ -0,0 +1,7 @@
++# 已知问题：事件总线单文件全量重写
++
++> **状态**：未解 · **权威版**：[docs/known-limitations/event-bus-single-file-full-rewrite.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/event-bus-single-file-full-rewrite.md) · 摘要整理于 2026-12-16
++
++- 持久化表 `events` 是 single-unit 布局：**每写一条事件重写整个 27 MB 文件**
++- 当前速率 ≈ **23 GB/天**磁盘写，其中 **93.1%** 是 `agint-ov-strategy` 观测事件，与进化有关的信号只占 6.9%
++- 适用版本：`agint-event-bus` 0.9.0 / `dsh-storage-json` single-unit
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-evolution-main-chain-not-energized.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-evolution-main-chain-not-energized.md"
+new file mode 100644
+index 0000000..f82bb03
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-evolution-main-chain-not-energized.md"
+@@ -0,0 +1,7 @@
++# 已知问题：自进化主链未通电
++
++> **状态**：已解决（留档） · **权威版**：[docs/known-limitations/evolution-main-chain-not-energized.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/evolution-main-chain-not-energized.md) · 摘要整理于 2026-12-16
++
++- **2026-09-29 06:20Z 已通电**，走的是 driver 自有 commit 路径（B 方案），**不是** `mutator.commit`
++- 决定性证据：`evolution-cycle` 实跑一轮后 `M bin/plugin-check.sh` 留在仓库、`.agint-preimage/` +1 条备份、`proposals` 5 → 6
++- 保留本文只为留档：再看「主链未通电」的老结论，先核对这页
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-skills-root-rename-eperm.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-skills-root-rename-eperm.md"
+new file mode 100644
+index 0000000..3c516d4
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-skills-root-rename-eperm.md"
+@@ -0,0 +1,8 @@
++# 已知问题：skills_root 整目录 rename EPERM
++
++> **状态**：未解 · **权威版**：[docs/known-limitations/skills-root-rename-eperm.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/skills-root-rename-eperm.md) · 摘要整理于 2026-12-16
++
++- Chokidar watcher 形态下对 `skills_root` 整目录 rename 会突发 EPERM
++- 2026-11-06 复核：`$DSH_HOME/storages/` 下仍有 **3 个孤儿 `.tmp`**（含一个 239,936 B 的 `agint_memory_provider` 半截 JSON）
++- 原文 §6 的「512 KB 整数倍截断」解释**被推翻**
++- 相关代码：`plugins/agint-skill-autocreate/lib/release-manager.js`
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-token-cost-not-billing-grade.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-token-cost-not-billing-grade.md"
+new file mode 100644
+index 0000000..1b48c97
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-token-cost-not-billing-grade.md"
+@@ -0,0 +1,7 @@
++# 已知问题：token 成本非账单级
++
++> **状态**：部分解决 · **权威版**：[docs/known-limitations/token-cost-not-billing-grade.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/known-limitations/token-cost-not-billing-grade.md) · 摘要整理于 2026-12-16
++
++- `deltaTokens` 是压力差估计，**不做 billing 级计费**，也不改
++- 2026-12-13 起并列一条精确路径：`agint_turn_usage.jsonl` 的 `source: "session-events"`（`agint-tool-stats` 0.4.0），下游 `resourceWindow().turnTokens` 优先用它
++- 采信边界与误差项见 [docs/capability-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/capability-boundary.md) §4 F3 / §5 D2
+diff --git "a/\345\267\262\347\237\245\351\227\256\351\242\230-\347\264\242\345\274\225.md" "b/\345\267\262\347\237\245\351\227\256\351\242\230-\347\264\242\345\274\225.md"
+new file mode 100644
+index 0000000..d623f91
+--- /dev/null
++++ "b/\345\267\262\347\237\245\351\227\256\351\242\230-\347\264\242\345\274\225.md"
+@@ -0,0 +1,18 @@
++# 已知问题（自曝盲区）
++
++> 9 条已知未解或部分解的缺陷，**不是待办承诺**。每条给状态 + 一行结论 + 主仓原文。本页 2026-12-16 整理，原文最近复核 2026-11-06 / 12-13。
++> 相关主线：[自进化宪法 D-QAF 与 HARM](./自进化宪法-D-QAF与HARM) · [路线图](./路线图)
++
++| # | 问题 | 状态 | 一句话 |
++|---|---|---|---|
++| 1 | [压缩否决权缺口](./已知问题-compaction-veto-gap) | 未解 | 宿主压缩照常发生；B 档补偿 11 次全 PASSED，`insightsExtracted` 全为 0 |
++| 2 | [课程挑战从未被出队执行](./已知问题-curriculum-challenge-never-attempted) | 未解 | `challenges` 5 条、每周 +1；总线 0 条（带外提交无宿主 ctx） |
++| 3 | [`diagnosis.completed` 上游断供](./已知问题-diagnosis-completed-upstream-starved) | 未解（待产品决策） | `failure_pattern` 5 / 门槛 10；`annotations`、`clusters` 均 0 |
++| 4 | [诊断报告自激膨胀](./已知问题-diagnosis-report-loop) | 已掐断 | `reports` 14 条 41 天零增长；三道守门在位，调用方未取证 |
++| 5 | [事件总线影子发布缺口](./已知问题-event-bus-shadow-publish-gap) | 未解 | 总线 29,185 条 / 死信 0 / 主题 38；`check-wiring` 红（2 个 `NO_SUBSCRIBER`） |
++| 6 | [事件总线单文件全量重写](./已知问题-event-bus-single-file-full-rewrite) | 未解 | 每写一条重写 27 MB，约 23 GB/天，93.1% 是观测噪声 |
++| 7 | [自进化主链未通电](./已知问题-evolution-main-chain-not-energized) | 已解决（留档） | 2026-09-29 通电，走 driver 自有 commit 路径，非 `mutator.commit` |
++| 8 | [skills_root 重命名 EPERM](./已知问题-skills-root-rename-eperm) | 未解 | 孤儿 `.tmp` 复发；「512 KB 整数倍截断」结论被推翻 |
++| 9 | [token 成本非账单级](./已知问题-token-cost-not-billing-grade) | 部分解决 | 12-13 新增 `session-events` 精确路径；`deltaTokens` 不改 |
++
++> 判据：主仓 `docs/known-limitations/` 为准；本处只做摘要，细节与取证表在原文。
+diff --git "a/\345\275\222\346\241\243-\347\264\242\345\274\225.md" "b/\345\275\222\346\241\243-\347\264\242\345\274\225.md"
+new file mode 100644
+index 0000000..49b68bd
+--- /dev/null
++++ "b/\345\275\222\346\241\243-\347\264\242\345\274\225.md"
+@@ -0,0 +1,29 @@
++# 归档索引
++
++> 历史留档的入口。**内容为当时时点，不代表当前实现**；现状看 [插件目录](./插件目录) / [路线图](./路线图) / [文档地图](./index)。
++
++## 设计稿 · Sprint
++
++[Sprint 7](./Sprint7-设计稿) · [Sprint 8](./Sprint8-设计稿) · [Sprint 9](./Sprint9-设计稿) · [Sprint 10](./Sprint10-设计稿) · [Sprint 11](./Sprint11-设计稿) · [Sprint 12](./Sprint12-设计稿) · [Sprint 13](./Sprint13设计稿) · [Sprint 14](./Sprint14-设计稿) · [Sprint 15](./Sprint15-设计稿) · [Sprint 16](./Sprint16-设计稿)
++
++哲学对齐检查：[Sprint 7](./Sprint7-哲学对齐检查) · [Sprint 8](./Sprint8-哲学对齐检查) · [Sprint 9](./Sprint9-哲学对齐检查) · [Sprint 11](./Sprint11-哲学对齐检查) · [Sprint 12](./Sprint12-哲学对齐检查) · [Sprint 12 派活清单](./Sprint12-派活清单)
++
++## 设计稿 · Phase 与 P 系列
++
++[Phase-0 验证体系](./Phase-0%20验证体系形式化与补强%20设计方案) · [Phase-1 Evidence-Based Evolution](./Phase-1%20Evidence-Based%20Evolution%20设计方案) · [Phase-2 Adaptive Evolution Engine](./Phase-2%20Adaptive%20Evolution%20Engine%20设计方案) · [Phase-3 Self-Improving Harness](./Phase-3%20Self-Improving%20Harness%20Ecosystem%20设计方案) · [下一阶段优化路线图（修订版）](./DSH-AGINT%20下一阶段优化路线图（修订版）) · [T2-切边清单](./T2-切边清单)
++
++[P0-1 技能自动创建](./设计-P0-1-技能自动创建机制) · [P0-2 技能策展人](./设计-P0-2-技能策展人机制) · [P1-1 可插拔记忆 Provider](./设计-P1-1-可插拔记忆Provider架构) · [P2-1 进化轨迹](./设计-P2-1-进化轨迹记录) · [P2-2 技能使用统计](./设计-P2-2-技能使用统计与学习图谱) · [P2-3 子代理编排](./设计-P2-3-进化任务子代理编排增强) · [P3-1 记忆压缩检查点](./设计-P3-1-记忆压缩检查点机制) · [Hermes 对照评审](./评审-Hermes对照-P2-1-P2-2-P2-3-P3-1)
++
++agint-dream 与技能链路：[升级三方向（设计）](./设计-agint-dream升级三方向) · [升级三方向（计划）](./计划-agint-dream升级三方向) · [P2 选型论证](./设计-agint-dream-P2选型论证) · [DSH subagent 验证](./设计-agint-dream-DSH-subagent验证) · [skill 提议链路](./设计-skill-提议链路)
++
++## 事故与专项
++
++[2026-09-17 汇聚误删研究项目](./事故报告-2026-09-17-汇聚误删研究项目) · [2026-09-21 preset 挂载失败](./事故报告-2026-09-21-preset挂载失败) · [重启无法恢复会话](./agint-restart-cannot-resume-session) · [诊断报告 2026-09-03](./diagnosis-report-2026-09-03) · [evolve 提案台时间戳丢失 20261027](./已知问题-agint-evolve提案台时间戳丢失-20261027)
++
++## 美学线
++
++[论智进之美](./agint-aesthetic-treatise) · [美之神谕层](./agint-aesthetic-oracle) · [§8.1 补丁](./agint-aesthetic-oracle-§8.1-补丁-2026-09-27) · [评审报告](./agint-aesthetic-oracle-评审报告-2026-09-27)
++
++## 其他留档
++
++[身份边界：智进不是业务 agent](./身份边界-智进不是业务agent) · [subagent 派活原则](./subagent派活原则) · [参考 openclaw dreaming 实现](./参考-openclaw-dreaming实现) · [GitHub 发布与网络路径](./GitHub-发布与网络路径) · [不做的事（红线）](./code) · [教训 v0.7.1 sync-snapshot](./文档-教训-v0.7.1-sync-snapshot) · [v0.7.1 sync-snapshot 记录](./v0.7.1-sync-snapshot-2026-09-04) · [Batch2 调研方案](./Batch2-调研方案-2026-09-04) · [经验教训技能沉淀 20260929](./AGINT-经验教训技能沉淀-20260929) · [下一步排序 2026-09-09](./计划-2026-09-09-下一步排序)
+diff --git "a/AGINT\342\200\220\346\231\272\350\277\233.md" "b/\345\275\222\346\241\243-\351\246\226\351\241\265\345\277\253\347\205\247-v0.6.5.md"
+similarity index 98%
+rename from "AGINT\342\200\220\346\231\272\350\277\233.md"
+rename to "\345\275\222\346\241\243-\351\246\226\351\241\265\345\277\253\347\205\247-v0.6.5.md"
+index 5f32e29..a8e1e93 100644
+--- "a/AGINT\342\200\220\346\231\272\350\277\233.md"
++++ "b/\345\275\222\346\241\243-\351\246\226\351\241\265\345\277\253\347\205\247-v0.6.5.md"
+@@ -1,4 +1,4 @@
+-# AGINT-智进
++# AGINT-智进（2026-09 首页快照）
+ 
+ > 基于 DeepSeek Harness (dsh) 的**自进化智能体框架**。
+ 
+@@ -8,7 +8,7 @@ AGINT = **AGI INTelligence**。把 dsh 当作 runtime，在它之上构建一套
+ 
+ > ⚠️ **本页是 2026-09 Sprint 11 时点的历史快照，不代表当前版本。** 当前实况见 [Home](./Home) 与 [路线图](./路线图)。
+ 
+-**当前状态**：**v0.6.5 / Sprint 11 已发 = P6 整体收口**（`agint-mount` 动态挂载编排 + L0 隔离 6/6 + 8 e2e 全 PASS + 92/104 全量基线 3 次连跑稳定 —— ⚠️ 此为 **2026-08-28 时点快照**，当时准确；**当前权威值为 driver 口径 123（118 PASS / 5 FAIL，2026-10-02 实测）**，演变见 `docs/eval/scenario-inventory.md`）。⚠️ **本仓库当前版本为 v0.13.0**（见 [首页](./Home)），本页正文停在 v0.6.5 时点、仅作历史留痕，**不要据本页判断现状**。[路线图](./路线图) ｜ [Sprint11-哲学对齐检查](./Sprint11-哲学对齐检查) ｜ [Sprint11-设计稿](./Sprint11-设计稿%20)
++**当前状态**：**v0.6.5 / Sprint 11 已发 = P6 整体收口**（`agint-mount` 动态挂载编排 + L0 隔离 6/6 + 8 e2e 全 PASS + 92/104 全量基线 3 次连跑稳定 —— ⚠️ 此为 **2026-08-28 时点快照**，当时准确；**当前权威值为 driver 口径 123（118 PASS / 5 FAIL，2026-10-02 实测）**，演变见 `docs/eval/scenario-inventory.md`）。⚠️ **本仓库当前版本为 v0.13.0**（见 [首页](./Home)），本页正文停在 v0.6.5 时点、仅作历史留痕，**不要据本页判断现状**。[路线图](./路线图) ｜ [Sprint11-哲学对齐检查](./Sprint11-哲学对齐检查) ｜ [Sprint11-设计稿](./Sprint11-设计稿)
+ 
+ > 🧭 **为什么公开这些？** 这个 Wiki 不只是「文档站」。AGINT 的进化，不在于只公开**结论**，而在于公开**我们怎么走到的**——研究过程、设计取舍、复盘教训。把研究过程摊开，让它能被外部审视、被质疑、被迭代，**这本身就是一种自进化**：持续接受外部反馈，持续改进自身。所以这里既收录框架本体，也收录研究文档与复盘档案。
+ 
+diff --git "a/\346\217\222\344\273\266\345\207\206\345\205\245-10\347\273\264\345\272\246.md" "b/\346\217\222\344\273\266\345\207\206\345\205\245-10\347\273\264\345\272\246.md"
+index 08bf91c..7c4d0a3 100644
+--- "a/\346\217\222\344\273\266\345\207\206\345\205\245-10\347\273\264\345\272\246.md"
++++ "b/\346\217\222\344\273\266\345\207\206\345\205\245-10\347\273\264\345\272\246.md"
+@@ -1,5 +1,7 @@
+ # 插件准入 10 维度（2026-08-21 复盘新增；2026-09-10 升级）
+ 
++> **口径统一（2026-12-16）**：准入 = **8 个硬性维度 + 3 个附加**（5.5 跨平台 fixture / 9 runtime-contract / 10 文档-代码一致性）。仓库 `PLUGIN-SPEC` 的「8 维度」指前 8 项，`bin/plugin-check.sh` 扫 9 类；标题的「10」为旧称（8+2），与其他页面的「8 维度」不矛盾。
++
+ > 本段从 `AGENTS.md` 搬出（2026-09-17 精简）。日常会话不再常驻本段；新建/修改 agint-* 插件挂到 `cordis.patch.yml` 前调用 `plugin-preflight` skill + 加载本段。
+ 
+ 挂载到 `cordis.patch.yml` 的任何 `agint-*` 插件必须满足 **PLUGIN-SPEC 10 维度**（8 基础 + 2 soft warning）：
+@@ -36,8 +38,8 @@ bin/plugin-check.sh <plugin-dir>   # lint 模式不阻断，缺啥列啥
+ 
+ ## 挂载路径红线（独立于 10 维度）
+ 
+-**仓库 ≠ host 加载点**：仓库 `D:\DSH\project源码\DSH-AGINT\plugins/agint-*/` 是源码母版，host 实际加载的是 `$DSH_HOME/profiles/web/plugins/agint-*/lib/index.js`（本机即 `C:\Users\Administrator\.dsh\profiles\web/plugins/...`）。
++**仓库 ≠ host 加载点**：仓库 `plugins/agint-*/` 是源码母版，host 实际加载的是 `$DSH_HOME/profiles/<profile>/plugins/agint-*/lib/index.js`。
+ 
+ 改 plugin 源码后必须 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash` 核对，否则仓库改完 host 不生效。
+ 
+-**cordis.patch.yml 注释「The plugins themselves live at D:\DSH\project\DSH-AGINT\plugins\agint-*」是误导** —— host 端有独立副本；同步跨 workspace 边界写需 `sandbox_permissions: danger-full-access`。
++**勿把仓库路径当加载路径** —— host 端有独立副本；同步跨 workspace 边界写需 `sandbox_permissions: danger-full-access`。
+diff --git "a/\346\217\222\344\273\266\346\214\202\350\275\275\346\203\205\345\206\265.md" "b/\346\217\222\344\273\266\346\214\202\350\275\275\346\203\205\345\206\265.md"
+index 038afdf..9ff82bb 100644
+--- "a/\346\217\222\344\273\266\346\214\202\350\275\275\346\203\205\345\206\265.md"
++++ "b/\346\217\222\344\273\266\346\214\202\350\275\275\346\203\205\345\206\265.md"
+@@ -1,6 +1,6 @@
+ # 插件挂载情况（v0.7.1 / 2026-09-04 历史快照）
+ 
+-> ⚠️ **本页已过期，只作历史留痕，不要据本页判断现状。** 本页写于 2026-09-04 静默维护期起点，当时生产跑 v0.5.1、17 / 23 已装载。**此后 v0.7.2 起全部插件已挂载**；当前（v0.13.0，2026-10-24）实际为 **40 个顶层插件目录 / `cordis.patch.yml` 36 条挂载声明 → 已挂载 36**（扫描 43 个目录含 3 个嵌套 · 未挂载 7 · ERROR 0 / WARN 0）。
++> ⚠️ **本页已过期，只作历史留痕，不要据本页判断现状。** 本页写于 2026-09-04 静默维护期起点，当时生产跑 v0.5.1、17 / 23 已装载。**此后 v0.7.2 起全部插件已挂载**；截至该页最后更新（v0.13.0，2026-10-24）为 **40 个顶层插件目录 / `cordis.patch.yml` 36 条挂载声明 → 已挂载 36**（扫描 43 个目录含 3 个嵌套 · 未挂载 7 · ERROR 0 / WARN 0）。
+ >
+ > 现状请看 [插件目录](./插件目录)；唯一权威判据是 `node bin/verify-manifests.mjs` 的实测输出。
+ 
+@@ -125,7 +125,7 @@
+ 
+ ## 静默维护期重点
+ 
+-详见 [[0.7.1-静默维护期]]（DSH wiki 内）+ 仓内 `docs/lessons/v0.4-wiki-windows-path-escape.md`（同期出的两份教训之一）。
++详见 0.7.1 静默维护期（原 wiki 页已归档）+ 仓内 [v0.4 教训](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/lessons/v0.4-wiki-windows-path-escape.md)（同期出的两份教训之一）。
+ 
+ 期间**不主动**：
+ 
+@@ -168,8 +168,8 @@
+ - [[概念-插件挂载通道]] —— bundle vs manual 两条通道
+ - [[变更日志]] —— 完整发版历史
+ - [[文档-运维-safe-update-sop]] —— 安全更新 SOP
+-- [[文档-教训-v0.3]]（`docs/lessons/v0.3-tools-waterfall-bugfix.md`）—— profile 级爆炸半径案例
+-- [[文档-教训-v0.4]]（`docs/lessons/v0.4-wiki-windows-path-escape.md`）—— 跨平台 path-escape 案例
++- [教训 v0.3](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/lessons/v0.3-tools-waterfall-bugfix.md) —— profile 级爆炸半径案例
++- [教训 v0.4](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/lessons/v0.4-wiki-windows-path-escape.md) —— 跨平台 path-escape 案例
+ 
+ ---
+ 
+diff --git "a/\346\217\222\344\273\266\347\233\256\345\275\225.md" "b/\346\217\222\344\273\266\347\233\256\345\275\225.md"
+index 3bbca5e..1870d82 100644
+--- "a/\346\217\222\344\273\266\347\233\256\345\275\225.md"
++++ "b/\346\217\222\344\273\266\347\233\256\345\275\225.md"
+@@ -1,6 +1,6 @@
+-# 插件目录（2026-12-14 复核：46 个扫描目录 / 37 条挂载声明 / 30 cron job）
++# 插件目录（2026-12-16 复核：46 个扫描目录 / 37 条挂载声明 / 30 cron job）
+ 
+-> **当前实况（2026-12-14，`node bin/verify-manifests.mjs` 实测）**：「扫描 46 个插件目录（manifest 42 / package 44）· 挂载判据：cordis.patch.yml 37 条声明 → 37 个插件目录 · 已挂载 37 / 未挂载 9 · 其中嵌套 3」。**ERROR 0 · WARN 0**。
++> **当前实况（2026-12-16 复跑 `node bin/verify-manifests.mjs`，输出与 12-14 一致）**：「扫描 46 个插件目录（manifest 42 / package 44）· 挂载判据：cordis.patch.yml 37 条声明 → 37 个插件目录 · 已挂载 37 / 未挂载 9 · 其中嵌套 3」。**ERROR 0 · WARN 0**。
+ > 配套计数：**25 条 preset 工具行 · 1 套 preset（母 `agint`）· 13 个 skills · 30 个 cron job**（`plugins/agint-cron/lib/jobs.js` 的 `defaultJobs`）。模型可见工具面 **110 条**（2026-12-13 摘除 25 条零调用后，定义体积 170,969 B → 153,077 B）。
+ > 2026-12-11 撤除 4 个插件：`agint-shutdown-trace` / `agint-verify-tools` / `agint-search-tools` / `agint-restart`。依据是宿主已有可比实现、该层只是纯转发或缺口已闭关。下表对应行标 ⛔，源码见 git 历史 v0.32.0。
+ >
+@@ -8,7 +8,7 @@
+ >
+ > **2026-10-26 计数订正**：扫描目录 43 → **44**（查 H 扫描盲区修好后，顶层空壳目录 `agint-quality-contract` 也被认成插件根）；preset **4 套 → 1 套**（三个子 preset 迁出本仓，见 [变更日志](./变更日志) v0.14.0）。
+ >
+-> **权威判据 = `node bin/verify-manifests.mjs` 的实测输出**（2026-10-26 历史值）：
++> **2026-10-26 历史判据（勿当现状）**：
+ > ```
+ > 扫描 44 个插件目录（含 3 个嵌套；manifest 39 / package 42）
+ > 挂载判据：cordis.patch.yml 36 条声明 → 已挂载 36 / 未挂载 8 · 其中嵌套 3
+@@ -112,7 +112,7 @@ AGINT 的所有能力都通过 **dsh bundle 层**（v0.8.2 起；此前是把 `p
+ 
+ | 域 | 仓库发版 | 生产装载 | 说明 |
+ |---|---|---|---|
+-| 全部插件 | ✅ v0.34.0 | **37 / 37**（2026-12-14 `verify-manifests` 实测） | 统一经 dsh bundle `@agint/host` 挂载（v0.8.2 起）。**37 条 patch 声明全部有对应插件目录**；未挂载 9 个 = 容器 / 空壳 / 纯工具插件 / 纯函数库 / 嵌套单元 |
++| 全部插件 | ✅ v0.34.2 | **37 / 37**（2026-12-14 `verify-manifests` 实测） | 统一经 dsh bundle `@agint/host` 挂载（v0.8.2 起）。**37 条 patch 声明全部有对应插件目录**；未挂载 9 个 = 容器 / 空壳 / 纯工具插件 / 纯函数库 / 嵌套单元 |
+ | **总计** | **37**（patch 声明口径，唯一权威） | **37 / 37** | 另有 **25 条 preset 工具行 / 1 套 preset（母 `agint`）/ 13 个 skills / 30 个 cron job**；扫描含 3 个嵌套共 46 个目录 |
+ 
+ > ⚠️ 上表在 v0.8.2 之前是「17 / 23，7 个未挂载」。那批插件现已全部就位。
+@@ -133,11 +133,11 @@ AGINT 的所有能力都通过 **dsh bundle 层**（v0.8.2 起；此前是把 `p
+ 8. **Changelog** — 破坏性变更写 `CHANGELOG.md`
+ 9. **runtime-contract** — waterfall 事件监听器必须调 `next()` 并返回决策
+ 
+-规范见仓库 `docs/plugins/PLUGIN-SPEC.md`。配套 5 步工作流：[[presets/agint/skills/plugin-preflight/SKILL.md]]。
++规范见仓库 `docs/plugins/PLUGIN-SPEC.md`。配套 5 步工作流：[plugin-preflight/SKILL.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/presets/agint/skills/plugin-preflight/SKILL.md)。
+ 
+ ## 相关
+ 
+ - [[插件挂载情况]] —— 仓库 vs prod 装载权威索引（含未挂载插件的前置条件）
+ - [[概念-插件挂载通道]] —— bundle vs manual 两条通道
+ - [[变更日志]] —— 已更新到 **v0.34.0**
+-- [[文档-教训-v0.4]]（`docs/lessons/v0.4-wiki-windows-path-escape.md`）—— dim 5.5 来源
++- [教训 v0.4](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/lessons/v0.4-wiki-windows-path-escape.md) —— dim 5.5 来源
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-budget-prior.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-budget-prior.md"
+new file mode 100644
+index 0000000..7575245
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-budget-prior.md"
+@@ -0,0 +1,8 @@
++# 插件规格 agint-budget-prior — 预算先验（测试时计算分配）
++
++> **状态**：已挂载 · **权威版**：[docs/plugins/agint-budget-prior.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-budget-prior.md) · 源码 `plugins/agint-budget-prior/` · 摘要整理于 2026-12-16
++
++- 层归属 E（进化层）：把「这类任务过去花了多少」沉淀为先验，下一轮同类请求按先验选档位
++- 消费宿主原语（`session/event`、`agent/pre-step`、`agent.model.select()`），不自读会话日志、不自建 token 计量
++- `mode: observe` 只写审计不改模型；属观察面 + 代价策略，不是进化闭环的因果节点
++- 裁决记录见 [docs/capability-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/capability-boundary.md) §2
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-compress-guard.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-compress-guard.md"
+new file mode 100644
+index 0000000..e417f2c
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-compress-guard.md"
+@@ -0,0 +1,7 @@
++# 插件规格 agint-compress-guard — 记忆压缩检查点守卫（P3-1）
++
++> **状态**：已挂载 · **权威版**：[docs/plugins/agint-compress-guard.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-compress-guard.md) · 源码 `plugins/agint-compress-guard/` · 摘要整理于 2026-12-16
++
++- M4 验收口径：**有压缩发生**时 100% 有可恢复检查点（raw 或 `shadowedSeqs`），raw 写失败则压缩中止
++- 接线梯子：B 档（`session/event` 过滤 `compaction/*`，事后精确补偿）为主战场，C 档兜底；A 档已移出
++- 不含「洞察产出量」——见 [已知问题：压缩否决权缺口](./已知问题-compaction-veto-gap)
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-cron.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-cron.md"
+index 1c4ed87..11ca9a4 100644
+--- "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-cron.md"
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-cron.md"
+@@ -76,4 +76,4 @@ cron_run_now --id wiki-lint
+ - **权限**：读 `DSH_HOME`、读 `plugins/`；无网络；不 spawn 子进程
+ - **挂载顺序**：mountOrder 20
+ 
+-完整准入规范见 [`docs/plugins/PLUGIN-SPEC.md`](../docs/plugins/PLUGIN-SPEC.md)。
++完整准入规范见 [docs/plugins/PLUGIN-SPEC.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/PLUGIN-SPEC.md)。
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-executor.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-executor.md"
+new file mode 100644
+index 0000000..36b23d1
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-executor.md"
+@@ -0,0 +1,8 @@
++# 插件规格 agint-executor — 批准即执行的调度与守护
++
++> **状态**：已挂载 · **权威版**：[docs/plugins/agint-executor.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-executor.md) · 源码 `plugins/agint-executor/` · 摘要整理于 2026-12-16
++
++- 提供 `agint.executor` Service：轮询 `agint_evolve.execution`，按到期 claim，调 `agint.evolutionDriver.runForProposal`
++- 七道闸：存在 → approved → 可自动执行 → 无 blocker → 驱动可用 → 本周额度 → 尝试次数；成功同刻标 `applied`，失败留因有限重试
++- `weeklyCommitCap: 3` 到顶顺延下周起点；`AGINT_EXECUTOR=off` 停摆；确定性失败（`not-actionable`）不重试
++- 必须 `inject: ['timer']`
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-memory-provider.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-memory-provider.md"
+new file mode 100644
+index 0000000..546dc4b
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-memory-provider.md"
+@@ -0,0 +1,7 @@
++# 插件规格 agint-memory-provider — 可插拔记忆 Provider
++
++> **状态**：已挂载 · **权威版**：[docs/plugins/agint-memory-provider.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-memory-provider.md) · 源码 `plugins/agint-memory-provider/` · 摘要整理于 2026-12-16
++
++- 提供 `agint.memoryProvider` Service：把「记忆怎么存」从内核剥离，内置 `builtin` 恒可用
++- 外部 provider（Honcho / Hindsight / Mem0 / Zep）可激活并自动降级；示例见 `plugins/agint-memory-provider/examples/file-provider.js`
++- 扩压缩检查点、召回指示器、进化记忆接口；**不**做存储后端本身，不改 `agint-memory` 行为
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-trajectory.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-trajectory.md"
+new file mode 100644
+index 0000000..1f25da0
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-trajectory.md"
+@@ -0,0 +1,8 @@
++# 插件规格 agint-trajectory — 进化轨迹记录（训练数据层）
++
++> **状态**：已挂载 · **权威版**：[docs/plugins/agint-trajectory.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-trajectory.md) · 源码 `plugins/agint-trajectory/` · 摘要整理于 2026-12-16
++
++- 提供 `agint.trajectory` Service，独占域 `agint_trajectory`（schemaVersion 1）
++- 把 task / dream / eval / evolution / subagent 五类执行记为结构化轨迹，成功失败分离，支持 ShareGPT / JSONL 导出
++- 治理：采样 / 脱敏 / 截断 / 预算 / prune / 熔断；订阅 6 个事件、发布 3 个
++- **不**做微调训练、回放引擎，不替代 evolution-memory，不进在线决策
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-update-check.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-update-check.md"
+new file mode 100644
+index 0000000..74ab3f9
+--- /dev/null
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-update-check.md"
+@@ -0,0 +1,7 @@
++# 插件规格 agint-update-check — 更新检查（**已退役**）
++
++> **状态**：已退役（2026-11-18） · **权威版**：[docs/plugins/agint-update-check.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/plugins/agint-update-check.md) · 源码 `plugins/agint-update-check/` · 摘要整理于 2026-12-16
++
++- 老板拍板「不要了」：host patch 已撤挂（`cordis.patch.yml` 内 REMOVED 注释），目录与代码保留作历史参考
++- 退役前职责：比较本地 HEAD 与远端 main，落后则询问是否更新 + `install/install.sh` 部署（写操作 ASK-gated）
++- 与 `agint-upstream-watch` 分工不同：本插件盯 **AGINT 仓库**，upstream-watch 盯 **dsh 宿主发行**
+diff --git "a/\346\246\202\345\277\265-preset\345\257\271\346\257\224.md" "b/\346\246\202\345\277\265-preset\345\257\271\346\257\224.md"
+index 29b5f44..17fdf17 100644
+--- "a/\346\246\202\345\277\265-preset\345\257\271\346\257\224.md"
++++ "b/\346\246\202\345\277\265-preset\345\257\271\346\257\224.md"
+@@ -2,6 +2,8 @@
+ 
+ > 2026-08-21 更新：`agint-coder` 已重命名为 `agint-blockchain`（智进·区块链），定位从"通用编码工程师"改为"区块链/Web3 领域工程师 + 领域知识专家"，原通用编码路由合并回母 preset。本篇基于新 preset 重写。
+ > 结论先行：三个 preset 的 model-facing 工具几乎完全相同，差异主要在 **persona + 路由**，不是工具分片。
++>
++> **状态（2026-12-16）**：三子 preset（blockchain / investor / ops）已于 2026-10-26 迁出本仓，改由私有仓 `agint-presets` 交付；本仓只产出母 preset `agint`。本页保留作对比资料。
+ 
+ ## TL;DR
+ 
+@@ -135,7 +137,7 @@ agint-blockchain 与母 preset 的工具集**完全相同**，唯一差别：
+ 
+ ## 关联阅读
+ 
+-- [[profiles-explained]]（profile 是什么）
++- [概念-profiles说明](./概念-profiles说明)（profile 是什么）
+ 
+ > **lint 已知误报**：`wiki_lint` 把这个相对链接误判为 broken（输出 `AGINT/AGINT/profiles-explained`），但 `wiki_search profiles` 和 `wiki_read AGINT/profiles-explained.md` 都能命中。链接实际工作正常。
+ >
+diff --git "a/\346\246\202\345\277\265-skill\344\270\216plugin.md" "b/\346\246\202\345\277\265-skill\344\270\216plugin.md"
+index f95d62a..96df441 100644
+--- "a/\346\246\202\345\277\265-skill\344\270\216plugin.md"
++++ "b/\346\246\202\345\277\265-skill\344\270\216plugin.md"
+@@ -1,4 +1,4 @@
+-# Skill vs Cordis Plugin 对照表
++# Skill 与 Cordis Plugin 对照表
+ 
+ > 一份关于 DSH 两个核心扩展机制的对比说明，留档用。
+ > 写入时间：2026-08-19。
+@@ -39,7 +39,7 @@
+ - 换 preset → 影响 Skill 集合和 persona，不影响 host plugin
+ - 换 profile → 影响 host plugin 集合（host 服务），所有 preset 共享
+ 
+-具体见 [[profiles-explained]] 和 [[presets-comparison]]。
++具体见 [概念-profiles说明](./概念-profiles说明) 和 [概念-preset对比](./概念-preset对比)。
+ 
+ ### 3. 名字带 "plugin" 的也可能是 Skill
+ 
+@@ -59,14 +59,14 @@
+ 
+ ## 关联阅读
+ 
+-- [[profiles-explained]]（profile / preset / host plugin 的分层关系）
+-- [[presets-comparison]]（三个 preset 的工具/技能差异）
+-- [[plugin-mounting-channels]]（Plugin 挂载的双通道规则，避免 duplicate loader entry id）
+-- [[dream-host-state-recovery]]（host state 恢复流程，与 plugin lifecycle 配套）
++- [概念-profiles说明](./概念-profiles说明)（profile / preset / host plugin 的分层关系）
++- [概念-preset对比](./概念-preset对比)（preset 工具/技能差异；三子 preset 已迁出本仓）
++- [概念-插件挂载通道](./概念-插件挂载通道)（双通道规则，避免 duplicate loader entry id）
++- [dream-host-state-recovery](./dream-host-state-recovery)（host state 恢复流程）
+ 
+ ---
+ 
+ ## 来源
+ 
+ - 实测安装位置：`~/.dsh/.agent-presets/agint/skills/` 与 `~/.dsh/profiles/web/plugins/`
+-- 加载机制描述：cordis composition 加载顺序（见 [[profiles-explained]] 中的"加载顺序"章节）
++- 加载机制描述：cordis composition 加载顺序（见 [概念-profiles说明](./概念-profiles说明) 中的"加载顺序"章节）
+diff --git "a/\346\246\202\345\277\265-\346\217\222\344\273\266\346\214\202\350\275\275\351\200\232\351\201\223.md" "b/\346\246\202\345\277\265-\346\217\222\344\273\266\346\214\202\350\275\275\351\200\232\351\201\223.md"
+index a417dbd..c67405c 100644
+--- "a/\346\246\202\345\277\265-\346\217\222\344\273\266\346\214\202\350\275\275\351\200\232\351\201\223.md"
++++ "b/\346\246\202\345\277\265-\346\217\222\344\273\266\346\214\202\350\275\275\351\200\232\351\201\223.md"
+@@ -1,4 +1,4 @@
+-# Plugin Mounting Channels: Bundle vs Manual
++# 插件挂载通道：Bundle 与手工两条路
+ 
+ > Cordis Plugin 的"挂载"分两条互斥的通道。混用就会爆 `duplicate loader entry id`。
+ > 写入时间:2026-08-19。来自 `dsh web` 一次 `duplicate loader entry id: better-sidebar` 的实战。
+@@ -117,8 +117,8 @@ echo "exit=$?"
+ 
+ ## 关联阅读
+ 
+-- [[skill-vs-plugin]] —— Skill 和 Plugin 是两件事,这个 doc 是其中"Plugin 加载机制"的延伸
+-- [[profiles-explained]] —— bundle / cordis.patch.yml / --patch overlay 的分层
++- [概念-skill与plugin](./概念-skill与plugin) —— Skill 和 Plugin 是两件事,这个 doc 是其中"Plugin 加载机制"的延伸
++- [概念-profiles说明](./概念-profiles说明) —— bundle / cordis.patch.yml / --patch overlay 的分层
+ 
+ ---
+ 
+diff --git "a/\350\207\252\350\277\233\345\214\226\345\256\252\346\263\225-D-QAF\344\270\216HARM.md" "b/\350\207\252\350\277\233\345\214\226\345\256\252\346\263\225-D-QAF\344\270\216HARM.md"
+index d4698ea..e4fb2eb 100644
+--- "a/\350\207\252\350\277\233\345\214\226\345\256\252\346\263\225-D-QAF\344\270\216HARM.md"
++++ "b/\350\207\252\350\277\233\345\214\226\345\256\252\346\263\225-D-QAF\344\270\216HARM.md"
+@@ -5,11 +5,13 @@
+ > **核心原则**：所有改进都必须在现有插件化架构内完成，不引入新的架构层。改进本身也必须遵循「简洁 > 冗余」哲学。
+ >
+ > **设计文档**：
+-> - `DSH-AGINT-D-QAF融合方案.md`（怎么做）
+-> - `DSH自进化系统评估框架完整汇总.md`（理论框架）
+-> - `DSH自进化系统整体优化改进方案.md`（结构性诊断与改进方向）
+-> - `docs/security-boundary.md`（硬约束清单）
+-> - `docs/evolution-philosophy-checkpoints.md`（哲学锚点工程化）
++> - [研究-D-QAF融合方案](./研究-D-QAF融合方案)（怎么做）
++> - [研究-评估框架完整汇总](./研究-评估框架完整汇总)（理论框架）
++> - [研究-整体优化改进方案](./研究-整体优化改进方案)（结构性诊断与改进方向）
++> - [docs/security-boundary.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/security-boundary.md)（硬约束清单）
++> - [docs/evolution-philosophy-checkpoints.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-philosophy-checkpoints.md)（哲学锚点工程化）
++>
++> **权威版**：[docs/evolution-framework.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-framework.md)（本页为 v0.34.0 快照）
+ > - `docs/architecture.md`（运行时衔接）
+ 
+ ---
+diff --git "a/\350\267\257\347\272\277\345\233\276.md" "b/\350\267\257\347\272\277\345\233\276.md"
+index c695f49..e646988 100644
+--- "a/\350\267\257\347\272\277\345\233\276.md"
++++ "b/\350\267\257\347\272\277\345\233\276.md"
+@@ -12,7 +12,7 @@
+ 
+ ## 路线图导航（速查）
+ 
+-> **当前**：P7 主线收敛中 · 仓库版本 **v0.34.0**（2026-12-14，`VERSION` 表首行）· 46 个扫描插件目录 / 42 manifest · 37 条挂载声明 / 37 已挂载 · 25 工具行 · 13 skills · 30 cron job · 工具面 110 条。数字判据 = `node bin/verify-manifests.mjs`（AGENTS.md 的 LOCAL-STATE 哨兵已于 v0.32.0 撤除，回归纯手写）。运行态数字不在本文件。
++> **当前**：P7 主线收敛中 · 仓库版本 **v0.34.2**（2026-12-16，`VERSION` 表首行）· 46 个扫描插件目录 / 42 manifest · 37 条挂载声明 / 37 已挂载 · 25 工具行 · 13 skills · 30 cron job · 工具面 110 条。数字判据 = `node bin/verify-manifests.mjs`（AGENTS.md 的 LOCAL-STATE 哨兵已于 v0.32.0 撤除，回归纯手写）。运行态数字不在本文件。
+ >
+ > **下一动作**：① 闭环连续验证 ≥4 周（口径已定，首期 N=8）② M1 首个存活技能（发布 5 / 存活 0，瓶颈是候选供给断流）③ 浏览器端手动控制面真机验证（按钮点击 → 命令 draft → adjudication 无集成测试）④ 验证层战略方向落地：研究日志召回侧、跨能力门生产数据源、治理级测量填充 ⑤ 预算先验（`agint-budget-prior`）观察期读数 → 切 `apply` 的三条前置（见待办）。
+ >
+@@ -22,6 +22,8 @@
+ 
+ > **2026-12-02 新增能力**：`agint-budget-prior` v0.1.1 入族（`governance` 组）。定位不是「省钱」，而是**给诊断补一条成本证据**：把「这类任务过去实际花了多少」按指纹沉淀，下一轮同类请求按先验选档位，从而让「模型不行」与「任务太难 / 配置过高」在归因时能分开。三条设计口径都是对 AGINT 现有语义的让步：① 子代理默认不读不写（8 个插件用 `agents.create()`，其任务书最易命中泛指纹 —— 省钱逻辑不许碰自我进化）；② `blocked` 是 pre-step 策略拦截不算模型失败（否则规则收紧会变成成本上升）；③ 降级前查 `self-model` 的 `capability_map`，无映射 fail-open 并计 `selfModelUnmapped`。**当前 `mode: observe`，只写审计不改模型；代码已推（`938817a`），部署位已是 0.1.1，但运行实例未重启 ⇒ 线上未生效**。
+ 
++> **2026-12-16 v0.34.1 / v0.34.2（部署链加固，不碰插件行为）**：0.34.1 收口 npm 发布链（新增 `agint init` / `agint verify`、三处装不上的阻断点、Release 自动发 npm）；0.34.2 去 zod 相对借位（8 处改裸 `from 'zod'`）、bootstrap 只留 bundle 依赖根。`engines.node` 12-15 曾放宽到 `>=22.0.0`，12-16 因 `engines-node-weaker` 判据回调为 `^24.22.3 || >=26.13.1`（与宿主对齐）。逐条见 [变更日志](./变更日志)。
++
+ > **2026-12-14 v0.34.0（适配 dsh 0.3.0-rc.1，代码零改动）**：rc.1 上 42 个插件逐关实测全通——36/36 插件入口 import、apply 无 throw、29/29 preset 包 import、`--dump-config` exit 0 无 `skipping profile bundle`、真启动 29 条 cron job 装载。根因是依赖面窄：只用 `dsh-tools` 与 `dsh-storage-domain` 的 6 个符号，其余走 `ctx.get()` 与事件名。三处必须知道的门已登记 `VERSION`：`engines.node` 抬到 `^24.22.3 || >=26.13.1`、cordis 4.2 的 emit 改聚合抛错（已在 5 处监听器补本地兜底）、工具执行器改注册表。
+ > 同版减法与观测：① 摘除 25 条零调用工具，工具面 135 → 110（982 会话 / 32,171 次调用取证）；`memory_provider_*` 与 `cua_run_code` 刻意保留。② 新增 `check-roots` / `check-preset-resolve` 两道门，`check-dsh-compat` 补 asar 判定。③ `agint-evolve` 加目标资产锚定门——43 条执行失败里 25 条是「没写仓库路径」同一个原因。④ `agint-cua-guard` 观测层落地，只留痕不留内容；策略层不做（`cua/operation-prepare` 的 listener 抛错不阻止操作，唯一硬闸是全局关系统输入）。
+ > **12-15 真 boot 的 CUA 读数**（此前「等真 boot 才可信」的待办，已出结论）：`cuaAccess` / `cuaPrograms` / `cuaCompanionLauncher` 直连与 `viaRoot` **全 false**；工具面 9 条、`cuaHits` 0。⇒ 当前宿主不暴露 CUA 服务，观测层无对象可观测；`cua-guard` 不必改，接入前置在宿主侧。
+diff --git "a/\350\277\233\345\214\226\345\223\262\345\255\246\346\243\200\346\237\245\351\241\271.md" "b/\350\277\233\345\214\226\345\223\262\345\255\246\346\243\200\346\237\245\351\241\271.md"
+index 7afcf78..b26a53a 100644
+--- "a/\350\277\233\345\214\226\345\223\262\345\255\246\346\243\200\346\237\245\351\241\271.md"
++++ "b/\350\277\233\345\214\226\345\223\262\345\255\246\346\243\200\346\237\245\351\241\271.md"
+@@ -1,16 +1,16 @@
+ # 哲学锚点工程化检查项 · Philosophy Checkpoints
+ 
+-> 把 `PHILOSOPHY.md` 的五大哲学对照转化为**可验证的检查项**。
++> 把 [设计与哲学](./设计与哲学) 的五大哲学对照转化为**可验证的检查项**。权威版见 [docs/evolution-philosophy-checkpoints.md](https://github.com/Anmulzhao/DSH-AGINT/blob/main/docs/evolution-philosophy-checkpoints.md)（本页为 v0.34.0 快照）。
+ >
+ > **核心原则**：哲学不是装饰，是每个 P 阶段验收的硬性 checklist。
+ >
+-> **本文与 `ROADMAP.md` 节奏章节呼应**——每个 P 阶段提交前必须勾完对应检查项。
++> **本文与 [路线图](./路线图) 节奏章节呼应**——每个 P 阶段提交前必须勾完对应检查项。
+ 
+ ---
+ 
+ ## 一、为什么需要哲学工程化
+ 
+-`PHILOSOPHY.md` 五大对照是 AGINT 的"宪法层"，但仅靠阅读无法保证落地。
++[设计与哲学](./设计与哲学) 的五大对照是 AGINT 的"宪法层"，但仅靠阅读无法保证落地。
+ 两个常见陷阱：
+ 
+ 1. **哲学装饰化**：把哲学挂在 README 顶层，平时不用
+@@ -178,7 +178,7 @@
+ 
+ ### 5.4 不可妥协
+ 
+-- 篡改 `PHILOSOPHY.md` 五大原则
++- 篡改五大原则（源：[设计与哲学](./设计与哲学)）
+ - 关闭 `agint-rules` 全部 deny 规则
+ - 删除 `agint_evolution` 演进日志
+ 
+@@ -188,7 +188,7 @@
+ 
+ ## 六、与其他文档关系
+ 
+-- `PHILOSOPHY.md`：五大对照源
++- [设计与哲学](./设计与哲学)：五大对照源
+ - `ROADMAP.md` 节奏章节：进化健康度护栏
+ - `docs/evolution-framework.md` 第八章：不变量与红线
+ - `docs/security-boundary.md`：硬约束清单
