@@ -64,7 +64,14 @@ export async function computeStats(args = {}) {
 
 /**
  * 非 FROZEN：prune（§4.2）—— 删最旧非 pinned，直到满足保留期 + 条数 + 字节。
- * @returns {Promise<{removed:number, freedBytes:number, kept:number}>}
+ *
+ * 调用契约：`table` 是 **async (name) => handle**（不是 handle 本身）。
+ * 会计口径（与 storage-prune 各域统一）：dry-run 下 removed 恒 0、候选数进
+ * wouldRemove，freedBytes 恒 0、预计释放进 wouldFreeBytes —— 「将删」不许写成「已删」。
+ *
+ * @returns {Promise<{removed:number, wouldRemove:number, freedBytes:number,
+ *   wouldFreeBytes:number, kept:number, dryRun:boolean,
+ *   maxAgeDays:number, maxCount:number, maxBytes:number}>}
  */
 export async function pruneRows(args = {}) {
   const { table, cfg, opts = {}, publish } = args;

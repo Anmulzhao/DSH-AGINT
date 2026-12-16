@@ -256,9 +256,13 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
   if (dryRun) {
     return {
       archivePath,
-      archived: toArchive.map((f) => f.name),
+      // 统一会计口径（2026-12-16）：dry-run 下「归档」一个都没发生，
+      // 候选放 wouldArchive —— 审计里不许把「将删」写成「已删」。
+      archived: [],
+      wouldArchive: toArchive.map((f) => f.name),
       deleted: [],
-      bytes,
+      bytes: 0,
+      wouldBytes: bytes,
       dryRun: true,
     };
   }
@@ -292,7 +296,7 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
     }
   }
   return {
-    archivePath, archived: toArchive.map((f) => f.name), deleted, bytes, dryRun,
+    archivePath, archived: toArchive.map((f) => f.name), wouldArchive: [], deleted, bytes, dryRun,
     keepCount: plan.reduce((a, g) => a + (g.keep?.length ?? 0), 0),
     keepMissing,
   };
@@ -301,7 +305,8 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
 /** 执行孤儿 .tmp 删除 */
 export function applyTmpCleanup(plan, { dryRun = true } = {}) {
   const bytes = plan.reduce((a, f) => a + f.bytes, 0);
-  if (dryRun) return { deleted: [], bytes, dryRun: true, candidates: plan.map((f) => f.name) };
+  // 同 applyBackupArchive：演练档 deleted 为空、bytes 为 0，候选放 candidates/wouldBytes。
+  if (dryRun) return { deleted: [], bytes: 0, wouldBytes: bytes, dryRun: true, candidates: plan.map((f) => f.name) };
   const deleted = [];
   for (const f of plan) {
     try {
@@ -379,8 +384,10 @@ export async function runStoragePrune({
     files.backups = {
       archivePath: applied.archivePath,
       archived: applied.archived,
+      wouldArchive: applied.wouldArchive ?? [],
       deleted: applied.deleted,
       bytes: applied.bytes,
+      wouldBytes: applied.wouldBytes ?? 0,
       keepPerDomain: KEEP_BACKUPS_PER_DOMAIN,
       // 自检：keep 必须还在原地（不在 ⇒ 该域没有回滚点了，且归档里也没有）
       keepCount: applied.keepCount ?? 0,
@@ -398,6 +405,7 @@ export async function runStoragePrune({
       deleted: tmpApplied.deleted,
       candidates: tmpPlan.map((f) => f.name),
       bytes: tmpApplied.bytes,
+      wouldBytes: tmpApplied.wouldBytes ?? 0,
       maxAgeHours: TMP_MAX_AGE_HOURS,
     };
   } catch (error) {
@@ -408,6 +416,8 @@ export async function runStoragePrune({
     dryRun,
     steps,
     files,
+    // 已释放 / 预计释放分开报：演练档 totalFreedBytes 恒 0（一个字节都没少）。
     totalFreedBytes: (files.backups?.bytes ?? 0) + (files.tmp?.bytes ?? 0),
+    wouldFreedBytes: (files.backups?.wouldBytes ?? 0) + (files.tmp?.wouldBytes ?? 0),
   };
 }

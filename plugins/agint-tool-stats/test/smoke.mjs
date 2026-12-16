@@ -312,8 +312,11 @@ test('④ dryRun:true ⇒ 不产生任何文件变化', async () => {
     const res = await pruneToolStats({ jsonlPath: p, rollupPath, opts: { maxAgeDays: 30, dryRun: true }, now });
     assert.equal(res.dryRun, true);
     assert.equal(res.applied, false, 'dryRun 必须标明没落盘');
-    assert.equal(res.removed, 1, 'dryRun 返回将删多少行');
-    assert.ok(res.freedBytes > 0, 'dryRun 返回将释放多少字节');
+    // 统一会计口径（2026-12-16）：演练档「已删/已释放」恒 0，候选进 would*。
+    assert.equal(res.removed, 0, 'dryRun 不许把「将删」写成「已删」');
+    assert.equal(res.wouldRemove, 1, 'dryRun 候选数进 wouldRemove');
+    assert.equal(res.freedBytes, 0, 'dryRun 没释放任何字节');
+    assert.ok(res.wouldFreeBytes > 0, 'dryRun 给出预计释放字节');
 
     const after = await stat(p);
     assert.equal(after.size, beforeBytes, 'dryRun 后明细文件字节数不变');

@@ -317,14 +317,14 @@ function apply(ctx, config) {
         }
       }
 
-      for (const rel of files) {
+      for (const { rel } of indexed) {
         if (rel === 'WIKI_SCHEMA.md') continue;
         if (basename(rel) === 'README.md') continue;
         if (!referenced.has(rel)) orphans.push(rel);
       }
 
       return {
-        checked: files.length,
+        checked: indexed.length,
         brokenLinks,
         contradictions,
         warnings, // 疑似 ⚠️ 命中：进 lint 报告供人复核，不计入 healthy（疑似 ≠ 定罪）

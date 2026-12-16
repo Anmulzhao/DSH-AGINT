@@ -156,16 +156,20 @@ function apply(ctx) {
       // 病：memory 表无上限、无内容去重 ⇒ 同一句话被反复写入就多一行，
       // 而 decay 只按 level/置信度清，不认「重复」。这是记忆库只增不减的一半原因。
       //
-      // 判据：**同 type + 同 content + 未 resolved**。显式带 id 的调用是更新路径，
-      // 不参与去重（调用方明确指定了要改哪一条）。
-      // 合并语义：置信度取较大值、evidence 追加去重、updatedAt 刷新；不新建行。
-      // lineageKey / supersedesKey 沿用原行 —— 同内容同类型就是同一条事实，
-      // 去重不该改写它的来源链。
-      if (!input.id && typeof input.content === 'string' && input.content.trim() !== '') {
+      // 判据：**同 type + 同 content + 未 resolved**。三条边界（2026-12-16 明确）：
+      //   ① 显式带 id 的调用是更新路径，不参与去重（调用方指定了要改哪一条）；
+      //   ② `input.level` 被忽略：去重认的是「同一条事实」，等级是衰减扫描的产物，
+      //      写侧改等级应由 decay 负责（不在这里覆盖）；
+      //   ③ `input.resolved === true` 不走去重：那是状态变更，不是同一事实的复述；
+      //   ④ 写回用**表键**（dup[0]）而不是行内 id —— 存量里可能存在 id ≠ 表键的记录，
+      //      用行内 id 写回会凭空多出一行、旧行原样留着（等于没去重）。
+      // lineageKey / supersedesKey 沿用原行 —— 同内容同类型就是同一条事实。
+      if (!input.id && input.resolved !== true
+        && typeof input.content === 'string' && input.content.trim() !== '') {
         const dup = [...t.entries()].find(([, rec]) =>
           rec?.resolved !== true && rec?.type === input.type && rec?.content === input.content);
         if (dup) {
-          const rec = dup[1];
+          const [rowKey, rec] = dup;
           const extra = typeof input.evidence === 'string' ? input.evidence : '';
           const evidence = extra && !String(rec.evidence ?? '').includes(extra)
             ? (rec.evidence ? `${rec.evidence}；${extra}` : extra)
@@ -176,7 +180,7 @@ function apply(ctx) {
             evidence,
             updatedAt: now,
           });
-          await t.put(merged.id, merged);
+          await t.put(rowKey, merged);
           return { ...merged, deduped: true };
         }
       }

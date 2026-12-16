@@ -1316,11 +1316,14 @@ export const defaultJobs = [
         storageRoot,
         removedByDomain,
         removedTotal: Object.values(removedByDomain).reduce((a, b) => a + b, 0),
+        // 已发生 / 将发生分开报（演练档不许把「将删」写成「已删」）
         archivedBackups: result.files?.backups?.archived?.length ?? 0,
+        wouldArchiveBackups: result.files?.backups?.wouldArchive?.length ?? 0,
         deletedBackups: result.files?.backups?.deleted?.length ?? 0,
         tmpCandidates: result.files?.tmp?.candidates?.length ?? 0,
         deletedTmp: result.files?.tmp?.deleted?.length ?? 0,
         totalFreedBytes: result.totalFreedBytes ?? 0,
+        wouldFreedBytes: result.wouldFreedBytes ?? 0,
         skipped: steps.filter((s) => s.status === 'skipped').map((s) => s.step),
         errors: [...errorSteps.map((s) => `${s.step}: ${s.reason}`), ...fileErrors],
       };
@@ -1347,7 +1350,8 @@ export const defaultJobs = [
         }));
         rows.push({
           key: 'storage.prune.freedBytes', value: summary.totalFreedBytes, unit: 'bytes',
-          label: '存储回收释放字节（.bak 归档 + 孤儿 tmp）', meta: { dryRun: result.dryRun },
+          label: '存储回收已释放字节（.bak 归档 + 孤儿 tmp）',
+          meta: { dryRun: result.dryRun, wouldFreedBytes: summary.wouldFreedBytes },
         });
         rows.push({
           key: 'storage.prune.errors', value: summary.errors.length, unit: 'count',

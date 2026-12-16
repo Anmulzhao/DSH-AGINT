@@ -75,6 +75,11 @@ test('默认 dry-run：文件一个都不删，各域 prune 收到 dryRun=true',
 
     assert.equal(result.dryRun, true, '未显式传 dryRun 时必须走演练');
     assert.deepEqual(readdirSync(root).sort(), before, 'dry-run 不许删任何文件');
+    // 会计口径：演练档不许把「将归档 / 将释放」写成「已归档 / 已释放」
+    assert.deepEqual(result.files.backups.archived, [], 'dry-run 未归档任何文件');
+    assert.equal(result.files.backups.wouldArchive.length, 2, '候选归档数要能读出来');
+    assert.equal(result.totalFreedBytes, 0, 'dry-run 已释放字节恒 0');
+    assert.ok(result.wouldFreedBytes > 0, '预计释放字节要能读出来');
     assert.equal(calls.length, 4, '四个可用的域 prune 都该被调用');
     for (const c of calls) assert.equal(c.opts.dryRun, true, `${c.name} 必须收到 dryRun=true`);
     for (const s of result.steps.filter((x) => x.step !== 'skillAutocreate')) {

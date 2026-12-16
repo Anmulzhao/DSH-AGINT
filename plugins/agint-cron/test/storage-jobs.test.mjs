@@ -84,6 +84,29 @@ test('两条存储治理 job 在册，排期符合注释', () => {
   assert.equal(job('storage-guard-daily')?.schedule, '30 12 * * *');
 });
 
+test('Config.parse 保留 storagePrune / storageGuard（zod 会 strip 未声明键）', async (ctx) => {
+  // 根因回归（2026-12-16）：schema 漏声明时，patch.yml 里写 dryRun:false 也会被
+  // zod strip ⇒ `cfg.dryRun !== false` 恒成立 ⇒ 回收永远停在演练档，且无任何报错。
+  let Config;
+  try {
+    ({ Config } = await import('../lib/index.js'));
+  } catch (error) {
+    if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    // 本沙箱没有 zod ⇒ 明确跳过（不伪装成通过）；有运行时的机器上会真实执行。
+    return ctx.skip(`依赖缺失（${error.message.split('\n')[0]}）`);
+  }
+  const parsed = Config.parse({
+    storagePrune: { dryRun: false, tmpMaxAgeHours: 48, backupDir: '/tmp/bk' },
+    storageGuard: { storageRoot: '/tmp/st', snapshotPath: '/tmp/snap.json' },
+  });
+  assert.equal(parsed.storagePrune.dryRun, false, 'dryRun 必须活到 job 里');
+  assert.equal(parsed.storagePrune.tmpMaxAgeHours, 48);
+  assert.equal(parsed.storageGuard.storageRoot, '/tmp/st');
+  assert.equal(parsed.storageGuard.snapshotPath, '/tmp/snap.json');
+  // 未配置时保持 nullish：job 走「默认 dry-run = true」的安全档
+  assert.equal(Config.parse({}).storagePrune ?? null, null);
+});
+
 test('storage-prune 默认演练：不删文件，但落审计 + 写指标 + 发事件', async () => {
   await withDshHome(async (home) => {
     const root = seedStorages(home);
@@ -95,6 +118,10 @@ test('storage-prune 默认演练：不删文件，但落审计 + 写指标 + 发
 
     assert.equal(out.dryRun, true, '默认必须是演练');
     assert.deepEqual(readdirSync(root).sort(), before, '演练不许删文件');
+    assert.equal(out.archivedBackups, 0, '演练档不许把「将归档」写成「已归档」');
+    assert.equal(out.wouldArchiveBackups, 1, '两个 .bak 保留 1 份 ⇒ 1 份候选归档');
+    assert.equal(out.totalFreedBytes, 0, '演练档已释放字节恒 0');
+    assert.ok(out.wouldFreedBytes > 0);
     assert.ok(existsSync(join(home, PRUNE_AUDIT_FILENAME)), '每次运行都要留审计行');
     const audit = JSON.parse(readFileSync(join(home, PRUNE_AUDIT_FILENAME), 'utf8').trim().split('\n').at(-1));
     assert.equal(audit.dryRun, true);

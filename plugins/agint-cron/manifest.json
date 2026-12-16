@@ -37,6 +37,7 @@
         "agint.skillAutocreate",
         "agint.skillGraph",
         "agint.toolStats",
+        "agint.toolStats.prune",
         "agint.trajectory.prune",
         "agint.wiki",
         "sessionPersistence"

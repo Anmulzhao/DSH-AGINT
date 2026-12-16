@@ -183,6 +183,35 @@ const Config = z
         enabled: z.boolean().nullish(),
       })
       .nullish(),
+    /**
+     * 存储回收（storage-prune-weekly，周日 07:00）的配置。
+     *
+     * ⛔ 必须在这里声明：zod object 默认 **strip** 未声明的键。漏声明时
+     *   patch.yml 里写 `dryRun: false` 也会在 apply 里消失 ⇒ `cfg.dryRun !== false`
+     *   恒成立 ⇒ 回收**永远停在演练档**，而日志里看起来一切正常。
+     *   这是本仓反复出现的同一个洞（agentsSizeGuard / propWatch / eventTrigger 同款）。
+     * ⛔ dryRun 默认 true（安全档）：只有显式 false 才真删；
+     *   一次性执行走 `$DSH_HOME/agint_storage_prune_apply_once` 标记，不需要改这里。
+     */
+    storagePrune: z
+      .object({
+        dryRun: z.boolean().nullish(),
+        storageRoot: z.string().min(1).nullish(),
+        backupDir: z.string().min(1).nullish(),
+        auditPath: z.string().min(1).nullish(),
+        tmpMaxAgeHours: z.number().positive().nullish(),
+      })
+      .nullish(),
+    /**
+     * 存储体量日度量（storage-guard-daily，daily 12:30）的配置。
+     * ⛔ 同 storagePrune：不声明 = 配置静默失效。
+     */
+    storageGuard: z
+      .object({
+        storageRoot: z.string().min(1).nullish(),
+        snapshotPath: z.string().min(1).nullish(),
+      })
+      .nullish(),
   })
   .optional();
 

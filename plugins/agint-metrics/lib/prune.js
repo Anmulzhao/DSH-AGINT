@@ -164,9 +164,12 @@ export async function pruneMetricTable({ table, randomId, publishFn, opts = {} }
   }
 
   return {
+    // 统一会计口径（2026-12-16）：dry-run 下 removed 恒 0，候选数进 wouldRemove。
     removed,
+    wouldRemove: dryRun ? expired.length : 0,
     kept,
-    aggregated: aggregates.length,
+    aggregated: dryRun ? 0 : aggregates.length,
+    wouldAggregate: dryRun ? aggregates.length : 0,
     expired: expired.length,
     dryRun,
     maxAgeDays,
