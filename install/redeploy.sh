@@ -13,7 +13,7 @@
 #   ./install/redeploy.sh --no-install     # 跳过安装，只核验 + 重启
 #   ./install/redeploy.sh --no-restart     # 装 + 核验，不动运行中的服务
 #
-# 其余参数：--port=3080 · --timeout=120 · --log=/tmp/dsh-web.log
+# 其余参数：--port=3080 · --timeout=120 · --log=<默认 $DSH_HOME/logs/dsh-web.log>
 #           --cwd=<启动工作目录，默认 $HOME> · --skip-parity · -h|--help
 #
 # 环境变量：
@@ -34,7 +34,7 @@ set -uo pipefail
 PROFILE_OPT=""
 PORT=3080
 TIMEOUT=120
-LOGFILE="/tmp/dsh-web.log"
+LOGFILE=""   # 默认值在 DSH_HOME 解析后取 $DSH_HOME/logs/dsh-web.log（见下方路径段）
 LAUNCH_CWD="$HOME"
 DO_INSTALL=1
 DO_RESTART=1
@@ -96,6 +96,11 @@ fi
 
 export DSH_HOME
 export AGINT_DATA_HOME="${AGINT_DATA_HOME:-$DSH_HOME}"
+
+# 启动日志默认落在部署位 logs/（systemd 单元的 StandardOutput=append:<path> 也指这里）。
+# ⛔ 旧默认值 /tmp/dsh-web.log 已过时：该文件根本不存在，启动后核验会 grep 空文件 ⇒
+#    误报「无 agint 输出 / 无 cron 计数 / 无 token 入口」三条假告警（2026-12-16 修）。
+[ -n "$LOGFILE" ] || LOGFILE="$DSH_HOME/logs/dsh-web.log"
 # 把 install.sh 的「源码根」钉死在本仓，顺带抵消外部 AGINT_HOME 污染的两种语义冲突
 if [ -n "${AGINT_HOME:-}" ] && [ "$(realpath "$AGINT_HOME" 2>/dev/null)" != "$REPO_ROOT" ]; then
   printf '  ⚠ AGINT_HOME 被外部设为 %s —— 已强制改回本仓 %s（该变量双语义，污染会装错源）\n' \
@@ -358,9 +363,13 @@ START_EPOCH="$(date +%s)"
 MARKER="$(mktemp -t agint-redeploy.XXXXXX)"
 
 if [ "$USE_SYSTEMD" -eq 1 ]; then
-  # 日志交回 unit 的 StandardOutput：systemd 按路径 append ⇒ 这个文件不能滚动/搬走
-  sys_log="$(unit_prop StandardOutput)"
-  case "$sys_log" in append:*) LOGFILE="${sys_log#append:}" ;; esac
+  # 日志交回 unit 的 StandardOutput：systemd 按路径 append ⇒ 这个文件不能滚动/搬走。
+  # ⛔ `show -p StandardOutput --value` 只返回 "append"（不带路径），旧写法
+  #    `case append:*)` 永远匹配不上 ⇒ LOGFILE 停在默认值 ⇒ 核验读错文件。
+  #    真路径在单元定义里（StandardOutput=append:<path>），从 unit cat 解析。
+  sys_log="$(systemctl --user cat "$SYSTEMD_UNIT" 2>/dev/null \
+    | sed -n 's/^[[:space:]]*StandardOutput=append:\(.*\)$/\1/p' | head -1)"
+  [ -n "$sys_log" ] && LOGFILE="$sys_log"
   inf "重启来源：systemctl --user restart $SYSTEMD_UNIT（日志 $LOGFILE）"
 
   if [ "$DRY_RUN" -eq 1 ]; then
