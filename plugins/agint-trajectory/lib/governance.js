@@ -71,6 +71,11 @@ export async function pruneRows(args = {}) {
   const maxAgeDays = opts.maxAgeDays ?? cfg.retentionDays;
   const maxCount = opts.maxCount ?? cfg.maxCount;
   const maxBytes = opts.maxBytes ?? cfg.maxBytes;
+  // ⛔ 默认 dry-run（2026-12-16）：本函数会**真删**轨迹，而它的调用方是一个
+  //   无人值守的周任务。默认值必须是「只算不删」，由调用方显式传 dryRun:false。
+  //   改之前这里是「无条件真删」—— 调用方即使传了 {dryRun:true} 也照样删，
+  //   等于 dry-run 开关是个摆设（比没有开关更危险：它给人已演练过的错觉）。
+  const dryRun = opts.dryRun !== false;
   const t = await table('trajectories');
   const rows = [...t.entries()].map(([k, v]) => ({ key: k, row: v }));
   const cutoff = Date.now() - maxAgeDays * 86400_000;
@@ -94,15 +99,33 @@ export async function pruneRows(args = {}) {
       keptBytes += row.bytes ?? 0;
       continue;
     }
+    if (dryRun) {
+      // 只记账不删：kept 语义在 dry-run 下表示「不删的话会留下多少」
+      removed.push(key);
+      freedBytes += row.bytes ?? 0;
+      continue;
+    }
     await t.delete(key);
     removed.push(key);
     freedBytes += row.bytes ?? 0;
   }
 
-  if (removed.length && typeof publish === 'function') {
+  if (!dryRun && removed.length && typeof publish === 'function') {
     await publish('trajectory.pruned', { removed: removed.length, freedBytes });
   }
-  return { removed: removed.length, freedBytes, kept: keptCount };
+  return {
+    // dry-run 下 removed 恒 0（什么都没删），候选数放 wouldRemove —— 调用方
+    // 读 removed 当「已删」时才不会把演练当成真删。
+    removed: dryRun ? 0 : removed.length,
+    wouldRemove: dryRun ? removed.length : 0,
+    freedBytes: dryRun ? 0 : freedBytes,
+    wouldFreeBytes: dryRun ? freedBytes : 0,
+    kept: keptCount,
+    dryRun,
+    maxAgeDays,
+    maxCount,
+    maxBytes,
+  };
 }
 
 /**

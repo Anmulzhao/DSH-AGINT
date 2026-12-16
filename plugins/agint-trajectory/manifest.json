@@ -21,7 +21,8 @@
         "agint.toolStats"
       ],
       "provides": [
-        "agint.trajectory"
+        "agint.trajectory",
+        "agint.trajectory.prune"
       ],
       "events": [
         "trajectory.recorded",
