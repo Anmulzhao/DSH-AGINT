@@ -1,0 +1,1169 @@
+From c018af38d0b8a9cea920ce11aaa6f40c7662af96 Mon Sep 17 00:00:00 2001
+From: architect <architect@agint.local>
+Date: Wed, 16 Dec 2026 22:16:21 +0800
+Subject: [PATCH] =?UTF-8?q?chore(wiki):=20=E6=89=B9=E9=87=8F=E8=84=B1?=
+ =?UTF-8?q?=E6=95=8F=E6=9C=AC=E6=9C=BA=E7=A7=81=E6=9C=89=E8=B7=AF=E5=BE=84?=
+ =?UTF-8?q?=EF=BC=8844=20=E9=A1=B5=20/=20131=20=E5=A4=84=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 占位约定：$DSH_HOME（PowerShell 片段用 $env:DSH_HOME）、<repo>、<repo-root>、<AGINT_HOME>、<hermes-repo>、<openclaw>、<NODE_HOME>；兜底保留结构只隐去用户名（C:\Users\<user>、/home/<user>）
+- 代码块按语言选占位：PowerShell 用 $env:DSH_HOME，bash 用 $DSH_HOME；JSON/转义串用 <DSH_HOME>
+- 约定写入 贡献指南「脱敏占位约定」
+- 保留 12 处：占位符示例、C:/Windows/System32 系统路径、检测器 grep 字面量、省略号形式
+- 复核：死链 0、孤儿页 0
+---
+ ...1\232\346\270\205\345\215\225-20261003.md" | 26 +++++++++----------
+ ...224\346\226\271\346\241\210-2026-09-04.md" |  8 +++---
+ ...56\350\256\242\347\211\210\357\274\211.md" |  2 +-
+ ...76\350\256\241\346\226\271\346\241\210.md" |  4 +--
+ ...76\350\256\241\346\226\271\346\241\210.md" |  2 +-
+ ...76\350\256\241\346\226\271\346\241\210.md" | 12 ++++-----
+ ...71\351\275\220\346\243\200\346\237\245.md" |  2 +-
+ ...71\351\275\220\346\243\200\346\237\245.md" |  2 +-
+ ...71\351\275\220\346\243\200\346\237\245.md" |  2 +-
+ ...8-\350\256\276\350\256\241\347\250\277.md" |  2 +-
+ ...71\351\275\220\346\243\200\346\237\245.md" |  2 +-
+ ...07\350\276\271\346\270\205\345\215\225.md" |  6 ++---
+ ...241\346\212\245\345\221\212-2026-09-27.md" |  8 +++---
+ agint-aesthetic-oracle.md                     |  4 +--
+ agint-restart-cannot-resume-session.md        |  2 +-
+ reviews/2026-09-04-mount-restart-runbook.md   |  6 ++---
+ .../Batch2-1-restart-runbook-2026-09-04.md    | 22 ++++++++--------
+ reviews/Batch2-preflight-lint-2026-09-04.md   |  6 ++---
+ ...224\346\226\271\346\241\210-2026-09-04.md" |  8 +++---
+ v0.7.1-sync-snapshot-2026-09-04.md            |  4 +--
+ ...24\347\251\266\351\241\271\347\233\256.md" | 12 ++++-----
+ ...02\350\275\275\345\244\261\350\264\245.md" |  2 +-
+ ...nclaw-dreaming\345\256\236\347\216\260.md" | 22 ++++++++--------
+ ...30\346\233\264\346\227\245\345\277\227.md" | 12 ++++-----
+ ...40\346\236\234\345\210\206\346\236\220.md" |  2 +-
+ ...234\346\227\245\345\277\227-2026-09-04.md" | 18 ++++++-------
+ ...15\345\220\257\347\272\242\347\272\277.md" |  6 ++---
+ ...275\346\270\205\345\215\225-2026-09-16.md" |  6 ++---
+ ...50\247\204\346\240\274-agint-diagnosis.md" |  2 +-
+ ...\350\247\204\346\240\274-agint-mutator.md" |  2 +-
+ ...350\243\205\345\212\240\350\275\275bug.md" |  4 +--
+ ...5\231\350\256\255-v0.7.1-sync-snapshot.md" |  6 ++---
+ ...73\347\220\206\350\264\237\345\200\272.md" |  2 +-
+ ...226\345\210\206\346\236\220-2026-09-16.md" |  4 +--
+ ...50\350\277\271\350\256\260\345\275\225.md" |  4 +--
+ ...46\344\271\240\345\233\276\350\260\261.md" |  2 +-
+ ...26\346\216\222\345\242\236\345\274\272.md" |  2 +-
+ ...45\347\202\271\346\234\272\345\210\266.md" |  2 +-
+ ...m-DSH-subagent\351\252\214\350\257\201.md" |  2 +-
+ ...11\345\236\213\350\256\272\350\257\201.md" |  2 +-
+ ...20\350\256\256\351\223\276\350\267\257.md" |  6 ++---
+ ...57\271\347\205\247-P2-1-P2-2-P2-3-P3-1.md" |  2 +-
+ ...41\347\214\256\346\214\207\345\215\227.md" | 16 ++++++++++++
+ ...6-\345\267\262\345\256\214\346\210\220.md" |  6 ++---
+ "\350\267\257\347\272\277\345\233\276.md"     |  2 +-
+ 45 files changed, 146 insertions(+), 130 deletions(-)
+
+diff --git "a/AGINT-\350\267\257\347\272\277\345\233\276\345\276\205\345\201\232\346\270\205\345\215\225-20261003.md" "b/AGINT-\350\267\257\347\272\277\345\233\276\345\276\205\345\201\232\346\270\205\345\215\225-20261003.md"
+index 0ed6f84..0ba305d 100644
+--- "a/AGINT-\350\267\257\347\272\277\345\233\276\345\276\205\345\201\232\346\270\205\345\215\225-20261003.md"
++++ "b/AGINT-\350\267\257\347\272\277\345\233\276\345\276\205\345\201\232\346\270\205\345\215\225-20261003.md"
+@@ -174,17 +174,17 @@
+ ## 复核命令（只读，随时重跑取新数）
+ 
+ ```
+-node D:/DSH/_roadmap_status_probe_20261003.mjs      # 生产各表行数 + cron 最近实跑
+-cd D:/DSH/project源码/DSH-AGINT
++node <repo-root>/_roadmap_status_probe_20261003.mjs      # 生产各表行数 + cron 最近实跑
++cd <repo>
+ node bin/verify-ledger-chain.mjs --full              # 链条完整性与锚点状态
+ node eval/scenarios/driver.js --tier=ALL             # 场景集回归（2026-10-03 实测 117/6）
+ node bin/build-scenario-inventory.mjs --check        # 三层标签与判据一致性
+ node bin/check-spec-consistency.mjs                  # 规范族与实现是否漂移
+-node -p "require('C:/Users/Administrator/.dsh/profiles/web/plugins/agint-evolution-driver/package.json').version"   # 运行位版本（判运行态用这个，别信文档）
+-node D:/DSH/_drift_probe_20261004.mjs                # 仓库 ↔ bundle 槽逐文件 md5 对账（只读，跳 test 与 .bak）—— 查「已 commit 未部署」
+-node D:/DSH/_roadmap_g3_probe_20261005.mjs           # 全 25 job 记账自洽扫描：ok 却带 lastError / ok 却无 summary
+-node D:/DSH/_deploy_f1f2g2_20261005.mjs              # 部署器 DRY 模式（只读）：逐文件溯源，槽内容对不上仓库历史就停
+-powershell -File D:/DSH/_probe_procs_20261004.ps1    # 查 dsh 宿主 pid 与 StartTime（运行态唯一判据）
++node -p "require('<DSH_HOME>/profiles/web/plugins/agint-evolution-driver/package.json').version"   # 运行位版本（判运行态用这个，别信文档）
++node <repo-root>/_drift_probe_20261004.mjs                # 仓库 ↔ bundle 槽逐文件 md5 对账（只读，跳 test 与 .bak）—— 查「已 commit 未部署」
++node <repo-root>/_roadmap_g3_probe_20261005.mjs           # 全 25 job 记账自洽扫描：ok 却带 lastError / ok 却无 summary
++node <repo-root>/_deploy_f1f2g2_20261005.mjs              # 部署器 DRY 模式（只读）：逐文件溯源，槽内容对不上仓库历史就停
++powershell -File <repo-root>/_probe_procs_20261004.ps1    # 查 dsh 宿主 pid 与 StartTime（运行态唯一判据）
+ node bin/reconcile-evolution-stats.mjs               # A5 三方对账读数（committed / variants / preimage / mutator.commits）
+ ```
+ 
+@@ -258,11 +258,11 @@ node bin/reconcile-evolution-stats.mjs               # A5 三方对账读数（c
+   - **B1 观察窗 7 天 = 已挂载**。证据：`autocreate_stats().config.observation_period_days == 7`，活读数来自本进程服务，非文件读数。
+   - **B4 形状 A = 已挂载（四段证据链）**：
+     1. `plugin_manager list_plugins` → `include:agint-skill-autocreate` `enabled=true` / `fiberPhase=active`（本进程活的挂载态）。
+-    2. 该行解析到 `file:///C:/Users/Administrator/.dsh/profiles/web/node_modules/@agint/host/plugins/agint-skill-autocreate/lib/index.js`。
+-    3. `node_modules/@agint/host` 是 Junction → `C:\Users\Administrator\.dsh\.agint-bundle` ⇒ 运行位 = bundle 槽。该槽 `release-manager.js` MD5 `C47EA205C07B0C0874BCF2EDCC015423`、mtime `2026-10-03 22:27:12`，形状 A 逻辑命中 6 处（L716/719/723/730/740/744）。
++    2. 该行解析到 `file://$DSH_HOME/profiles/web/node_modules/@agint/host/plugins/agint-skill-autocreate/lib/index.js`。
++    3. `node_modules/@agint/host` 是 Junction → `$DSH_HOME\.agint-bundle` ⇒ 运行位 = bundle 槽。该槽 `release-manager.js` MD5 `C47EA205C07B0C0874BCF2EDCC015423`、mtime `2026-10-03 22:27:12`，形状 A 逻辑命中 6 处（L716/719/723/730/740/744）。
+     4. 进程启动 `2026-10-03 22:35:21`（pid 16336）晚于文件写入 22:27:12 ⇒ 进程载入的是新代码。`lib/index.js:53` 静态 import 该文件，链路闭合。
+   - **仍未验证**：`identityProposed` 计数要等 observe cron（`45 4 * * *`）实跑。`autocreate_list_releases` 现 5/5 `ROLLED_BACK`、`OBSERVING` 0 条 ⇒ 存量前提满足，但新分支本轮没被执行过。
+-  - **隐患留痕**：`C:\Users\Administrator\.dsh\profiles\web\node_modules\@agint\host.legacy-prebundle-20261001\` 内有一份**旧码** `release-manager.js`（MD5 `3E907EA08CE282713A40EF21952D6A44`，mtime 09-27）。全量搜 `~/.dsh` 的 yml/yaml/json 无 `legacy-prebundle` 引用 ⇒ 本轮未被挂载。但它留在 node_modules 里，将来若有人手工指过去会静默退回旧逻辑。处理（改名加 `.disabled` / 移出 node_modules）待老板点头。
++  - **隐患留痕**：`$DSH_HOME\profiles\web\node_modules\@agint\host.legacy-prebundle-20261001\` 内有一份**旧码** `release-manager.js`（MD5 `3E907EA08CE282713A40EF21952D6A44`，mtime 09-27）。全量搜 `~/.dsh` 的 yml/yaml/json 无 `legacy-prebundle` 引用 ⇒ 本轮未被挂载。但它留在 node_modules 里，将来若有人手工指过去会静默退回旧逻辑。处理（改名加 `.disabled` / 移出 node_modules）待老板点头。
+ - 2026-10-03 23:12（C 组加速分析 + C3 前半定论，Qoder 侧只读实测，未动生产）：
+   - **建表定论（结论一）**：`prediction_outcomes` 不需等「懒建」。证据链三段：① dsh-storage-json `parse()` 对 descriptor 声明、文件缺失的表**补空 Map**（`lib/index.js:109-113`，pnpm 实码复核）；② 加两张新表时 version 保持 1（memory `index.js:77` + 51-76 行取证注释），避开 L102 的严格相等校验 ⇒ 生产文件照常打开；③ 现场印证：`~/.dsh/storages/agint_evolution.json` 现 5 张表、新表未落文件，读侧 `t_outcome()` 返回空表不抛错。⇒ C3 行已改；「首写失败要立刻查」销掉，残险仅 zod 值校验。
+   - **可测性实测（结论二）**：生产链 6 条逐条核过——decision = PENDING_REVIEW×1 / AUTO_DEPLOY×3 / REJECT×2，`references.preimagePath` **6/6 为 null** ⇒ `isMeasurableEntry` 全挡（闸在 `outcome-measurer.js:173-183`），measurable=0。reconstructed 条目的 preimage 当时就只在校验到盘上文件才写入（`ledger-rebuild.js:183-187`）⇒ 这 6 条永久不可测，无回填通道。36 条已签 R2 = 技能门禁的**分母**，不是测量候选。⇒ C5 行已改：提速杠杆是「每 cycle 出条后同窗跑 measure」与「供条」，单纯加跑频无效；本机 `NO_TEST_RUNTIME` 门槛已核过（repo 有 node_modules），麒麟侧未核。
+@@ -282,12 +282,12 @@ node bin/reconcile-evolution-stats.mjs               # A5 三方对账读数（c
+   - **① ledger-anchor = 失败，根因已定（代码缺陷，不是部署问题）**：cron 插件的服务快照表 `agint-cron/lib/index.js:156-185` 没有提供 `'agint.evolution'` 键（只有 `agint.evolve` / `agint.evolutionDriver`）⇒ job 里 `services['agint.evolution']` 恒 undefined ⇒ 每次必报 `not available`。**修正 23:12 条目的推断**：当时判「部署后复跑即修」错了——memory 0.6.10 的 anchor 接线一直在（repo `index.js:667` + 两槽 md5 一致），坏在 cron 没把它接进快照表。修法 = 快照表补一行懒解析 `'agint.evolution': ctx.get('agint.evolution')`，属代码改动（下轮立项）。实跑留痕：job last=2026-10-03T23:52:52+08:00 ERROR；锚点文件仍 0 数据行。**〔2026-10-04 01:10 订正：此项已修完并跑通，见下方「修复重跑收单」条〕**
+   - **② skill-autocreate-observe = 成功**：lastResult=ok，走 `release-manager.js:714`「无 OBSERVING 提前返回」分支（observing 0 / stable [] / rolledBack [] / postponed 0，5/5 ROLLED_BACK 存量未动）。⇒ B4 尾巴记账改法：`identityProposed` 在非提前返回分支（L716）才存在于返回体；**形状 A 的运行态证据仍只有挂载链四段**，行为证据要等链上出现第一个 OBSERVING 技能（大概率是 ③ 之后 autocreate 流水线出新技能）。10-04 04:45 排期跑同形，不必专门等。
+   - **③ evolution-cycle = 成功，C2 四项实质解锁大半**：lastResult=ok（23:59 本地），链 6→7 条。**seq 7 = 第一条实时条目**：`reconstructed:false`、decision=AUTO_DEPLOY、`preimagePath=.agint-preimage/bin__plugin-check.sh__2026-10-03T16-00-41-615Z.bak`（**非空**，在盘核过）、`contract_locks` 首行 0→1（predictedDelta=1 / DEFAULT_RULE / SUCCESS_RATE）。⇒ 0.2 首把锁 ✓、1.3 首条可锚定条目 ✓、C5 供条通道验证 ✓。**副作用**：仓库 `bin/plugin-check.sh` 工作树 M（driver 的变异本体，log 文案「9 维度」→「11 维度」），M 状态保持原样等老板处置（留=接受 AUTO_DEPLOY，撤=用 preimage 回滚；两条都会动文件，单独点头）。
+-  - **④ outcome-measure = 跑了但 0 落行，根因已定（Windows 路径缺陷）**：lastResultSummary=`scanned 7 / measurable 1 / attempted 1 / counts{PREIMAGE_UNPARSEABLE:1}`。measurable=1 就是 seq 7；卡点在 `outcome-measurer.js:264-269` insideRepo：`root` 用 `path.sep`（`\`）拼接而 `repoRoot` 配置值是正斜杠 `D:/DSH/...`，`path.resolve` 归一为反斜杠后 `startsWith` 恒 false ⇒ 判「改动不在仓库内」拒测。Linux（麒麟，正斜杠原生）不受影响。修法 = 比较前两侧同走 `resolve` 归一，属代码改动。⇒ 「首行 prediction_outcomes」本机实跑拿不到，等修码+部署+重启。
++  - **④ outcome-measure = 跑了但 0 落行，根因已定（Windows 路径缺陷）**：lastResultSummary=`scanned 7 / measurable 1 / attempted 1 / counts{PREIMAGE_UNPARSEABLE:1}`。measurable=1 就是 seq 7；卡点在 `outcome-measurer.js:264-269` insideRepo：`root` 用 `path.sep`（`\`）拼接而 `repoRoot` 配置值是正斜杠 `<repo-root>/...`，`path.resolve` 归一为反斜杠后 `startsWith` 恒 false ⇒ 判「改动不在仓库内」拒测。Linux（麒麟，正斜杠原生）不受影响。修法 = 比较前两侧同走 `resolve` 归一，属代码改动。⇒ 「首行 prediction_outcomes」本机实跑拿不到，等修码+部署+重启。
+   - **⑤ 期数不动**：本轮所有手工跑都发生在 10-06 排期周期之外，-1.3 计数口径不变。另记：观察窗改 7 天（B1）已生效，首个到期读数 10-04 04:45 observe + 10-05 排期照常。
+   - **C3 定论补一条实证**：本轮宿主多次存盘后，`agint_evolution.json` 的 tables 已列出 7 张（含 `prediction_outcomes`/`benchmark_frozen_set`，值均 `{}`）⇒ 此前「表没出现在文件里」只是「从没写行、文件没被带新表存过」，与「补空 Map」定论一致；修正我 23:12 条目里「新表未落文件」的表述细节（现在落了）。
+   - **新发现的两个待修项（代码改动，都不在本轮授权内）**：a) cron services 快照表补 `agint.evolution`（解锁 C1/锚点/1.3 里程碑）；b) outcome-measurer `insideRepo` 路径归一（解锁本机等首行 outcome）。两个修完需 cp 两槽 + 重启，走 B3 同款授权。
+ - 2026-10-03 23:41（脱敏副本推 wiki，老板指定去向）：
+-  - 本清单 + playbook 两份文档以**脱敏副本**提交进 `DSH-AGINT.wiki`（commit `55ad532`，已 push）。脱敏规则：盘符用户路径 → `$DSH_HOME` / `$WORKSPACE` / `$TEMP`，生成脚本 `D:/DSH/_sanitize_wiki_push_20261003.mjs`；推送前 grep 复核零盘符路径、零用户名。MD5/pid 保留作当时留证。
++  - 本清单 + playbook 两份文档以**脱敏副本**提交进 `DSH-AGINT.wiki`（commit `55ad532`，已 push）。脱敏规则：盘符用户路径 → `$DSH_HOME` / `$WORKSPACE` / `$TEMP`，生成脚本 `<repo-root>/_sanitize_wiki_push_20261003.mjs`；推送前 grep 复核零盘符路径、零用户名。MD5/pid 保留作当时留证。
+   - 原文（本机版）仍以工作区 `docs/` 为权威源；wiki 那份头部有脱敏说明。根仓库基线：`fa0e2f6`（root-commit，仅这两份 docs）。
+ - 2026-10-04 00:30（宿主部署位同步 + 运行态验收，老板「已重启」后继续）：
+   - ⚠️ **老板那次重启早于同步** —— 进程 boot时间 `00:05:06` < 本轮同步落盘`00:11`，
+@@ -300,7 +300,7 @@ node bin/reconcile-evolution-stats.mjs               # A5 三方对账读数（c
+     其余 6 个（skill-autocreate / evolution-memory / memory / quality / quality-eval /
+     session-extract）是**工作区里别人的未提交改动** ⇒ **未推**（不越权改别人的东西）。
+   - **同步**：只推 A 组自己的 **6 个 lib + 5 个测试**（11 × 2 位= 22 个文件），
+-    逐个 md5 校验，原文件备份 `D:/DSH/_host_backup_1004/<位名>-<时间戳>/`（12 份）。
++    逐个 md5 校验，原文件备份 `<repo-root>/_host_backup_1004/<位名>-<时间戳>/`（12 份）。
+     ⛔ **`cordis.patch.yml` 不同步**：A4 那3 行是纯注释，
+     且加载位 536 行 vs 仓库 416 行（含本机回改 + dsh-schedule + agint-ops preset）
+     ⇒ 整份覆盖会毁宿主（K50 铁律再次验证）。
+diff --git "a/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md" "b/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+index c6f65c4..c3214fc 100644
+--- "a/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
++++ "b/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+@@ -1,6 +1,6 @@
+ # Batch 2 调研方案 — mutator / population / mount / abtest / quality / evolution
+ 
+-> 调研阶段交付物（不写代码）。仓 ground truth：`D:\DSH\project\DSH-AGINT\reviews\Batch2-调研方案-2026-09-04.md`。
++> 调研阶段交付物（不写代码）。仓 ground truth：`<repo>\reviews\Batch2-调研方案-2026-09-04.md`。
+ >
+ > 时间：2026-09-04（v0.7.1 静默维护期第 1 天）。
+ 
+@@ -49,15 +49,15 @@
+ ## 完整内容
+ 
+ 完整调研报告（含风险地图、依赖图、切片流程、回滚预案、验收门槛）请读仓 ground truth：
+-`D:\DSH\project\DSH-AGINT\reviews\Batch2-调研方案-2026-09-04.md`
++`<repo>\reviews\Batch2-调研方案-2026-09-04.md`
+ 
+ ## 相关
+ 
+ - [AGINT-工作日志-2026-09-04](工作日志-2026-09-04.md)：Batch 1 收口状态
+ - 0.7.1 静默维护期（原 wiki 页已归档）：运维期退出条件 + Batch 2 时序
+ - [插件准入-10维度](./插件准入-10维度)：8 硬性 + 3 附加维度 + plugin-preflight 5 步
+-- `D:\DSH\project\DSH-AGINT\docs\evolution-framework.md`：D-QAF / HARM / L0 变更路径
+-- `D:\DSH\project\DSH-AGINT\AGENTS.md`：preset 红线 + ask 门禁规则
++- `<repo>\docs\evolution-framework.md`：D-QAF / HARM / L0 变更路径
++- `<repo>\AGENTS.md`：preset 红线 + ask 门禁规则
+ 
+ ---
+ 
+diff --git "a/DSH-AGINT \344\270\213\344\270\200\351\230\266\346\256\265\344\274\230\345\214\226\350\267\257\347\272\277\345\233\276\357\274\210\344\277\256\350\256\242\347\211\210\357\274\211.md" "b/DSH-AGINT \344\270\213\344\270\200\351\230\266\346\256\265\344\274\230\345\214\226\350\267\257\347\272\277\345\233\276\357\274\210\344\277\256\350\256\242\347\211\210\357\274\211.md"
+index ac2584e..f63ab25 100644
+--- "a/DSH-AGINT \344\270\213\344\270\200\351\230\266\346\256\265\344\274\230\345\214\226\350\267\257\347\272\277\345\233\276\357\274\210\344\277\256\350\256\242\347\211\210\357\274\211.md"	
++++ "b/DSH-AGINT \344\270\213\344\270\200\351\230\266\346\256\265\344\274\230\345\214\226\350\267\257\347\272\277\345\233\276\357\274\210\344\277\256\350\256\242\347\211\210\357\274\211.md"	
+@@ -216,7 +216,7 @@ mutator_stats (当前不可靠，待修复)
+ 
+ ### 4. 多机路径配置环境化
+ 
+-**问题**：仓库硬编码麒麟 Linux 路径（`/home/kylin/projects/DSH/wiki`），Windows 机每次安装覆盖对方配置。
++**问题**：仓库硬编码麒麟 Linux 路径（`<wiki>`），Windows 机每次安装覆盖对方配置。
+ 
+ **交付**：
+ 
+diff --git "a/Phase-1 Evidence-Based Evolution \350\256\276\350\256\241\346\226\271\346\241\210.md" "b/Phase-1 Evidence-Based Evolution \350\256\276\350\256\241\346\226\271\346\241\210.md"
+index bed5b02..93c84ad 100644
+--- "a/Phase-1 Evidence-Based Evolution \350\256\276\350\256\241\346\226\271\346\241\210.md"	
++++ "b/Phase-1 Evidence-Based Evolution \350\256\276\350\256\241\346\226\271\346\241\210.md"	
+@@ -767,7 +767,7 @@ Section 7: 下一窗口建议（可选，需证据绑定）
+ > | 插件侧已有 canonical 先例 | `plugins/agint-evolution-driver/lib/predictor.js:37`（刻意自实现并注明与 Phase 0 逐条对齐）、`:198 canonicalStringify` | Ledger 侧是**第二份副本**，必须与第一份做同源 golden 向量测试（§4.3.1） |
+ > | 事件 topic 有快照式清单门禁 | `docs/event-topics.json`（实测 `topicCount: 46`）+ `bin/verify-event-topics.mjs`：新增未登记 topic ⇒ `exit 1`；现网 topic 全为 `<域>.<对象>.<动作>` 形态（`evolution.contract.locked` / `evolution.mutation.committed` …） | ledger 事件命名 `evolution.ledger.anchored` 且必须登记（§4.4.2） |
+ > | cron 现有 20 个 job | `plugins/agint-cron/lib/jobs.js` 实测 20 个 `id:` | `ledger-anchor` 为第 21 个 ⇒ v1.0 说法成立，保留 |
+-> | AGINT 是**独立 git 仓** | `git rev-parse --show-toplevel` ⇒ `D:/DSH/project源码/DSH-AGINT`；`docs/` 未被 `.gitignore` 命中 | 锚定提交落这个仓，**不是宿主 `D:\DSH` 仓**（§4.4.1 写死） |
++> | AGINT 是**独立 git 仓** | `git rev-parse --show-toplevel` ⇒ `<repo>`；`docs/` 未被 `.gitignore` 命中 | 锚定提交落这个仓，**不是宿主 `<repo-root>` 仓**（§4.4.1 写死） |
+ > | 单条写入的原子性宿主已给 | `node_modules/@deepseek-ai/dsh-storage-json/lib/index.js:10-36`：同目录 temp → `wx` 独占创建 → `fsync` → `rename` → 目录 `fsync` | Ledger **不重复造原子写**；但跨条目一致性不在其保证范围（§4.3.4） |
+ > | 现有写入链路是**批量异步** | `plugins/agint-evolution-memory/lib/log-buffer.js`：`DEFAULT_FLUSH_COUNT=10` / `DEFAULT_FLUSH_MS=5000` / flush 失败降级写 `agint.memory` 的 `buffer-lost:<count>` | **Ledger 禁止复用该路径**（§4.3.4） |
+ > | 静默兜底抹掉证据有前科 | `index.js` fix-20260921 注释：`evolution_log` 168 条里 shadow-ingest 标记 = **0**，该链路自上线从未成功写入过一次，异常被 `catch{warn}` 吞掉 | 写入失败必须 fail-closed + 可观测，禁止"降级即成功" |
+@@ -1228,7 +1228,7 @@ Growth Report 与 §6.3 风险表要求区分"原始记录 / 重建记录"，两
+ > 本文件由 cron 任务 `ledger-anchor`（宿主服务方法 `lib/ledger-anchor.js`）自动维护，**禁止手工编辑**（手工编辑由 git 历史暴露，见 §4.4.3）。
+ > 每周一 10:15 追加一条锚点并**本地 commit**（⛔ 不自动 push）。
+ > 作用：为 gitignore 域外的 runtime ledger 提供第三方时间证明。
+-> 所在仓库：AGINT 仓（toplevel `project源码/DSH-AGINT`，独立 git 仓）——⛔ 不是宿主 `D:\DSH` 仓。
++> 所在仓库：AGINT 仓（toplevel `project源码/DSH-AGINT`，独立 git 仓）——⛔ 不是宿主 `<repo-root>` 仓。
+ > 最后一列 `Prev Anchor Commit` 指向上一行引入时的 commit（本行写入时已知）；
+ > 首行的该列固定为字面量 `GENESIS`。本行自身的 commit 请用
+ > `git log -1 --format=%H --follow -- <本文件>` 反查，**刻意不自我引用**。
+diff --git "a/Phase-2 Adaptive Evolution Engine \350\256\276\350\256\241\346\226\271\346\241\210.md" "b/Phase-2 Adaptive Evolution Engine \350\256\276\350\256\241\346\226\271\346\241\210.md"
+index 3c45b69..edd99f6 100644
+--- "a/Phase-2 Adaptive Evolution Engine \350\256\276\350\256\241\346\226\271\346\241\210.md"	
++++ "b/Phase-2 Adaptive Evolution Engine \350\256\276\350\256\241\346\226\271\346\241\210.md"	
+@@ -9,7 +9,7 @@
+ 
+ ## 0. 实测校正声明（先读这一节）
+ 
+-本方案在动笔前对 `D:\DSH\project源码\DSH-AGINT` 做了代码级核实。结论是：**路线图（含修订版）对 Phase 2 的描述有 1 处事实错误、2 处前提不成立**。若不先校正，整个 Phase 2 会建在错误地基上——这正是 Phase 0 v1.0 翻车的同型错误。
++本方案在动笔前对 `<repo>` 做了代码级核实。结论是：**路线图（含修订版）对 Phase 2 的描述有 1 处事实错误、2 处前提不成立**。若不先校正，整个 Phase 2 会建在错误地基上——这正是 Phase 0 v1.0 翻车的同型错误。
+ 
+ ### 0.1 事实错误：变异类型是 3 类，不是 5 类
+ 
+diff --git "a/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md" "b/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"
+index 4715fac..07f9dfc 100644
+--- "a/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"	
++++ "b/Phase-3 Self-Improving Harness Ecosystem \350\256\276\350\256\241\346\226\271\346\241\210.md"	
+@@ -678,7 +678,7 @@ evolution-package-GEN-0NN.tar
+ | `$AGINT_HOME/dreams/` | 梦境日记（LLM 生成的自由文本） | `.gitignore` 实测 |
+ | `agint_session_extract` | 会话抽取数据 | `架构.md:174`「中立会话抽取，供复盘/梦境消费」 |
+ | `agint_event_bus.json` | 事件载荷，可能含文件路径、提案正文 | `架构.md:428` |
+-| `.agint-preimage/*.bak` | 改动前文件全文，含**绝对路径**（`D:/DSH/...`、`C:/Users/Administrator/...`） | Phase -1 已证多机路径硬编码问题 |
++| `.agint-preimage/*.bak` | 改动前文件全文，含**绝对路径**（`<repo-root>/...`、`C:/Users/<user>/...`） | Phase -1 已证多机路径硬编码问题 |
+ | `agint_ov_strategy` | OpenViking 投影（外部服务） | `架构.md:175` |
+ 
+ ⇒ **导出=把 gitignore 保护的数据打包离开本机**。按行为红线，这属**高风险外发动作**。
+@@ -696,8 +696,8 @@ evolution-package-GEN-0NN.tar
+ 
+ 规则 D2（绝对路径泛化）：
+   所有导出内容中的绝对路径 → 占位符
+-    D:/DSH/...            → <AGINT_REPO>/...
+-    C:/Users/<name>/.dsh  → <DSH_HOME>
++    <repo-root>/...            → <AGINT_REPO>/...
++    $DSH_HOME  → <DSH_HOME>
+     /home/<name>/...      → <HOME>/...
+   实现：正则替换 + 替换后逐文件复核（防漏）
+   ⚠️ 路径泛化会破坏 preimage 的可直接还原性 ⇒ 01-code/ 的 diff 用相对路径
+@@ -778,7 +778,7 @@ const backupRel = `.agint-preimage/${norm.split('/').join('__')}__${stamp}.bak`;
+ | 2 | 导出包结构完整 | 6 个分区 + manifest.json 齐备 | `verify.mjs` | A |
+ | 3 | **D4 人工闸门生效** | 无 `--confirm` 时拒绝产出包 | 专项测试（fail-closed） | A |
+ | 4 | **D1 白名单生效** | 导出包中**不含** memory 全文 / wiki / reviews / dreams / session-extract | 解包 grep 验证 | A |
+-| 5 | D2 路径泛化完整 | 包内 grep `C:/Users` / `D:/DSH` / `/home/` → 0 命中 | 自动化扫描 | A |
++| 5 | D2 路径泛化完整 | 包内 grep `C:/Users` / `<repo-root>` / `/home/` → 0 命中 | 自动化扫描 | A |
+ | 6 | D3 敏感扫描生效 | 构造含凭据形态的记录 → 整条排除且记入报告 | 专项测试 | A |
+ | 7 | D5 脱敏报告非空 | `REDACTION-REPORT.json` 有内容；空报告 → 导出失败 | 专项测试 | A |
+ | 8 | D6 不含发布逻辑 | 脚本内无网络调用 / 上传代码 | 代码审查 + grep | A |
+@@ -898,7 +898,7 @@ node_modules/       ← ⚠️ 实测存在于仓库根
+ | B7 | `check-dsh-compat.mjs` 是唯一的升级回归抓手 | 中 | 官方「插件 API 稳定化」落地（S2/S3） | **dsh** |
+ | B8 | 多机绝对路径硬编码未根治 | 中 | Phase -1 待办（环境变量化） | AGINT |
+ 
+-**B8 对市场接入的特殊影响**：若第二个使用方在另一台机器/另一 OS 安装，`agint-wiki` 的 `root` 默认值 `/home/kylin/projects/DSH/wiki` 与 `C3_GIT_REPOS` 的硬编码路径会直接失效（Phase -1 已记载）。⇒ **多机路径环境化是市场接入的隐性前置**，不只是内部工程债务。
++**B8 对市场接入的特殊影响**：若第二个使用方在另一台机器/另一 OS 安装，`agint-wiki` 的 `root` 默认值 `<wiki>` 与 `C3_GIT_REPOS` 的硬编码路径会直接失效（Phase -1 已记载）。⇒ **多机路径环境化是市场接入的隐性前置**，不只是内部工程债务。
+ 
+ ### 4.4 验收标准
+ 
+@@ -1180,7 +1180,7 @@ Phase 3 ──▶ 后续
+ | **fail-closed 测试** | **导出无 `--confirm`** | **拒绝产出包**（不是产出空包，是完全不落盘） | A |
+ | **fail-closed 测试** | **脱敏报告为空** | 导出失败 | A |
+ | 安全测试 | D1 白名单 | 解包后 grep memory 全文 / wiki / reviews / dreams / session-extract → **0 命中** | A |
+-| 安全测试 | D2 路径泛化 | 解包后 grep `C:/Users` / `D:/DSH` / `/home/` → **0 命中** | A |
++| 安全测试 | D2 路径泛化 | 解包后 grep `C:/Users` / `<repo-root>` / `/home/` → **0 命中** | A |
+ | 安全测试 | D6 无发布逻辑 | 导出脚本内无 `http` / `fetch` / `net` / `child_process` 的网络调用 | A |
+ | 安全测试 | `files` 白名单 | `npm pack --dry-run` 输出不含 `.bak` / `node_modules` / runtime 目录 | A |
+ | 集成测试 | 端到端导出 | 对一期真实进化产出 R1 包 → 干净目录解包 → verify.mjs 全绿 | B |
+diff --git "a/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 871d7db..31ba14b 100644
+--- "a/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint11-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -227,7 +227,7 @@ Sprint 11 哲学对齐检查 5 条 + 张力平衡 5 条 + 行数预算 3 条：
+ - Sprint 10 复盘：DSH subagent 粒度原则 + 已知瑕疵段格式
+   - 文件路径：`AGINT.wiki/复盘-Sprint10.md` 第 56-62 行
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」+ 工作守则红线
+-  - 文件路径：`/home/anmul/projects/AGINT/AGENTS.md`
++  - 文件路径：`<repo>/AGENTS.md`
+ - 实测数据：
+   - `node plugins/agint-mount/test/smoke.mjs` 2026-08-28 输出 10/10 PASS, exit 0
+   - `node plugins/agint-quality-static/test/l0-isolation.smoke.test.mjs` 2026-08-28 输出 6/6 PASS
+diff --git "a/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index e0e7dfa..63efc04 100644
+--- "a/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint7-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -158,6 +158,6 @@ Sprint 7 哲学对齐检查 5 条：
+ - Sprint 7 设计稿 §六：哲学对齐检查 5 条原始要求
+   - 文件路径：`wiki/AGINT/Sprint7-设计稿.md` 第 95-100 行
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」
+-  - 文件路径：`/home/anmul/projects/AGINT/AGENTS.md`
++  - 文件路径：`<repo>/AGENTS.md`
+ - 实测 mtime：`plugins/agint-diagnosis/`（20:21-20:46，#6 子任务 0 改动）
+ - 实测数据：`node eval/run-counterfactual-stress.mjs` 2026-08-24 22:xx 输出 7/10 = 70%
+\ No newline at end of file
+diff --git "a/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 2314b92..0547129 100644
+--- "a/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint8-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -203,7 +203,7 @@ Sprint 8 哲学对齐检查 5 条：
+ - Sprint 7 哲学对齐检查：体例参考
+   - 文件路径：`wiki/AGINT/sprint-7-哲学对齐检查.md`（实测章节 5 段 + 收口表 + 遗留 TODO + 来源段）
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」+ 工作守则红线
+-  - 文件路径：`/home/anmul/projects/AGINT/AGENTS.md`
++  - 文件路径：`<repo>/AGENTS.md`
+ - 实测 mtime：`plugins/agint-mutator/lib/index.js` (2026-08-26 08:28:47) / `storage.js` (08-25 21:54:53) / `schema.js` (08-25 21:43:33) / `manifest.json` (08-26 08:29:56) / `test/smoke.mjs` (08-25 21:50:49) — #6 子任务 0 改动
+ - 实测数据：`node eval/run-mutator-eval.mjs` 2026-08-26 输出 19/19 PASS, exit 0
+ - L0 frozen grep：`grep -rE 'agint\.qualityContract\.|agint-quality-contract|agint_quality_contract' plugins/agint-mutator/lib/ plugins/agint-mutator/test/ eval/run-mutator-eval.mjs eval/scenarios/agint-mutator.scenario.json` — 0 命中
+diff --git "a/Sprint8-\350\256\276\350\256\241\347\250\277.md" "b/Sprint8-\350\256\276\350\256\241\347\250\277.md"
+index db56411..2134c37 100644
+--- "a/Sprint8-\350\256\276\350\256\241\347\250\277.md"
++++ "b/Sprint8-\350\256\276\350\256\241\347\250\277.md"
+@@ -314,7 +314,7 @@ propose → validate → commit (进 sandbox verify)
+ 
+ - 路线图本体：
+   - GitHub：https://github.com/Anmulzhao/DSH-AGINT/wiki/路线图 line 329-351（Sprint 8）
+-  - 本地：`/home/anmul/projects/AGINT/wiki/AGINT/路线图.md`
++  - 本地：`<repo>/wiki/AGINT/路线图.md`
+ - Sprint 7 设计稿：
+   - GitHub：https://github.com/Anmulzhao/DSH-AGINT/wiki/sprint-7-设计稿-2026-08
+   - 本地：`wiki/AGINT/sprint-7-设计稿-2026-08.md`
+diff --git "a/Sprint9-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md" "b/Sprint9-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+index 46e29d8..398be73 100644
+--- "a/Sprint9-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
++++ "b/Sprint9-\345\223\262\345\255\246\345\257\271\351\275\220\346\243\200\346\237\245.md"
+@@ -260,7 +260,7 @@ Sprint 9 哲学对齐检查 5 条 + 张力平衡 4 条 + 行数预算 1 条：
+ - Sprint 7 哲学对齐检查：体例参考
+   - 文件路径：`AGINT.wiki/Sprint7-哲学对齐检查.md`
+ - AGENTS.md「v0.2+ 强制哲学对齐检查章节」+ 工作守则红线
+-  - 文件路径：`/home/anmul/projects/AGINT/AGENTS.md`
++  - 文件路径：`<repo>/AGENTS.md`
+ - 实测数据：
+   - `node plugins/agint-population/test/smoke.mjs` 2026-08-26 输出 5/5 PASS, exit 0
+   - `node plugins/agint-population/test/fitness.test.mjs` 13/13 PASS
+diff --git "a/T2-\345\210\207\350\276\271\346\270\205\345\215\225.md" "b/T2-\345\210\207\350\276\271\346\270\205\345\215\225.md"
+index 3204b5f..f14baea 100644
+--- "a/T2-\345\210\207\350\276\271\346\270\205\345\215\225.md"
++++ "b/T2-\345\210\207\350\276\271\346\270\205\345\215\225.md"
+@@ -344,8 +344,8 @@ W2 剩余工作变为**纯观察**：① 跑完 `--since` 窗口看 A7 一致率
+ 
+ ### 7.1 复核方法与两处环境更正
+ 
+-1. ⭐ **活的 `$DSH_HOME` 是 `D:/DSH/AGINT-date`**（2026-10-06 迁走）。
+-   `C:/Users/Administrator/.dsh` 已无 `storages/`，`.dsh-probe` 是探针残留 ⇒ **按旧路径读会得到空数据**。
++1. ⭐ **活的 `$DSH_HOME` 是 `<DSH_HOME_PATH>`**（2026-10-06 迁走）。
++   `$DSH_HOME` 已无 `storages/`，`.dsh-probe` 是探针残留 ⇒ **按旧路径读会得到空数据**。
+ 2. ⭐ **判据跑 `node bin/check-wiring.mjs`，不读文档措辞**。本次结论 PASS / 0 硬缺口。
+ 3. 总线实读 **68924 条 / 死信 0** ⇒ 死信率 0%，T2 前置门（< 0.5%）**达标**。
+    即：**门是开的，卡点不在前置条件，在边本身。**
+@@ -406,7 +406,7 @@ W2 剩余工作变为**纯观察**：① 跑完 `--since` 窗口看 A7 一致率
+ ### 7.5 复核命令（换机器重跑）
+ 
+ ```bash
+-DSH_HOME=D:/DSH/AGINT-date        # ⛔ 旧路径 C:/Users/Administrator/.dsh 已空
++DSH_HOME=<DSH_HOME_PATH>        # ⛔ 旧位 $DSH_HOME 已空
+ node bin/check-wiring.mjs         # 权威判据，看「查 C：主题接线」各边 verdict 与 prodCount
+ python _t2_topic_stats.py         # 全 topic 普查（条数 + 末条时间）
+ python _t2_recent.py              # 重点边 + deliveries 订阅落痕
+diff --git "a/agint-aesthetic-oracle-\350\257\204\345\256\241\346\212\245\345\221\212-2026-09-27.md" "b/agint-aesthetic-oracle-\350\257\204\345\256\241\346\212\245\345\221\212-2026-09-27.md"
+index fa6f2f0..1622cd2 100644
+--- "a/agint-aesthetic-oracle-\350\257\204\345\256\241\346\212\245\345\221\212-2026-09-27.md"
++++ "b/agint-aesthetic-oracle-\350\257\204\345\256\241\346\212\245\345\221\212-2026-09-27.md"
+@@ -1,7 +1,7 @@
+ # 《美的神谕层 v2.2》技术方案评审报告
+ 
+ > 评审人：智 ◉ · 2026-09-27
+-> 评审对象：`D:\DSH\docs\agint-aesthetic-oracle.md`（v2.2）
++> 评审对象：`<repo-root>\docs\agint-aesthetic-oracle.md`（v2.2）
+ > 评审方法：全部 API 与数据逐项 grep 源码 + 生产存储实测复算，不凭印象。
+ 
+ ---
+@@ -76,7 +76,7 @@ agint-cron 的 15 个 job 全部是 **JS 函数**（host Service 回调），不
+ - 实测现状：activity = 5/173 = **0.029**，低于方案定义的 0.1 死寂线。
+ - 神谕层每月写 35 条 broadcast 日志进 evolution_log。稳态估算：7d 窗口 ≈ 5 原生 + 8 神谕 = 13，30d 窗口 ≈ 55 → activity ≈ **0.24，恰好落进 [0.1, 0.4] 健康区间**。
+ - 即 activity 上线后**主要度量的是神谕层自己**——"只读观察者"用自己的审计写入改变了被观察系统。这是教科书级观察者效应，方案完全没意识到。
+-- 另：activity 的 0.1 死寂线本身误判稳态。evolution_log 只记 Phase4 进化事件，项目当前处于版本间平静期（但 D:\DSH 里 09-26/09-27 的日常迭代一大堆），5 条/周是**正常呼吸**不是死寂。
++- 另：activity 的 0.1 死寂线本身误判稳态。evolution_log 只记 Phase4 进化事件，项目当前处于版本间平静期（但 <repo-root> 里 09-26/09-27 的日常迭代一大堆），5 条/周是**正常呼吸**不是死寂。
+ 
+ **修法**：activity 计算排除 `targetKind=oracle` 的条目（数据可区分）；死寂线的语义改为"进化事件停滞"，与"系统没在干活"解耦。
+ 
+@@ -172,8 +172,8 @@ redundancy = (rule_lint_issues + curator_overlaps + wiki_contradictions) / rule_
+ 
+ ## 六、附：本次评审的证据链
+ 
+-- 源码：`D:\DSH\project源码\DSH-AGINT\plugins\`（agint-wiki/rules/memory/curator/skill-autocreate/evolution-memory/evolve/metrics/cron 的 index.js + tools.js 逐个 grep）
+-- 生产存储：`C:\Users\Administrator\.dsh\storages\`（agint.json / agint_rules.json / agint_skill_autocreate.json / agint_evolution.json 实测统计）
++- 源码：`<repo>\plugins\`（agint-wiki/rules/memory/curator/skill-autocreate/evolution-memory/evolve/metrics/cron 的 index.js + tools.js 逐个 grep）
++- 生产存储：`$DSH_HOME\storages\`（agint.json / agint_rules.json / agint_skill_autocreate.json / agint_evolution.json 实测统计）
+ - 技能字节：`~/.dsh/.agent-presets/agint/skills/`（7 个）+ `~/.dsh/skills/`（4 个）SKILL.md 合计 82,652 bytes
+ - 复算脚本：见本报告 §三 P0-1 表格，可复现
+ 
+diff --git a/agint-aesthetic-oracle.md b/agint-aesthetic-oracle.md
+index 9bfe602..fe51fa1 100644
+--- a/agint-aesthetic-oracle.md
++++ b/agint-aesthetic-oracle.md
+@@ -697,7 +697,7 @@ env AGINT_AESTHETIC_ORACLE=off → 同上（秒级可逆）
+ 
+ | 类别                | 路径 / id                                                                                       |
+ | ----------------- | --------------------------------------------------------------------------------------------- |
+-| **本技术方案**         | `D:\DSH\project源码\DSH-AGINT.wiki\agint-aesthetic-oracle.md`（v2.2 备份：同目录 `.bak-v2.2-20260927`） |
++| **本技术方案**         | `<repo>.wiki\agint-aesthetic-oracle.md`（v2.2 备份：同目录 `.bak-v2.2-20260927`） |
+ | **评审报告**          | `agint-aesthetic-oracle-评审报告-2026-09-27.md`（P0×3 / P1×4 / P2 清单）                              |
+ | **架构论证**          | `agint-metrics-扩展架构论证-2026-09-27.md`（方案 A/B/C/D 权衡 → C）                                       |
+ | **OpenViking 冗余** | `viking://user/dayu/resources/agint/aesthetic-oracle-design.md`                               |
+@@ -739,7 +739,7 @@ env AGINT_AESTHETIC_ORACLE=off → 同上（秒级可逆）
+ 
+ ## 附录 C：阈值标定依据（2026-09-27 生产实测）
+ 
+-数据源：`C:\Users\Administrator\.dsh\storages\`（agint.json / agint_rules.json / agint_skill_autocreate.json / agint_evolution.json）+ 两处 skills 根文件系统遍历。复算脚本为纯 node 单文件，随 Day 0 的评分模块一并入库（`test/calibration-2026-09-27.mjs`），保证任何人不跑 dsh 也能复现 52.4。
++数据源：`$DSH_HOME\storages\`（agint.json / agint_rules.json / agint_skill_autocreate.json / agint_evolution.json）+ 两处 skills 根文件系统遍历。复算脚本为纯 node 单文件，随 Day 0 的评分模块一并入库（`test/calibration-2026-09-27.mjs`），保证任何人不跑 dsh 也能复现 52.4。
+ 
+ | 量           | v2.2                     | v2.3                  | 变化理由                     |
+ | ----------- | ------------------------ | --------------------- | ------------------------ |
+diff --git a/agint-restart-cannot-resume-session.md b/agint-restart-cannot-resume-session.md
+index 830fb74..fb5dd27 100644
+--- a/agint-restart-cannot-resume-session.md
++++ b/agint-restart-cannot-resume-session.md
+@@ -14,7 +14,7 @@
+ 
+ ```json
+ {"type":"session","version":3,"id":"session-fe0a22ed-9dcb-40c1-b5ab-3b43c3ddc74a",
+- "createdAt":1789607859682,"cwd":"D:\\DSH","isSeeded":false,"delegationDepth":0,
++ "createdAt":1789607859682,"cwd":"<repo-root>","isSeeded":false,"delegationDepth":0,
+  "agentPreset":"cordis"}     ← 这里是 cordis
+ ```
+ 
+diff --git a/reviews/2026-09-04-mount-restart-runbook.md b/reviews/2026-09-04-mount-restart-runbook.md
+index f140765..236d1c4 100644
+--- a/reviews/2026-09-04-mount-restart-runbook.md
++++ b/reviews/2026-09-04-mount-restart-runbook.md
+@@ -49,7 +49,7 @@ kill -SIGTERM <PID>
+ # 直接在浏览器刷一下 Web GUI（Harness 会自动重启 dsh web）
+ 
+ # 方式 B：手动
+-cd D:\DSH
++cd <repo-root>
+ node node_modules/@deepseek-ai/dsh/lib/bin.js web
+ ```
+ 
+@@ -73,8 +73,8 @@ mount_status()
+ 
+ ```powershell
+ Copy-Item -Recurse -Force `
+-  "C:\Users\Administrator\.dsh\.agint-backups\agint-mount-host-20260904-123541\lib" `
+-  "C:\Users\Administrator\.dsh\profiles\web\plugins\agint-mount\" -Container
++  "$env:DSH_HOME\.agint-backups\agint-mount-host-20260904-123541\lib" `
++  "$env:DSH_HOME\profiles\web\plugins\agint-mount\" -Container
+ # 同样回滚 test/CHANGELOG.md/README.md/package.json
+ ```
+ 
+diff --git a/reviews/Batch2-1-restart-runbook-2026-09-04.md b/reviews/Batch2-1-restart-runbook-2026-09-04.md
+index 4dd2948..7d94f46 100644
+--- a/reviews/Batch2-1-restart-runbook-2026-09-04.md
++++ b/reviews/Batch2-1-restart-runbook-2026-09-04.md
+@@ -7,7 +7,7 @@
+ > ⚠️ **2026-09-04 实测**：Git Bash 下 `bin/safe-update.sh restart` 报 `pgrep: command not found`（mingw 缺 procps）。**改用 `bin/restart-runbook.ps1`（Windows 原生 PowerShell 脚本）**。下方 SOP 文档描述仍适用，但老板手动跑：
+ >
+ > ```powershell
+-> powershell -ExecutionPolicy Bypass -File D:\DSH\project\DSH-AGINT\bin\restart-runbook.ps1
++> powershell -ExecutionPolicy Bypass -File <repo>\bin\restart-runbook.ps1
+ > ```
+ 
+ ## 0. 当前态校验
+@@ -16,9 +16,9 @@
+ 
+ | 项 | 期望值 | 验证方式 |
+ |---|---|---|
+-| 仓 plugins/agint-evolution-memory/lib/tools.js | 168 行，hash `F960C226DC477F2D95B4370D9079948C5470BECCE9BFAA100737C9210BD0DA69` | `(Get-FileHash 'D:\DSH\project\DSH-AGINT\plugins\agint-evolution-memory\lib\tools.js').Hash` |
+-| host plugins/agint-evolution-memory/lib/tools.js | hash 同上 | `(Get-FileHash 'C:\Users\Administrator\.dsh\profiles\web\plugins\agint-evolution-memory\lib\tools.js').Hash` |
+-| host preset tool rows | **14 行**（13 原有 + 1 evolution）| `(Select-String -Path 'C:\Users\Administrator\.dsh\.agent-presets\agint\agent.cordis.yml' -Pattern '^- id: agint-.*-tools$').Count` |
++| 仓 plugins/agint-evolution-memory/lib/tools.js | 168 行，hash `F960C226DC477F2D95B4370D9079948C5470BECCE9BFAA100737C9210BD0DA69` | `(Get-FileHash '<repo>\plugins\agint-evolution-memory\lib\tools.js').Hash` |
++| host plugins/agint-evolution-memory/lib/tools.js | hash 同上 | `(Get-FileHash '$DSH_HOME\profiles\web\plugins\agint-evolution-memory\lib\tools.js').Hash` |
++| host preset tool rows | **14 行**（13 原有 + 1 evolution）| `(Select-String -Path '$DSH_HOME\.agent-presets\agint\agent.cordis.yml' -Pattern '^- id: agint-.*-tools$').Count` |
+ | ask rules | **13 条 ask**（8 原有 + 5 evolution）| `rule_list --action ask` |
+ 
+ ---
+@@ -28,11 +28,11 @@
+ 按 `docs/operations/safe-update-sop.md`：
+ 
+ ```sh
+-cd D:/DSH/project/DSH-AGINT
++cd <repo>
+ bin/safe-update.sh mount-patch
+ ```
+ 
+-这一步会**自动拍 4 份快照**（patch / preset / plugins tar / storages）到 `D:\DSH\project\DSH-AGINT\.agint-backups\`，备份 tag 类似 `20260904-mount-patch-XXXXXX`。
++这一步会**自动拍 4 份快照**（patch / preset / plugins tar / storages）到 `<repo>\.agint-backups\`，备份 tag 类似 `20260904-mount-patch-XXXXXX`。
+ 
+ 预期输出：「[mount-patch] 4 snapshots saved」。**任何 fail 必须 abort**，不要进入下一步。
+ 
+@@ -58,7 +58,7 @@ bin/safe-update.sh restart
+ ```sh
+ cat sentinel.lease
+ # 或
+-cat D:/DSH/project/DSH-AGINT/sentinel.lease
++cat <repo>/sentinel.lease
+ ```
+ 
+ 期望：`at` 字段 < 30s（AGENTS.md 挂载红线）。如果 > 30s → 走 `bin/safe-update.sh rollback`。
+@@ -181,10 +181,10 @@ test: log-buffer.test.mjs 保留作为独立单测入口（`node --test`）
+ 
+ ## 9. 相关资源
+ 
+-- `D:\DSH\project\DSH-AGINT\reviews\Batch2-调研方案-2026-09-04.md` — Batch 2 整体方案
+-- `D:\DSH\project\DSH-AGINT\reviews\Batch2-preflight-lint-2026-09-04.md` — plugin-preflight 步 1 静态预审
+-- `D:\DSH\project\DSH-AGINT\docs\operations\safe-update-sop.md` — 重启 SOP
+-- `D:\DSH\project\DSH-AGINT\presets\agint\skills\plugin-preflight\SKILL.md` — plugin-preflight 5 步
++- `<repo>\reviews\Batch2-调研方案-2026-09-04.md` — Batch 2 整体方案
++- `<repo>\reviews\Batch2-preflight-lint-2026-09-04.md` — plugin-preflight 步 1 静态预审
++- `<repo>\docs\operations\safe-update-sop.md` — 重启 SOP
++- `<repo>\presets\agint\skills\plugin-preflight\SKILL.md` — plugin-preflight 5 步
+ - AGENTS.md「挂载/重启红线」段
+ 
+ ---
+diff --git a/reviews/Batch2-preflight-lint-2026-09-04.md b/reviews/Batch2-preflight-lint-2026-09-04.md
+index 950fa9c..91795bb 100644
+--- a/reviews/Batch2-preflight-lint-2026-09-04.md
++++ b/reviews/Batch2-preflight-lint-2026-09-04.md
+@@ -36,7 +36,7 @@
+ | bash | ❌ sandbox ENOENT（Win32 error 5 named pipe）|
+ | perl | ❌ 未装 |
+ | jq | ❌ 未装 |
+-| node | ✅ `D:\Program Files\nodejs\node.exe` |
++| node | ✅ `<NODE_HOME>\node.exe` |
+ | plugin-check.sh | ✅ 在仓，但 bash 跑不通 |
+ | _verify-dim1to8.mjs | ✅ node 镜像 |
+ | _verify-dim5_5.mjs | ✅ node 镜像 |
+@@ -147,7 +147,7 @@ dim1-8: 0 fail / 0 warn
+ 
+ ```
+ dim1-8: FAIL — manifest.json 缺失
+-  - 仓目录：D:\DSH\project\DSH-AGINT\plugins\agint-quality\agint-quality-contract\
++  - 仓目录：<repo>\plugins\agint-quality\agint-quality-contract\
+   - 内容：lib/ + package.json + README.md
+   - **完全缺 manifest.json**（v0.6.3 从基座剥离时漏写）
+ dim9: RUNTIME_CONTRACT_OK（lib/index.js 完整，符合 waterfall 契约）
+@@ -159,7 +159,7 @@ dim9: RUNTIME_CONTRACT_OK（lib/index.js 完整，符合 waterfall 契约）
+ 
+ ```
+ dim1-8: FAIL — manifest.json 缺失
+-  - 仓目录：D:\DSH\project\DSH-AGINT\plugins\agint-quality\agint-quality-sandbox\
++  - 仓目录：<repo>\plugins\agint-quality\agint-quality-sandbox\
+   - 内容：lib/ + schemas/ + deprecation-proxy.js + package.json
+   - **完全缺 manifest.json**
+ dim9: RUNTIME_CONTRACT_OK
+diff --git "a/reviews/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md" "b/reviews/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+index b1bfcd7..85c0bb9 100644
+--- "a/reviews/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
++++ "b/reviews/Batch2-\350\260\203\347\240\224\346\226\271\346\241\210-2026-09-04.md"
+@@ -348,11 +348,11 @@ mountOrder:
+ 4. 写 smoke.mjs（read-only 工具 必含；write 工具 dry-run 模式）
+ 5. 写 README.md + CHANGELOG.md
+ 6. 跨 workspace-write 同步到 host：
+-   - 仓：D:\DSH\project\DSH-AGINT\plugins\agint-X\lib\tools.js
+-   - host：C:\Users\Administrator\.dsh\profiles\web\plugins\agint-X\lib\tools.js
++   - 仓：<repo>\plugins\agint-X\lib\tools.js
++   - host：$env:DSH_HOME\profiles\web\plugins\agint-X\lib\tools.js
+    - hash 校验：`(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash`
+    - 跨边界写需 sandbox_permissions: danger-full-access + justification
+-7. 写 preset preset row（host 端）：`C:\Users\Administrator\.dsh\.agent-presets\agint\agent.cordis.yml`
++7. 写 preset preset row（host 端）：`$env:DSH_HOME\.agent-presets\agint\agent.cordis.yml`
+    - 路径 ../../profiles/web/plugins/agint-X/lib/tools.js
+    - 注释里写「Batch 2.1」+ 写明 ASK 列表
+ 8. 加 rule（ask gate）：
+@@ -543,7 +543,7 @@ metrics_summary | grep rules.adherencePct
+ 
+ ## 10. 相关资源
+ 
+-- 仓：`D:\DSH\project\DSH-AGINT\`（本调研报告落地路径：`reviews/Batch2-调研方案-2026-09-04.md`）
++- 仓：`<repo>\`（本调研报告落地路径：`reviews/Batch2-调研方案-2026-09-04.md`）
+ - wiki 备份：[插件准入-9维度](../wiki/插件准入-9维度.md) / [0.7.1-静默维护期](../wiki/0.7.1-静默维护期.md) / [AGINT-工作日志 2026-09-04](../wiki/AGINT/工作日志-2026-09-04.md)
+ - D-QAF 章程：`docs/evolution-framework.md`
+ - AGENTS.md 守则：`AGENTS.md`
+diff --git a/v0.7.1-sync-snapshot-2026-09-04.md b/v0.7.1-sync-snapshot-2026-09-04.md
+index 441c4ca..c1e6430 100644
+--- a/v0.7.1-sync-snapshot-2026-09-04.md
++++ b/v0.7.1-sync-snapshot-2026-09-04.md
+@@ -25,7 +25,7 @@
+ ### `manifest.json` 失配（修复前）
+ 
+ - 仓库 22 个 plugin 主 manifest 全部存在
+-- host 端 `C:\Users\Administrator\.dsh\profiles\web\plugins\<plugin>\manifest.json` 全部缺失
++- host 端 `$DSH_HOME\profiles\web\plugins\<plugin>\manifest.json` 全部缺失
+ - 例外：`agint-quality-sdk/examples/` 下的 3 个 + `agint-self-model/test/fixtures/` 下的 4 个 fixture manifest 是 host 端仅有的（与仓库相同）
+ 
+ ## 同步方法
+@@ -49,7 +49,7 @@
+ 
+ ### 仓库 vs host 的角色定位（AGENTS.md 第22 行原文）
+ 
+-> 仓库 `D:\DSH\project\DSH-AGINT\plugins/agint-*/` 是**源码母版**，host 实际加载的是 `$DSH_HOME/profiles/web/plugins/agint-*/lib/index.js`。改 plugin 源码后必须 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash` 核对，否则仓库改完 host 不生效。
++> 仓库 `<repo>\plugins/agint-*/` 是**源码母版**，host 实际加载的是 `$DSH_HOME/profiles/web/plugins/agint-*/lib/index.js`。改 plugin 源码后必须 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash` 核对，否则仓库改完 host 不生效。
+ 
+ **这次发现的关键补充**：
+ - **lib/index.js 同步走 install 脚本**（隐式），**lib/tools.js 同步靠人工**（显式）
+diff --git "a/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-17-\346\261\207\350\201\232\350\257\257\345\210\240\347\240\224\347\251\266\351\241\271\347\233\256.md" "b/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-17-\346\261\207\350\201\232\350\257\257\345\210\240\347\240\224\347\251\266\351\241\271\347\233\256.md"
+index 26975c4..0d48a9d 100644
+--- "a/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-17-\346\261\207\350\201\232\350\257\257\345\210\240\347\240\224\347\251\266\351\241\271\347\233\256.md"
++++ "b/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-17-\346\261\207\350\201\232\350\257\257\345\210\240\347\240\224\347\251\266\351\241\271\347\233\256.md"
+@@ -6,7 +6,7 @@
+ 
+ ## 0. TL;DR
+ 
+-老板拍板做"工作沉淀汇聚"时，要求"硬执行移动归档"——散落的 7 个沉淀点搬运到对应 wiki 区。其中 `D:\DSH\project源码\research\dsh-resume-on-restart/`（5 个 md + 35 个 .ps1 + .git + 插件源码项目）被复制到 `D:\DSH\project源码\DSH-AGINT.wiki\research-dsh-resume-on-restart/`，随后**第一次的 Remove-Item 即把源删除**。我接着发现它不是纯文档（是插件项目源码），重新拍板改移到 `D:\DSH\project源码\DSH-AGINT\research\`，但**新位置 Copy-Item 找不到源（已被删）**——复制时我没盯 stderr，最终误判路径状态导致 `Remove-Item` 先于 `Copy-Item` 完成，**数据全丢**。
++老板拍板做"工作沉淀汇聚"时，要求"硬执行移动归档"——散落的 7 个沉淀点搬运到对应 wiki 区。其中 `<repo-root>\project源码\research\dsh-resume-on-restart/`（5 个 md + 35 个 .ps1 + .git + 插件源码项目）被复制到 `<repo>.wiki\research-dsh-resume-on-restart/`，随后**第一次的 Remove-Item 即把源删除**。我接着发现它不是纯文档（是插件项目源码），重新拍板改移到 `<repo>\research\`，但**新位置 Copy-Item 找不到源（已被删）**——复制时我没盯 stderr，最终误判路径状态导致 `Remove-Item` 先于 `Copy-Item` 完成，**数据全丢**。
+ 
+ ## 1. 时间线
+ 
+@@ -71,18 +71,18 @@
+ - **批量操作不混不同子目录**：每个搬运单独执行，便于回滚与定位。
+ 
+ ### L2 · 项目认知
+-- `D:\DSH\project源码\research\` 下的项目型目录（含 .git/）**不是纯文档**，搬运前必须先 `Test-Path <dir>\.git` 判断。
+-- 文档型散落 = 单文件可移动；项目型散落 = 需另找归宿（`D:\DSH\project源码\DSH-AGINT\research\` 而非 wiki 区）。
++- `<repo-root>\project源码\research\` 下的项目型目录（含 .git/）**不是纯文档**，搬运前必须先 `Test-Path <dir>\.git` 判断。
++- 文档型散落 = 单文件可移动；项目型散落 = 需另找归宿（`<repo>\research\` 而非 wiki 区）。
+ - AGINT 正式 plugin 源码副本在 `$DSH_HOME/profiles/web/plugins/agint-*/`（host 端），搬运前**先用 `Get-ChildItem $DSH_HOME/profiles/web/plugins/` 对照**判断哪些项目已被吸收。
+ 
+ ## 6. 后续行动
+ 
+-- [x] 写本事故报告（`D:\DSH\project源码\DSH-AGINT.wiki\事故报告-2026-09-17-汇聚误删研究项目.md`）
++- [x] 写本事故报告（`<repo>.wiki\事故报告-2026-09-17-汇聚误删研究项目.md`）
+ - [x] 写 memory lesson（`两阶段搬运原则`）— memory id: `2a49c893-c75a-462b-b21b-bff46b26ba36`
+ - [x] 老板拍板不恢复
+ - [x] 2026-09-17 老板拍板删空目录 + 2 个 .log（两阶段执行：列目标 → 删 → 验证残留）
+-- [x] 清空 `D:\DSH\project源码\DSH-AGINT\research\` 目录（误删事故的"修正目标位置"空目录已清）
+-- [x] 清 `D:\DSH\project源码\DSH-AGINT.wiki\reviews\dsh-restart-dry.log` + `dsh-restart.log`
++- [x] 清空 `<repo>\research\` 目录（误删事故的"修正目标位置"空目录已清）
++- [x] 清 `<repo>.wiki\reviews\dsh-restart-dry.log` + `dsh-restart.log`
+ - [x] reviews/ 现存 4 个 md（mount-restart-runbook / Batch2-1-restart-runbook / Batch2-preflight-lint / Batch2-调研方案）
+ - [ ] 后续 wiki 搬运任务遇到项目型目录时，先问归宿再动手
+ 
+diff --git "a/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-21-preset\346\214\202\350\275\275\345\244\261\350\264\245.md" "b/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-21-preset\346\214\202\350\275\275\345\244\261\350\264\245.md"
+index e9c7f6b..81703b0 100644
+--- "a/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-21-preset\346\214\202\350\275\275\345\244\261\350\264\245.md"
++++ "b/\344\272\213\346\225\205\346\212\245\345\221\212-2026-09-21-preset\346\214\202\350\275\275\345\244\261\350\264\245.md"
+@@ -23,7 +23,7 @@ preset "agint" failed to mount: loader entries failed to apply
+   - failed to apply loader entry agint-quality-eval-tools (同)
+   - failed to apply loader entry agint-restart-tools(同)
+   - failed to apply loader entry agint-search-tools (同)
+-(C:\Users\Administrator\.dsh\agent-presets\agint\agent.cordis.yml) (gateway/internal)
++($DSH_HOME\agent-presets\agint\agent.cordis.yml) (gateway/internal)
+ ```
+ 
+ **10 个 loader entry 全挂 → 整个 preset 用不了 → 外部表现就是「开不了新会话」。**
+diff --git "a/\345\217\202\350\200\203-openclaw-dreaming\345\256\236\347\216\260.md" "b/\345\217\202\350\200\203-openclaw-dreaming\345\256\236\347\216\260.md"
+index 899f701..962ee73 100644
+--- "a/\345\217\202\350\200\203-openclaw-dreaming\345\256\236\347\216\260.md"
++++ "b/\345\217\202\350\200\203-openclaw-dreaming\345\256\236\347\216\260.md"
+@@ -1,11 +1,11 @@
+ # OpenClaw Dreaming 实现研究
+ 
+ > 2026-09-05 · 老板委托研究 openclaw 的 dreaming 功能，与智进的 agint-dream 对比。
+-> 代码已拉到 `D:\openclaw\`（37981 文件，56 MB）。本笔记基于源码的实测摘要。
++> 代码已拉到 `<openclaw>\`（37981 文件，56 MB）。本笔记基于源码的实测摘要。
+ >
+ > **⚠️ 内容有效期（重要）**：本文初版写于 2026-09-05 **升级前规划时点**，当时 agint-dream 还没有 P0/P1/P2 三方向的核心代码，结论是「同形不同质」。
+ > 2026-09-05 之后 P0/P1/P2 **已落地到 host 端**（agint-dream `0.1.0`），本文下述 agint 侧的「**当前实做**」列**已按实际安装代码重写**；openclaw 侧描述是对 openclaw 源码的事实记录，仍准确。
+-> **重写依据**：`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-dream\lib\` 实装代码（非仓库副本）。
++> **重写依据**：`$DSH_HOME\profiles\web\plugins\agint-dream\lib\` 实装代码（非仓库副本）。
+ 
+ ---
+ 
+@@ -102,17 +102,17 @@ openclaw 是一整套工程化系统，**agint-dream 大部分还没有**：
+ **OpenClaw**：
+ 
+ ```
+-D:\openclaw\docs\concepts\dreaming.md                          320 行概念文档
+-D:\openclaw\extensions\memory-core\src\dreaming.ts             999 行主入口（cron reconcile + sweep 调度）
+-D:\openclaw\extensions\memory-core\src\dreaming-phases.ts     1599 行 Light/REM/deep 实现
+-D:\openclaw\extensions\memory-core\src\dreaming-consolidation.ts 490 行 LLM consolidation + 验证 + 应用
+-D:\openclaw\extensions\memory-core\src\dreaming-narrative.ts     LLM dream diary narrative
+-D:\openclaw\extensions\memory-core\src\short-term-promotion.ts  270 行 6-signal 评分
+-D:\openclaw\extensions\memory-core\src\session-ingestion.ts     session transcript → recall store
+-D:\openclaw\src\memory-host-sdk\dreaming.ts                   614 行配置/默认值/解析
++<openclaw>\docs\concepts\dreaming.md                          320 行概念文档
++<openclaw>\extensions\memory-core\src\dreaming.ts             999 行主入口（cron reconcile + sweep 调度）
++<openclaw>\extensions\memory-core\src\dreaming-phases.ts     1599 行 Light/REM/deep 实现
++<openclaw>\extensions\memory-core\src\dreaming-consolidation.ts 490 行 LLM consolidation + 验证 + 应用
++<openclaw>\extensions\memory-core\src\dreaming-narrative.ts     LLM dream diary narrative
++<openclaw>\extensions\memory-core\src\short-term-promotion.ts  270 行 6-signal 评分
++<openclaw>\extensions\memory-core\src\session-ingestion.ts     session transcript → recall store
++<openclaw>\src\memory-host-sdk\dreaming.ts                   614 行配置/默认值/解析
+ ```
+ 
+-**agint-dream（host 实装 `0.1.0`，`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-dream\`）**：
++**agint-dream（host 实装 `0.1.0`，`$DSH_HOME\profiles\web\plugins\agint-dream\`）**：
+ 
+ ```
+ lib/index.js              235 行    host Service 注册 + sweep 入口
+diff --git "a/\345\217\230\346\233\264\346\227\245\345\277\227.md" "b/\345\217\230\346\233\264\346\227\245\345\277\227.md"
+index b7d33b7..423c62a 100644
+--- "a/\345\217\230\346\233\264\346\227\245\345\277\227.md"
++++ "b/\345\217\230\346\233\264\346\227\245\345\277\227.md"
+@@ -1122,7 +1122,7 @@ v0.1 的 API 比对只回答「签名有没有变」。有一整类变更它会*
+ ### 本期最值钱的产出：两个「测试全绿、生产全瞎」的 bug
+ 
+ **① `repoRoot` 用 `process.cwd()` 兜底。** 插件跑在 dsh 进程里，cwd 常是人的家目录
+-（本机是 `/home/kylin`），`scanDependencyFace()` 遇到不存在的目录返回**空 Map** ——
++（本机是 `/home/<user>`），`scanDependencyFace()` 遇到不存在的目录返回**空 Map** ——
+ 于是依赖面恒为空、每个版本都判「没有包受影响」。
+ 这是一次彻底的静默假绿，而且看起来完全正常（factsSummary 里只是少几项）。
+ 现在四路兜底：`AGINT_REPO_ROOT` → `AGINT_HOME`/`DSH_HOME`（bundle 位）→
+@@ -1458,7 +1458,7 @@ v0.1 的 API 比对只回答「签名有没有变」。有一整类变更它会*
+    - `pgrep -f 'dsh web'` 会命中执行脚本自身（包装层把整条命令带进 cmdline）⇒ 改用 `ss -ltnpH` 取端口真实持有者。
+    - `AGINT_HOME` 写死旧路径；快照拍的是**不参与挂载的镜像位**（回滚等于没回滚）⇒ 改指 `.agint-bundle`；smoke 写死 6 个 cron job（实际 27）⇒ 改从 `jobs.js` 现读。
+ 
+-5. **preset 沙箱段去机器私有值**（`9bb01f8`）：删掉写死的 `D:\DSH` workspace 与固定 `workspace-write` / `ask` 档位，改「以运行时上下文为准」；沙箱被拒后的升级路径原样保留。
++5. **preset 沙箱段去机器私有值**（`9bb01f8`）：删掉写死的 `<repo-root>` workspace 与固定 `workspace-write` / `ask` 档位，改「以运行时上下文为准」；沙箱被拒后的升级路径原样保留。
+ 
+ 6. **`plugin-preflight` skill 第 5 步接 `redeploy.sh`**（`aafbbcd`）：sync 与重启不再靠人肉，并订正三处过时口径（副本树分工、`profiles/web` 写死、重启三条路）。
+ 
+@@ -1738,7 +1738,7 @@ v0.1 的 API 比对只回答「签名有没有变」。有一整类变更它会*
+ ### ⚠️ 未做
+ 
+ - ✅ **`agint-restart` 0.9.0 的 lib 已同步到宿主部署位**（2026-10-06 实测订正）：仓库 / bundle 位 / 镜像位 **9 个 lib 文件 md5 逐一相同**（含 `client.js` `c9f31d58` / `killer.js` `dca44356`），版本位三处都是 `0.9.0` + `kind: "both"`，`check-wiring` PASS。⚠️ **本节此前写「尚未同步 · check-wiring 报『已全部同步』是假绿」是错的** —— 写文档时未核部署位事实。**但 lib 就位 ≠ 按钮已上线**：仍需老板双击重启 dsh（boot 期插件），且浏览器端无集成测试、killer 真机「有子进程时一起杀干净」待补验。
+-- ✅ **diagnosis reports 表 47 条空壳已清零**（2026-10-06）：`reports` 47 → **0**（`annotations` / `clusters` 本就是 0）。47/47 条**全是空壳**已穷举核验（`annotationCount:0` + 根因分布七键全 0），清表前备份 `D:/DSH/_diag-backup-20261006-090450/`（md5 `903c20b8…` 已对账，可完整回滚）。
++- ✅ **diagnosis reports 表 47 条空壳已清零**（2026-10-06）：`reports` 47 → **0**（`annotations` / `clusters` 本就是 0）。47/47 条**全是空壳**已穷举核验（`annotationCount:0` + 根因分布七键全 0），清表前备份 `<repo-root>/_diag-backup-20261006-090450/`（md5 `903c20b8…` 已对账，可完整回滚）。
+   - ⭐ **清完不会被写回，已用真·端到端证明**（不是静态推断）：真起部署位插件 → 真调生产 `report()` → 直读生产存储，**0 新行** + 返回 `skipped: true` / `skipReason: "no-annotations"`，真日志打出「report() 跳过落盘：annotations=0」。
+   - ⭐ **negative control 精准命中**：临时把守门分支改成 `if (false)` ⇒ reports 立刻涨到 1 行 ⇒ 判据能抓，不是空壳。**已还原部署位**（md5 回到 `09b3623f`）并清掉 NC 残留行。
+   - 验证：部署位 smoke **9/9 PASS** · 仓库位全量 **83/83 PASS** · `check-wiring` PASS。
+@@ -1851,7 +1851,7 @@ v0.1 的 API 比对只回答「签名有没有变」。有一整类变更它会*
+ - **真机「有子进程时一起杀干净」仍待补验**：dsh 由终端启动时 `SESS` 属终端 shell，本方起的后台进程会被 reparent 到终端 bash、挂不到 dsh 底下；只有插件自起的子进程（如 mcp-proxy）在树上，而它间歇出现。两次回执 `tree` 长度均为 1，**不拿沙箱结果充数**。
+ - **`submit()` 无返回值**：页面断 = 成功、没断 = 命令被拒（UI 已写明判据）；`setDraft` 会清空已有草稿。
+ - **本机安装走的是覆盖式同步，不是 install.sh**：dsh 运行时 `safe_rsync` 的 `rmtree` 撞宿主文件占用（`.agent-presets/agint` 被 chokidar 盯着，`PermissionError WinError 5`）⇒ 装到 1/4 步即整轮回滚。详见路线图「安装与多机」。
+-- **多机共仓的绝对路径冲突**：仓库里 `agint-wiki` 的 `root` 与 `agint-input-gateway` 的 `C3_GIT_REPOS` 是另一台机器（`/home/kylin/...`）的路径；本机部署副本已改回 Windows 有效值，`check-wiring` 查 H 因此恒报 1 项待上线。
++- **多机共仓的绝对路径冲突**：仓库里 `agint-wiki` 的 `root` 与 `agint-input-gateway` 的 `C3_GIT_REPOS` 是另一台机器（`/home/<user>/...`）的路径；本机部署副本已改回 Windows 有效值，`check-wiring` 查 H 因此恒报 1 项待上线。
+ 
+ ### 验收
+ 
+@@ -2153,7 +2153,7 @@ git tag -a v0.8.2 -m "v0.8.2 —— 交付形态改 dsh bundle（@agint/host）"
+ 
+ 1. **解决"代码指纹"与"HMR 重载确认"两个反复踩到的真相缺口**——v0.8.0 `lib/fingerprint.js`：`codeFingerprint(dir)` 对目录下 `*.js` 按文件名字典序逐个 sha256，再对「文件名\0哈希\0」序列做一次 sha256 取前 12 位；纯函数、只读、绝不抛（出错返回 null）。`fingerprintChanged(a, b)`：`null` 与 `null` 视为相同（算不出来时不下"变了"的结论）。
+ 2. **重启通知投递收口**——v0.7.0/0.7.1/0.7.2 三连击：恢复通知落盘待投（重启后不再丢消息）+ 注入文案断环退化为纯状态「已重启」+ 同一次 boot 只投一次恢复通知（`deliveredForBoot` 去重位，投递成功才置位，失败仍可在窗口内重试）+ manifest JSON 未转义直引号修复（v0.7.1/v0.8.0/v0.8.1 各踩一次，已换「」并复跑全量测试）。
+-3. **`D:\DSH\_sync_plugin.mjs` 三段式守门脚本**——把"改完 manifest 必须立刻 JSON.parse + 全量测试 + sha256 对齐"从**自觉**升级为**机制**：先扫插件目录全部 `*.json` → `JSON.parse`，`cordis.patch.yml` → YAML 解析，任一失败 → 退出码 2 **不复制任何文件**；全过 → 整目录递归复制到 host 并逐份 sha256 核对（不一致 → 退出码 3）。自检（fail-closed 实证）：塞一个坏 JSON → exit 2 且 host 无残留；清掉后 → 17/17 sha256 一致。
++3. **`<repo-root>\_sync_plugin.mjs` 三段式守门脚本**——把"改完 manifest 必须立刻 JSON.parse + 全量测试 + sha256 对齐"从**自觉**升级为**机制**：先扫插件目录全部 `*.json` → `JSON.parse`，`cordis.patch.yml` → YAML 解析，任一失败 → 退出码 2 **不复制任何文件**；全过 → 整目录递归复制到 host 并逐份 sha256 核对（不一致 → 退出码 3）。自检（fail-closed 实证）：塞一个坏 JSON → exit 2 且 host 无残留；清掉后 → 17/17 sha256 一致。
+ 4. **DSH 宿主启动/重启编排的关键可靠性提升**——`codeStale`（status 每次现算磁盘指纹对比；true = 磁盘改过、进程里仍是旧代码 → 需重启或等 HMR；首次观察到 stale 打一条日志，之后不刷屏）。把"要不要重启"从**靠日志时间戳推断**变**事实**。
+ 
+ ### 验证
+@@ -2292,7 +2292,7 @@ push: origin/main via ghelper kuaishou CDN proxy (https://90759cff-...:443)
+ 
+ ### 推送链路（关键事实，便于复盘）
+ 
+-- 起点：本地 `D:\DSH\project\DSH-AGINT.wiki`，HEAD `a334c26`，本地 `origin/master` 缓存曾被错位更新（脚本侧 bug）
++- 起点：本地 `<repo>.wiki`，HEAD `a334c26`，本地 `origin/master` 缓存曾被错位更新（脚本侧 bug）
+ - 终点：远端 `Anmulzhao/DSH-AGINT.wiki` master = `a334c26`，fetch 验证 `0 0` 一致
+ - 网络：GitHub 直连 `api.github.com` / `github.com` RST；**SSH 22 端口直连**通过认证（`Hi Anmulzhao! You've successfully authenticated`）
+ - 沙箱环境：智进沙箱 PowerShell 里 `git push` 因 msys signal pipe 崩溃（Win32 error 5）—— **不可直接走 `git push`**
+diff --git "a/\345\244\215\347\233\230-2026-09-10-Hermes\345\257\271\346\257\224\344\270\216\344\270\211\346\235\241\345\273\272\350\256\256\345\233\240\346\236\234\345\210\206\346\236\220.md" "b/\345\244\215\347\233\230-2026-09-10-Hermes\345\257\271\346\257\224\344\270\216\344\270\211\346\235\241\345\273\272\350\256\256\345\233\240\346\236\234\345\210\206\346\236\220.md"
+index 5222ce5..ff51dea 100644
+--- "a/\345\244\215\347\233\230-2026-09-10-Hermes\345\257\271\346\257\224\344\270\216\344\270\211\346\235\241\345\273\272\350\256\256\345\233\240\346\236\234\345\210\206\346\236\220.md"
++++ "b/\345\244\215\347\233\230-2026-09-10-Hermes\345\257\271\346\257\224\344\270\216\344\270\211\346\235\241\345\273\272\350\256\256\345\233\240\346\236\234\345\210\206\346\236\220.md"
+@@ -2,7 +2,7 @@
+ 
+ > 手动复盘（2026-09-10）。从老板问"认真分析以上建议是否合理"到逐条核证。
+ > 核心：三条建议方向都对，5 处需要打折/核证；发现 1 条已 applied 提案（README 同步）实际已落地 + 1 处文档滞后未清（T2 状态）。
+-> 数据快照：v0.7.1 / Sprint 14 检测层 / Sprint 15 评估层 / Sprint 16 发布层。Hermes 快照：`D:/Hermes/hermes-agent-2026.9.7` HEAD `91adf58`。
++> 数据快照：v0.7.1 / Sprint 14 检测层 / Sprint 15 评估层 / Sprint 16 发布层。Hermes 快照：`<hermes-repo>/hermes-agent-2026.9.7` HEAD `91adf58`。
+ 
+ ## 一、背景与起点
+ 
+diff --git "a/\345\267\245\344\275\234\346\227\245\345\277\227-2026-09-04.md" "b/\345\267\245\344\275\234\346\227\245\345\277\227-2026-09-04.md"
+index b5accf2..c310b5d 100644
+--- "a/\345\267\245\344\275\234\346\227\245\345\277\227-2026-09-04.md"
++++ "b/\345\267\245\344\275\234\346\227\245\345\277\227-2026-09-04.md"
+@@ -40,9 +40,9 @@
+ - 返回 `{mode:'list', dryRun:true, reason, count, rollbackable:[...], noop:[...]}`
+ 
+ ### 1.3 跨 workspace 同步
+-- 仓库源码：`D:\DSH\project\DSH-AGINT\plugins\agint-mount\`
+-- host 实际加载：`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-mount\`
+-- **关键教训**：cordis.patch.yml 注释「The plugins themselves live at D:\DSH\project\DSH-AGINT\plugins\agint-*」是误导——host 端有独立副本
++- 仓库源码：`<repo>\plugins\agint-mount\`
++- host 实际加载：`$DSH_HOME\profiles\web\plugins\agint-mount\`
++- **关键教训**：cordis.patch.yml 注释「The plugins themselves live at <repo>\plugins\agint-*」是误导——host 端有独立副本
+ - 验证方法：`(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash`
+ - 跨边界写入需 `sandbox_permissions: danger-full-access` + `justification`（workspace-write 拦）
+ 
+@@ -68,7 +68,7 @@
+ - 沙箱限制：`wmic` 不存在 / `tasklist` 拒 / `Get-CimInstance` 返回空——智进找不到 dsh 进程 cmdline，**必须老板手动启停**
+ 
+ ### 1.7 Runbook
+-- `D:\DSH\project\DSH-AGINT\reviews\2026-09-04-mount-restart-runbook.md`
++- `<repo>\reviews\2026-09-04-mount-restart-runbook.md`
+ 
+ ---
+ 
+@@ -118,8 +118,8 @@ execute() {
+ ```
+ 
+ ### 3.3 同步双端
+-- 仓库：`D:\DSH\project\DSH-AGINT\plugins\agint-{mutator,diagnosis}\lib\tools.js`
+-- host：`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-{mutator,diagnosis}\lib\tools.js`
++- 仓库：`<repo>\plugins\agint-{mutator,diagnosis}\lib\tools.js`
++- host：`$DSH_HOME\profiles\web\plugins\agint-{mutator,diagnosis}\lib\tools.js`
+ - 两端 SHA256 hash 一致：
+   - `agint-mutator`: `7334CD47BA743A0D`
+   - `agint-diagnosis`: `44E14DFFF3DDD430`
+@@ -180,7 +180,7 @@ eventBus.deadletterRate=0
+ ## 7. 已知 Bug / 待办
+ 
+ ### 7.1 safe-delete ETIMEDOUT
+-- **症状**：`metrics-collect` 触发后报 `[safe-delete][SAFE_DELETE_BULK_GUARD_ERROR] spawnSync C:\Users\Administrator\.workbuddy\binaries\node\versions\22.22.2\node.exe ETIMEDOUT`
++- **症状**：`metrics-collect` 触发后报 `[safe-delete][SAFE_DELETE_BULK_GUARD_ERROR] spawnSync C:\Users\<user>\.workbuddy\binaries\node\versions\22.22.2\node.exe ETIMEDOUT`
+ - **影响**：非致命，task last 仍填值
+ - **范围**：AGINT 仓库 grep 0 命中，dsh 安装目录也 0 命中——是 dsh host 内部 safe-bulk-guard hook
+ - **下次复盘排查**：
+@@ -219,8 +219,8 @@ eventBus.deadletterRate=0
+ 
+ ## 10. 相关资源
+ 
+-- 复盘文档：`D:\DSH\project\DSH-AGINT\reviews\2026-09-04-mount-restart-runbook.md`
+-- AGENTS.md：`D:\DSH\project\DSH-AGINT\AGENTS.md`（line 16 / 23 / 46 / 102 已对齐）
++- 复盘文档：`<repo>\reviews\2026-09-04-mount-restart-runbook.md`
++- AGENTS.md：`<repo>\AGENTS.md`（line 16 / 23 / 46 / 102 已对齐）
+ - 快照 TS：
+   - `20260904-122851`（v0.6.6 仓座端原状）
+   - `20260904-123541`（host 端 agint-mount 原状备份）
+diff --git "a/\346\214\202\350\275\275-\351\207\215\345\220\257\347\272\242\347\272\277.md" "b/\346\214\202\350\275\275-\351\207\215\345\220\257\347\272\242\347\272\277.md"
+index ee1a0ae..a512bb1 100644
+--- "a/\346\214\202\350\275\275-\351\207\215\345\220\257\347\272\242\347\272\277.md"
++++ "b/\346\214\202\350\275\275-\351\207\215\345\220\257\347\272\242\347\272\277.md"
+@@ -7,7 +7,7 @@
+ 按顺序执行：
+ 
+ 1. **拍 4 份快照**：patch / preset / plugins tar.gz / storages
+-   - ⚠️ **2026-09-28 实测陷阱**：Windows Git Bash 下 `safe-update.sh edit-source` 的 `snapshot_plugins` 会**静默跳过**——`compgen -G "$DSH_HOME/profiles/web/plugins/agint-*"` 解析不了 `C:\Users\...` 混合分隔符路径，输出 `无 agint-* 插件，跳过` 但 **exit 0 不报错**。结果是「改了源码却没留回滚点」。**动手前必须自己确认 tar 真的产出来了**，或手动备份目标文件。
++   - ⚠️ **2026-09-28 实测陷阱**：Windows Git Bash 下 `safe-update.sh edit-source` 的 `snapshot_plugins` 会**静默跳过**——`compgen -G "$DSH_HOME/profiles/web/plugins/agint-*"` 解析不了 `C:\Users\<user>\...` 混合分隔符路径，输出 `无 agint-* 插件，跳过` 但 **exit 0 不报错**。结果是「改了源码却没留回滚点」。**动手前必须自己确认 tar 真的产出来了**，或手动备份目标文件。
+ 2. **`kill -SIGTERM` 而非 SIGKILL**（让 cordis fiber dispose 跑完）
+ 3. **重启后 `cat sentinel.lease` 看 `at` < 30s**
+ 4. **崩了就 `plugin → patch → preset` 倒序回滚**，storage 默认不回滚
+@@ -28,8 +28,8 @@
+ 
+ ## 关键环境变量
+ 
+-- `AGINT_HOME` 规范值：`C:\Users\Administrator\projects\AGINT`（`dreams/` `reviews/` `wiki/` 数据根）
+-- **切勿**指到 `D:\DSH\project源码\DSH-AGINT`（源码母版，`wiki/` 是空目录，指过去会让 dream/wiki/evolve 静默读到空库）
++- `AGINT_HOME` 规范值：`<AGINT_HOME>`（本机数据根，含 `dreams/` `reviews/` `wiki/`）
++- **切勿**指到 `<repo>`（源码母版，`wiki/` 是空目录，指过去会让 dream/wiki/evolve 静默读到空库）
+ - 本机用户级注册表写 `AGINT_HOME` 被 DSH 沙箱策略拒绝（`Requested registry access is not allowed`），故持久钉定需在启动 `dsh web` 的进程环境里由老板手动设置。（原 `bin/restart-runbook.ps1` 里的示例已随该脚本于 2026-09-28 一并删除）
+ 
+ ## 部署同步红线（2026-09-27 复盘收录）
+diff --git "a/\346\214\202\350\275\275\346\270\205\345\215\225-2026-09-16.md" "b/\346\214\202\350\275\275\346\270\205\345\215\225-2026-09-16.md"
+index acf1ee6..206b4c8 100644
+--- "a/\346\214\202\350\275\275\346\270\205\345\215\225-2026-09-16.md"
++++ "b/\346\214\202\350\275\275\346\270\205\345\215\225-2026-09-16.md"
+@@ -2,8 +2,8 @@
+ 
+ > 快照日期：2026-09-16
+ > 数据来源：
+-> - host composition: `C:\Users\Administrator\.dsh\profiles\web\cordis.patch.yml`（最近修改 2026-09-13 02:22）
+-> - preset composition: `C:\Users\Administrator\.dsh\.agent-presets\agint\agent.cordis.yml`（最近修改 2026-09-16 18:50）
++> - host composition: `$DSH_HOME\profiles\web\cordis.patch.yml`（最近修改 2026-09-13 02:22）
++> - preset composition: `$DSH_HOME\.agent-presets\agint\agent.cordis.yml`（最近修改 2026-09-16 18:50）
+ >
+ > 适用对象：智进（`agint` preset）在 `web` profile 上的当前实例
+ 
+@@ -29,7 +29,7 @@
+ |---|---|---|---|---|
+ | 1 | `agint-memory` | `./plugins/agint-memory/lib/index.js` | 长期记忆（L1-L4 遗忘） | `agint_memory` |
+ | 2 | `agint-dream` | `./plugins/agint-dream/lib/index.js` | 夜间梦境（light → REM → deep） | 写到 `AGINT_HOME/dreams/` |
+-| 3 | `agint-wiki` | `./plugins/agint-wiki/lib/index.js` | 知识库 | `D:/DSH/wiki` |
++| 3 | `agint-wiki` | `./plugins/agint-wiki/lib/index.js` | 知识库 | `$AGINT_HOME/wiki` |
+ | 4 | `agint-cron` | `./plugins/agint-cron/lib/index.js` | 定时任务 | `agint_cron` |
+ | 5 | `agint-rules` | `./plugins/agint-rules/lib/index.js` | 规则门禁（advisory/ask/deny） | `agint_rules` |
+ | 6 | `agint-metrics` | `./plugins/agint-metrics/lib/index.js` | 进化指标（kv 时间序列） | `agint_metrics` |
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-diagnosis.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-diagnosis.md"
+index d5b50c2..3ccb362 100644
+--- "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-diagnosis.md"
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-diagnosis.md"
+@@ -147,7 +147,7 @@ Service 出参剥回 FROZEN 业务字段；storage entry 多带 metadata 让 L1-
+ 
+ ```sh
+ # 跑 plugin-check（8 维度）
+-cd /home/anmul/projects/AGINT
++cd <repo>
+ ./bin/plugin-check.sh plugins/agint-diagnosis
+ 
+ # 跑 smoke（5 个用例）
+diff --git "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-mutator.md" "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-mutator.md"
+index 174e255..15dc3e7 100644
+--- "a/\346\217\222\344\273\266\350\247\204\346\240\274-agint-mutator.md"
++++ "b/\346\217\222\344\273\266\350\247\204\346\240\274-agint-mutator.md"
+@@ -184,7 +184,7 @@ PIPELINE_REORDER 与 ARCHITECTURE_PATCH 风险高于本 sprint 价值——前
+ 
+ ```sh
+ # 跑 plugin-check（8 维度）
+-cd /home/anmul/projects/AGINT
++cd <repo>
+ ./bin/plugin-check.sh plugins/agint-mutator
+ 
+ # 跑 smoke（9 个用例）
+diff --git "a/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.1-\345\256\211\350\243\205\345\212\240\350\275\275bug.md" "b/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.1-\345\256\211\350\243\205\345\212\240\350\275\275bug.md"
+index 5eef3eb..6873646 100644
+--- "a/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.1-\345\256\211\350\243\205\345\212\240\350\275\275bug.md"
++++ "b/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.1-\345\256\211\350\243\205\345\212\240\350\275\275bug.md"
+@@ -19,7 +19,7 @@ AGINT 第一次在新装的 dsh 上跑挂,排查过程修了三处问题:
+ ### 现象
+ 
+ ```
+-Error: dsh: failed to parse overlay /home/anmul/.dsh/profiles/web/cordis.patch.yml:
++Error: dsh: failed to parse overlay $DSH_HOME/profiles/web/cordis.patch.yml:
+ YAMLException: end of the stream or a document separator is expected (17:1)
+ ```
+ 
+@@ -102,7 +102,7 @@ const inject = ['timer'];  // 正确
+ 
+ ```
+ (node:1534906) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of
+-file:///home/anmul/.dsh/profiles/web/plugins/agint-rules/lib/index.js is not specified
++file://$DSH_HOME/profiles/web/plugins/agint-rules/lib/index.js is not specified
+ and it doesn't parse as CommonJS.
+ Reparsing as ES module because module syntax was detected. This incurs a performance
+ overhead.
+diff --git "a/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.7.1-sync-snapshot.md" "b/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.7.1-sync-snapshot.md"
+index 09d04c9..31a0b04 100644
+--- "a/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.7.1-sync-snapshot.md"
++++ "b/\346\226\207\346\241\243-\346\225\231\350\256\255-v0.7.1-sync-snapshot.md"
+@@ -49,7 +49,7 @@
+ 
+ ### 仓库 vs host 的角色定位（AGENTS.md 第22 行原文）
+ 
+-> 仓库 `D:\DSH\project\DSH-AGINT\plugins/agint-*/` 是**源码母版**，host 实际加载的是 `$DSH_HOME/profiles/web/plugins/agint-*/lib/index.js`。改 plugin 源码后必须 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash` 核对，否则仓库改完 host 不生效。
++> 仓库 `<repo>\plugins/agint-*/` 是**源码母版**，host 实际加载的是 `$DSH_HOME/profiles/web/plugins/agint-*/lib/index.js`。改 plugin 源码后必须 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash` 核对，否则仓库改完 host 不生效。
+ 
+ **这次发现的关键补充**：
+ - **lib/index.js 同步走 install 脚本**（隐式），**lib/tools.js 同步靠人工**（显式）
+@@ -104,7 +104,7 @@
+ ```powershell
+ # 1. hash 对比（22 个 plugin）
+ foreach ($p in @('agint-memory','agint-wiki','agint-cron','agint-rules','agint-metrics','agint-evolve','agint-dream','agint-self-model','agint-event-bus','agint-diagnosis','agint-population','agint-mutator','agint-mount','agint-evolution-memory')) {
+-  $r = "D:\DSH\project\DSH-AGINT\plugins\$p\lib\tools.js"
++  $r = "<repo>\plugins\$p\lib\tools.js"
+   $h = "$env:USERPROFILE\.dsh\profiles\web\plugins\$p\lib\tools.js"
+   $rh = (Get-FileHash -Algorithm SHA256 $r -ErrorAction SilentlyContinue).Hash.Substring(0,12)
+   $hh = (Get-FileHash -Algorithm SHA256 $h -ErrorAction SilentlyContinue).Hash.Substring(0,12)
+@@ -112,7 +112,7 @@ foreach ($p in @('agint-memory','agint-wiki','agint-cron','agint-rules','agint-m
+ }
+ 
+ # 2. manifest 数量对比
+-$repoManifests = (Get-ChildItem -Recurse -Filter manifest.json 'D:\DSH\project\DSH-AGINT\plugins' | Where-Object { $_.FullName -notmatch 'manifest-baseline' }).Count
++$repoManifests = (Get-ChildItem -Recurse -Filter manifest.json '<repo>\plugins' | Where-Object { $_.FullName -notmatch 'manifest-baseline' }).Count
+ $hostManifests = (Get-ChildItem -Recurse -Filter manifest.json "$env:USERPROFILE\.dsh\profiles\web\plugins" | Where-Object { $_.FullName -notmatch 'test\\fixtures' }).Count
+ Write-Host "manifest count: repo=$repoManifests host=$hostManifests"
+ ```
+\ No newline at end of file
+diff --git "a/\346\226\207\346\241\243-\350\277\220\347\273\264-\346\262\273\347\220\206\350\264\237\345\200\272.md" "b/\346\226\207\346\241\243-\350\277\220\347\273\264-\346\262\273\347\220\206\350\264\237\345\200\272.md"
+index 21366c6..914d104 100644
+--- "a/\346\226\207\346\241\243-\350\277\220\347\273\264-\346\262\273\347\220\206\350\264\237\345\200\272.md"
++++ "b/\346\226\207\346\241\243-\350\277\220\347\273\264-\346\262\273\347\220\206\350\264\237\345\200\272.md"
+@@ -20,7 +20,7 @@
+ - **提案 272b8eb1**：`rule_set_enabled` × 3 → 3 条 v1.0 规则禁用 OK，AGINT v0.5.1 与规则体系对齐
+ - **提案 7561017e**：
+   - `safe-update.sh edit-source` 拍快照（cordis.patch + preset OK；plugins tar 触发 safe-update.sh 的 tar glob bug，已用 `find` 手动补 854KB 完整备份 `agint-plugins-manual-20260821-224057.tar.gz`）
+-  - 改 `/home/anmul/.dsh/profiles/web/plugins/agint-wiki/lib/index.js` line 159-160：加 `.md` 后缀兜底（obsidian `[[xxx]]` 兼容）
++  - 改 `$DSH_HOME/profiles/web/plugins/agint-wiki/lib/index.js` line 159-160：加 `.md` 后缀兜底（obsidian `[[xxx]]` 兼容）
+   - `node --check` 通过；`bin/plugin-check.sh agint-wiki` 0 fail（4 warn 与改动无关）
+   - `safe-update.sh restart` 走 SIGTERM 优雅停 + 启 + smoke 全过
+   - `wiki_lint` 复测：**broken 5→0，orphan 1→1，验证指标 0%**（≤ 10% target 超额达成）
+diff --git "a/\347\211\210\346\234\254\344\276\235\350\265\226\345\210\206\346\236\220-2026-09-16.md" "b/\347\211\210\346\234\254\344\276\235\350\265\226\345\210\206\346\236\220-2026-09-16.md"
+index b5bb67e..fc8d7b4 100644
+--- "a/\347\211\210\346\234\254\344\276\235\350\265\226\345\210\206\346\236\220-2026-09-16.md"
++++ "b/\347\211\210\346\234\254\344\276\235\350\265\226\345\210\206\346\236\220-2026-09-16.md"
+@@ -1,7 +1,7 @@
+ # AGINT 插件版本依赖分析
+ 
+ > 快照日期：2026-09-16
+-> 扫描范围：`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-**\package.json`（30 个插件 + 5 个嵌套子插件）
++> 扫描范围：`$DSH_HOME\profiles\web\plugins\agint-**\package.json`（30 个插件 + 5 个嵌套子插件）
+ > 解析方式：Node.js `JSON.parse`（绕过 PowerShell 中 JSON 中文编码坑）
+ 
+ ## 一、TL;DR
+@@ -240,7 +240,7 @@ skill-graph 用到了平台 tools registry。通配符风险同 §4.2。
+ 
+ ```powershell
+ # 1. 解析所有 package.json
+-$dirs = Get-ChildItem "C:\Users\Administrator\.dsh\profiles\web\plugins" -Directory -Filter "agint-*"
++$dirs = Get-ChildItem "$env:DSH_HOME\profiles\web\plugins" -Directory -Filter "agint-*"
+ node -e "
+   const fs=require('fs'),p=require('path');
+   // ...（见 wiki/AGINT/挂载清单-2026-09-16.md）
+diff --git "a/\350\256\276\350\256\241-P2-1-\350\277\233\345\214\226\350\275\250\350\277\271\350\256\260\345\275\225.md" "b/\350\256\276\350\256\241-P2-1-\350\277\233\345\214\226\350\275\250\350\277\271\350\256\260\345\275\225.md"
+index a498646..fbacbe2 100644
+--- "a/\350\256\276\350\256\241-P2-1-\350\277\233\345\214\226\350\275\250\350\277\271\350\256\260\345\275\225.md"
++++ "b/\350\256\276\350\256\241-P2-1-\350\277\233\345\214\226\350\275\250\350\277\271\350\256\260\345\275\225.md"
+@@ -44,7 +44,7 @@
+ 
+ ## 〇ter、v0.2 → v0.3 处置：Hermes 上游源码对照（2026-09-12）
+ 
+-> **取证对象**：Hermes 仓库 `D:/DSH/project源码/Hermes/`（Python）。相关文件：`agent/trajectory.py`、`hermes_state_common.py`、`hermes_state_messages.py`、`batch_runner.py`、`trajectory_compressor.py`、`hermes_cli/plugins.py`、`agent/session_persistence.py`。
++> **取证对象**：Hermes 仓库 `<hermes-repo>/`（Python）。相关文件：`agent/trajectory.py`、`hermes_state_common.py`、`hermes_state_messages.py`、`batch_runner.py`、`trajectory_compressor.py`、`hermes_cli/plugins.py`、`agent/session_persistence.py`。
+ > **为什么做这一轮**：本稿的自我要求是"每个声称都要核实"。**Hermes 是本设计的灵感来源之一，因此它自己的实现同样要核**——核实结果意外地给本稿提供了**正面论据**（Hermes 在容量治理上是空白的）和**两条可直接吸收的做法**。
+ 
+ | # | 本稿说法 / 做法 | Hermes 实证 | v0.3 处置 |
+@@ -501,7 +501,7 @@ maxBytes     = 1800 × 65KB(P95, 口径A) ≈ 117 MB   ← 对 dsh-storage-json
+ **实测缺口（这条最有说服力）**：核对 `agint_evolution.json` 实况 —— `evolution_log` **0 行**、`success_template` **0 行**、`failure_pattern` **4 行**。其 `evidence` 字段的实际内容是：
+ 
+ ```json
+-"evidence": "target=C:\\Users\\Administrator\\.dsh\\profiles\\web\\plugins\\agint-memory reason=unknown"
++"evidence": "target=<DSH_HOME>\\profiles\\web\\plugins\\agint-memory reason=unknown"
+ ```
+ 
+ **这是一句无结构文本，没有任何可回放的原始证据**——"失败模式"说得出结论，却说不出它是从哪次执行里总结出来的。这正是 P2-1 存在的理由：**补上「原始证据层」，让 `failure_pattern.evidence` 从「一句话」变成「一个可点开回放的 `trajectoryId`」**。
+diff --git "a/\350\256\276\350\256\241-P2-2-\346\212\200\350\203\275\344\275\277\347\224\250\347\273\237\350\256\241\344\270\216\345\255\246\344\271\240\345\233\276\350\260\261.md" "b/\350\256\276\350\256\241-P2-2-\346\212\200\350\203\275\344\275\277\347\224\250\347\273\237\350\256\241\344\270\216\345\255\246\344\271\240\345\233\276\350\260\261.md"
+index b49880e..5de3b80 100644
+--- "a/\350\256\276\350\256\241-P2-2-\346\212\200\350\203\275\344\275\277\347\224\250\347\273\237\350\256\241\344\270\216\345\255\246\344\271\240\345\233\276\350\260\261.md"
++++ "b/\350\256\276\350\256\241-P2-2-\346\212\200\350\203\275\344\275\277\347\224\250\347\273\237\350\256\241\344\270\216\345\255\246\344\271\240\345\233\276\350\260\261.md"
+@@ -52,7 +52,7 @@
+ 
+ ## 〇ter、v0.2 → v0.3 处置：Hermes 上游源码对照（2026-09-12）
+ 
+-> **取证对象**：Hermes 仓库 `D:/DSH/project源码/Hermes/`（Python）。相关文件：`agent/learning_graph.py`、`tools/skill_usage.py`、`agent/skill_utils.py`、`agent/curator.py`、`agent/prompt_builder.py`、`agent/background_review.py`、`agent/insights.py`。
++> **取证对象**：Hermes 仓库 `<hermes-repo>/`（Python）。相关文件：`agent/learning_graph.py`、`tools/skill_usage.py`、`agent/skill_utils.py`、`agent/curator.py`、`agent/prompt_builder.py`、`agent/background_review.py`、`agent/insights.py`。
+ > **为什么做这一轮**：v0.2 已经证明"三个计算源全部产不出数据"，但**止步于"记录预期为 0"，没有回头问"这个设计方向对不对"**。Hermes 的对照给出了一个更简的答案。
+ 
+ | # | v0.2 说法 / 做法 | Hermes 实证 | v0.3 处置 |
+diff --git "a/\350\256\276\350\256\241-P2-3-\350\277\233\345\214\226\344\273\273\345\212\241\345\255\220\344\273\243\347\220\206\347\274\226\346\216\222\345\242\236\345\274\272.md" "b/\350\256\276\350\256\241-P2-3-\350\277\233\345\214\226\344\273\273\345\212\241\345\255\220\344\273\243\347\220\206\347\274\226\346\216\222\345\242\236\345\274\272.md"
+index d5ff806..2544af9 100644
+--- "a/\350\256\276\350\256\241-P2-3-\350\277\233\345\214\226\344\273\273\345\212\241\345\255\220\344\273\243\347\220\206\347\274\226\346\216\222\345\242\236\345\274\272.md"
++++ "b/\350\256\276\350\256\241-P2-3-\350\277\233\345\214\226\344\273\273\345\212\241\345\255\220\344\273\243\347\220\206\347\274\226\346\216\222\345\242\236\345\274\272.md"
+@@ -508,7 +508,7 @@ $DSH_HOME/storages/agint_evolve_orchestrator.json
+   // 工作区信息
+   workspace: {
+     path: "/tmp/agint-evo-br001-task001-abc123",
+-    baseDir: "/home/user/project",
++    baseDir: "<repo>",
+     copyMode: "symlink" | "copy" | "git-worktree",
+     sizeBytes: null  // 清理前统计
+   },
+diff --git "a/\350\256\276\350\256\241-P3-1-\350\256\260\345\277\206\345\216\213\347\274\251\346\243\200\346\237\245\347\202\271\346\234\272\345\210\266.md" "b/\350\256\276\350\256\241-P3-1-\350\256\260\345\277\206\345\216\213\347\274\251\346\243\200\346\237\245\347\202\271\346\234\272\345\210\266.md"
+index 0a28743..23ab00d 100644
+--- "a/\350\256\276\350\256\241-P3-1-\350\256\260\345\277\206\345\216\213\347\274\251\346\243\200\346\237\245\347\202\271\346\234\272\345\210\266.md"
++++ "b/\350\256\276\350\256\241-P3-1-\350\256\260\345\277\206\345\216\213\347\274\251\346\243\200\346\237\245\347\202\271\346\234\272\345\210\266.md"
+@@ -64,7 +64,7 @@
+ 
+ ## 〇ter、v0.2 → v0.3 处置：Hermes 上游源码对照（2026-09-12）
+ 
+-> **取证对象**：Hermes 仓库 `D:/DSH/project源码/Hermes/`（Python）。相关文件：`agent/context_compressor.py`、`agent/conversation_compression.py`、`agent/memory_provider.py`、`agent/memory_manager.py`、`agent/context_engine.py`、`hermes_state_messages.py`、`tools/session_search_tool.py`、`hermes_cli/config_defaults.py`。
++> **取证对象**：Hermes 仓库 `<hermes-repo>/`（Python）。相关文件：`agent/context_compressor.py`、`agent/conversation_compression.py`、`agent/memory_provider.py`、`agent/memory_manager.py`、`agent/context_engine.py`、`hermes_state_messages.py`、`tools/session_search_tool.py`、`hermes_cli/config_defaults.py`。
+ > **为什么做这一轮**：P3-1 的立意是"提炼语义洞察"，但**从未验证过"洞察提取"是不是达成 M4 的必要条件**。Hermes 是本设计的灵感来源之一，它给出了一个"不做洞察提取也能达成同一目标"的完整反例。
+ 
+ | # | v0.2 说法 | Hermes 实证 | v0.3 处置 |
+diff --git "a/\350\256\276\350\256\241-agint-dream-DSH-subagent\351\252\214\350\257\201.md" "b/\350\256\276\350\256\241-agint-dream-DSH-subagent\351\252\214\350\257\201.md"
+index b56e38e..4ee3f98 100644
+--- "a/\350\256\276\350\256\241-agint-dream-DSH-subagent\351\252\214\350\257\201.md"
++++ "b/\350\256\276\350\256\241-agint-dream-DSH-subagent\351\252\214\350\257\201.md"
+@@ -11,7 +11,7 @@
+ 
+ **结果**：
+ - Node v24.20.0
+-- DSH_HOME = C:\Users\Administrator\.dsh
++- DSH_HOME = $DSH_HOME
+ - session 数据存在
+ - 时间戳 2026-09-05T10:41:17Z
+ 
+diff --git "a/\350\256\276\350\256\241-agint-dream-P2\351\200\211\345\236\213\350\256\272\350\257\201.md" "b/\350\256\276\350\256\241-agint-dream-P2\351\200\211\345\236\213\350\256\272\350\257\201.md"
+index 4a081e1..2307252 100644
+--- "a/\350\256\276\350\256\241-agint-dream-P2\351\200\211\345\236\213\350\256\272\350\257\201.md"
++++ "b/\350\256\276\350\256\241-agint-dream-P2\351\200\211\345\236\213\350\256\272\350\257\201.md"
+@@ -31,7 +31,7 @@ P2 要给 agint-dream 加 short-term recall store，让 frequency / consolidatio
+ 
+ 虽然我之前给老板说"openclaw 是 sqlite"，但准确说法是：
+ 
+-- `D:\openclaw\src\plugin-state\plugin-state-store.ts` 注释 "**Public plugin-state facade over the sqlite-backed store**"
++- `<openclaw>\src\plugin-state\plugin-state-store.ts` 注释 "**Public plugin-state facade over the sqlite-backed store**"
+ - 真实文件：`state.sqlite`（多处测试断言 `fs.existsSync(... 'state.sqlite')`）
+ - 但插件代码不直接写 sqlite，走抽象的 `runtime.state.openKeyedStore<...>({namespace, maxEntries})`
+ - 这层抽象在生产用 sqlite，在测试用 in-memory store
+diff --git "a/\350\256\276\350\256\241-skill-\346\217\220\350\256\256\351\223\276\350\267\257.md" "b/\350\256\276\350\256\241-skill-\346\217\220\350\256\256\351\223\276\350\267\257.md"
+index 186af29..0265a52 100644
+--- "a/\350\256\276\350\256\241-skill-\346\217\220\350\256\256\351\223\276\350\267\257.md"
++++ "b/\350\256\276\350\256\241-skill-\346\217\220\350\256\256\351\223\276\350\267\257.md"
+@@ -21,7 +21,7 @@
+ 
+ **目标**：让智进能从「每天的使用痕迹」自动提出值得固化成 skill 的东西，并在**不污染预设技能、可回滚**的前提下安全落地。
+ 
+-**现状缺口**：`agint.evolve` 的 `evolve_propose(category:'skill')` 只是**提案记录器**——`propose()` 只 `t.put(rec.id, rec)` 存一条记录，**不写任何 skill 文件**；无 draft/patch/evaluate/apply/reject/quarantine 生命周期；无落地前校验；无回滚。skill 文件实际位于 `C:\Users\Administrator\.dsh\.agent-presets\agint\skills\`（**在 workspace-write 边界外**）。
++**现状缺口**：`agint.evolve` 的 `evolve_propose(category:'skill')` 只是**提案记录器**——`propose()` 只 `t.put(rec.id, rec)` 存一条记录，**不写任何 skill 文件**；无 draft/patch/evaluate/apply/reject/quarantine 生命周期；无落地前校验；无回滚。skill 文件实际位于 `$DSH_HOME\.agent-presets\agint\skills\`（**在 workspace-write 边界外**）。
+ 
+ ---
+ 
+@@ -148,8 +148,8 @@ output:
+ 改的是 host 插件 `agint-evolve` + 跨边界写 preset skills：
+ 
+ 1. **拍 4 份快照**：`cordis.patch.yml` / `agent.cordis.yml`(preset) / `plugins tar.gz` / `storages`。
+-2. **改 repo 源码** `D:\DSH\project\DSH-AGINT\plugins\agint-evolve\lib\*`。
+-3. **同步 host 端**：`C:\Users\Administrator\.dsh\profiles\web\plugins\agint-evolve\lib\*`，核对 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash`。
++2. **改 repo 源码** `<repo>\plugins\agint-evolve\lib\*`。
++3. **同步 host 端**：`$DSH_HOME\profiles\web\plugins\agint-evolve\lib\*`，核对 `(Get-FileHash repo).Hash -eq (Get-FileHash host).Hash`。
+ 4. **`kill -SIGTERM`**（非 SIGKILL）让 cordis fiber dispose 跑完；重启。
+ 5. 重启后 `cat sentinel.lease` 看 `at` < 30s。
+ 6. 崩了按 `plugin → patch → preset` **倒序回滚**，storage 默认不回滚。
+diff --git "a/\350\257\204\345\256\241-Hermes\345\257\271\347\205\247-P2-1-P2-2-P2-3-P3-1.md" "b/\350\257\204\345\256\241-Hermes\345\257\271\347\205\247-P2-1-P2-2-P2-3-P3-1.md"
+index a37b0e1..7bb06c9 100644
+--- "a/\350\257\204\345\256\241-Hermes\345\257\271\347\205\247-P2-1-P2-2-P2-3-P3-1.md"
++++ "b/\350\257\204\345\256\241-Hermes\345\257\271\347\205\247-P2-1-P2-2-P2-3-P3-1.md"
+@@ -2,7 +2,7 @@
+ 
+ > **评审时间**：2026-09-12
+ > **评审对象**：`设计-P2-1-进化轨迹记录.md`（v0.2）/ `设计-P2-2-技能使用统计与学习图谱.md`（v0.2）/ `设计-P2-3-进化任务子代理编排增强.md`（v0.1-draft）/ `设计-P3-1-记忆压缩检查点机制.md`（v0.2）/ `架构.md`
+-> **证据来源**：Hermes 源码仓库 `D:/DSH/project源码/Hermes/`（Python，根目录与 `hermes-agent-2026.9.7/` 两份内容一致）。所有引用均带 `文件:行号`。
++> **证据来源**：Hermes 源码仓库 `<hermes-repo>/`（Python，根目录与 `hermes-agent-2026.9.7/` 两份内容一致）。所有引用均带 `文件:行号`。
+ > **方法论**：沿用 2026-09-10 复盘的三条 lesson——**① 引用必须核；② 只有形容词没有数字 = 没核过；③ "我没找到" ≠ "不存在"**。本轮对 Hermes 侧只做**取证与对照**，不推断 AGINT 该怎么做（结论在第四节）。
+ >
+ > **⚠️ 2026-09-12 当日追加（两处）**：
+diff --git "a/\350\264\241\347\214\256\346\214\207\345\215\227.md" "b/\350\264\241\347\214\256\346\214\207\345\215\227.md"
+index fad503b..33240a2 100644
+--- "a/\350\264\241\347\214\256\346\214\207\345\215\227.md"
++++ "b/\350\264\241\347\214\256\346\214\207\345\215\227.md"
+@@ -28,4 +28,20 @@
+ - 教训/方法 → 仓库内 docs 相应位置
+ - 知识沉淀 → 框架文档，涉及概念类可考虑并入本 Wiki
+ 
++### 脱敏占位约定（2026-12-16 起，硬性）
++
++Wiki 是公开站，**不得出现本机私有路径**。写文档、贴日志、搬复盘时按此表替换：
++
++| 原值 | 占位 | 备注 |
++|---|---|---|
++| `C:\Users\<用户名>\.dsh`、`/home/<用户名>/.dsh` | `$DSH_HOME` | PowerShell 片段用 `$env:DSH_HOME`；JSON/转义串用 `<DSH_HOME>` |
++| 仓库克隆路径（任意盘的 `.../DSH-AGINT`） | `<repo>` | 上级目录用 `<repo-root>` |
++| 其他仓库（如 Hermes、openclaw） | `<hermes-repo>`、`<openclaw>` | 同理按 `<名字-repo>` |
++| 数据根的具体值 | `<AGINT_HOME>`、`/path/to/dsh-home` | 环境变量赋值示例写通用路径，不写实测路径 |
++| Node 等系统安装路径 | `<NODE_HOME>` | 保留 `node.exe` / `bin/node` 结构 |
++| 用户名、机器昵称 | `<user>`、`另一台机器` | 只保留路径结构，不保留人名 |
++
++- 代码块改完必须仍能看出命令结构（管道、参数、引号不破）；拿不准的保留原样并在 PR 说明里列出。
++- 自检：`grep -rnE '[A-Za-z]:\\|/home/[a-z]' --include=*.md .` 应只剩占位符。
++
+ > 注意：不要提交任何 secrets / token 到仓库或 Wiki。密钥一律走 `$DSH_HOME/secrets/`。
+diff --git "a/\350\267\257\347\272\277\345\233\276-\345\267\262\345\256\214\346\210\220.md" "b/\350\267\257\347\272\277\345\233\276-\345\267\262\345\256\214\346\210\220.md"
+index 267b8f9..87ccf08 100644
+--- "a/\350\267\257\347\272\277\345\233\276-\345\267\262\345\256\214\346\210\220.md"
++++ "b/\350\267\257\347\272\277\345\233\276-\345\267\262\345\256\214\346\210\220.md"
+@@ -470,7 +470,7 @@ Sprint 21（12-08 ~ 12-21）→ P7.5 全线收口 + P8 前置
+ - [x] **事件投递可查**（`agint-event-bus` 0.7.3 + family-panel 0.2.4 → 0.2.6，方案 A 落盘 + 方案 B 聚合出口）
+ - [x] **接线契约收口 + 静默失败四连修** ✅ 三条 negative control 实跑：熔断改回静默 → 5/5 全红 · 空壳守门恒不拦 → 1 条红 · CRITICAL 降级不抛 → 3 条红。
+ - [x] **部署 v0.11.0 的 lib 到宿主** ✅ **2026-10-06 核实**：`agint-restart` 9 个 lib 文件仓库/bundle/镜像**三位 md5 逐一相同**（`client.js` `c9f31d58` · `killer.js` `dca44356` · `index.js` `ba1c4165`），版本位三处 `0.9.0` + `kind:"both"`，`check-wiring` PASS。⚠️ **订正**：此前文档写「尚未同步部署位 · `check-wiring` 报『已全部同步』是假绿」是**错的** —— 错因是写文档时只看了门禁输出没做三位 md5 对账；门禁在无仓库改动时报「已全部同步」是对的。
+-- [x] **清 diagnosis reports 表 47 条空壳** ✅ **2026-10-06**（老板双击停宿主后清）：`reports` 47 → **0**，清前备份 `D:/DSH/_diag-backup-20261006-090450/`（md5 `903c20b8…` 已对账，可完整回滚）。47/47 全是空壳已**穷举核验**（`annotationCount:0` + 根因分布七键全 0）。⭐ **清完不会被写回已用真·端到端证明**：真起部署位插件 → 真调生产 `report()` → 直读生产存储 0 新行 + 返回 `skipped:true` / `skipReason:"no-annotations"`；**negative control 精准命中**（守门改成 `if(false)` ⇒ 立刻涨 1 行，已还原 + 清残留）。部署位 smoke 9/9 · 仓库位全量 83/83 · `check-wiring` PASS。
++- [x] **清 diagnosis reports 表 47 条空壳** ✅ **2026-10-06**（老板双击停宿主后清）：`reports` 47 → **0**，清前备份 `<repo-root>/_diag-backup-20261006-090450/`（md5 `903c20b8…` 已对账，可完整回滚）。47/47 全是空壳已**穷举核验**（`annotationCount:0` + 根因分布七键全 0）。⭐ **清完不会被写回已用真·端到端证明**：真起部署位插件 → 真调生产 `report()` → 直读生产存储 0 新行 + 返回 `skipped:true` / `skipReason:"no-annotations"`；**negative control 精准命中**（守门改成 `if(false)` ⇒ 立刻涨 1 行，已还原 + 清残留）。部署位 smoke 9/9 · 仓库位全量 83/83 · `check-wiring` PASS。
+   -根因链：`agint_evolution.json` 的 failure_pattern 8 条 < `COLD_START_MIN=10` → `annotate()` 抛 cold-start（有意设计，不改）→ annotations 0 行 ⇒ 空壳。**光等不会自己涨**（最新 failure_pattern 是 9 月的）。
+   - ⚠️ **观察项未改**：守门代码在**表满检查之后**（`lib/index.js:372` 撞 cap 抛错 → `:396` 才判空壳）。清表后 cap 压力解除，但顺序偏后属独立观察项。
+ 
+@@ -597,7 +597,7 @@ Sprint 21（12-08 ~ 12-21）→ P7.5 全线收口 + P8 前置
+ - **D6：防回潮门禁**：`agint-mount` 早已走 `process.env.DSH_HOME`（2026-10-21），补 `check-boundary` B2 规则 `host-service-key-selfinvent` —— 写回 `ctx.get('dshHome'|'profilesDir')` 即 exit 1（阴性对照：注入旧写法红、还原绿）。
+ - **部署一键化**：`install/redeploy.sh`（装 + 部署位核验 + 重启 + 启动后核验，fail-closed，约 55s，退出码 0/1/2/3/4/5 分级）。
+ - **`bin/safe-update.sh` 两处静默失败 + 四处过时默认值**：`restart` 因非交互 PATH 缺 nvm bin 把服务停在停止态；`pgrep -f 'dsh web'` 会命中执行脚本自身；`AGINT_HOME` 写死旧路径；快照拍的是不参与挂载的镜像位（回滚等于没回滚）；smoke 写死 6 个 cron job（实际 27）。
+-- **preset 沙箱段去机器私有值**：删写死的 `D:\DSH` workspace 与固定 `workspace-write` / `ask` 档位，改「以运行时上下文为准」。
++- **preset 沙箱段去机器私有值**：删写死的 `<repo-root>` workspace 与固定 `workspace-write` / `ask` 档位，改「以运行时上下文为准」。
+ - **`plugin-preflight` skill 第 5 步接 `redeploy.sh`** 并订正三处过时口径。
+ - **真机取证**（读生产 `agint_tool_stats.jsonl`）：412/4746 行带 token 值、累计 437,957 tokens；当期 7 天 token 覆盖 93.85%、基线窗 0% ⇒ 判定 `unknown`（**正确结论**：基线无历史 token 数据，护栏如实承认未生效；待覆盖 ≥50% 自动出结论）。
+ - **验收（2026-10-27 实跑）**：30 条单测全绿（tool-stats 9 / eval 16 / policy 5，⛔ 阴性对照 13 处）；8 个门禁 exit 0（部署后 `check-wiring` **零漂移**）；`redeploy.sh` 全绿（install exit 0 / 端口 19s 就绪 / 27 cron job / 无 `skipping profile bundle`）。
+@@ -670,7 +670,7 @@ Sprint 21（12-08 ~ 12-21）→ P7.5 全线收口 + P8 前置
+ 
+ **11-30 结构变更**：
+ 
+-- 决策系统 + 智进·投研 preset 拆出独立仓 `Anmulzhao/agint-invest`（本地 `D:/DSH/决策系统/`）。
++- 决策系统 + 智进·投研 preset 拆出独立仓 `Anmulzhao/agint-invest`（本地 `<repo-root>/决策系统/`）。
+ - `agint-presets` 删 investor、v0.4.1 → v0.5.0；bundle `@agint/invest` 已注册。
+ - 三个「零报错但功能不对」的坑：MSYS 路径 `/d/x` 未规范化、`tar` 备份被 `2>/dev/null` 吞成空操作、源仓落后部署位 51 行。
+ 
+diff --git "a/\350\267\257\347\272\277\345\233\276.md" "b/\350\267\257\347\272\277\345\233\276.md"
+index e646988..e62ac4e 100644
+--- "a/\350\267\257\347\272\277\345\233\276.md"
++++ "b/\350\267\257\347\272\277\345\233\276.md"
+@@ -236,7 +236,7 @@ P0–P6 已收口。详细归档见 [路线图-已完成](./路线图-已完成.
+ **安装与多机**：
+ 
+ - [ ] `install.sh` 在 dsh 运行时装不动 —— **已三处加固，未根治**（commit `a295283`：`safe_rsync` 补三处降级，`dsh` 运行时不再「装不动」）。剩余风险：`safe_rsync` 的 python 回退 `rmtree(dst)` 仍可能撞 chokidar 文件锁
+-- [ ] 两台机器共仓却各自硬编码绝对路径（谁后装谁覆盖）：仓库默认值是 kylin 那台的 `/home/kylin/...`，本机是 `D:/DSH/...`。当前只改部署副本、不动仓库。未根治。正确解法 = 路径改环境可覆盖或拆机器级 override（多机配置分层工作包 11-18 已论证、未实施）
++- [ ] 两台机器共仓却各自硬编码绝对路径（谁后装谁覆盖）：仓库默认值是另一台机器的 `/home/<user>/...`，本机是 `<repo-root>/...`。当前只改部署副本、不动仓库。未根治。正确解法 = 路径改环境可覆盖或拆机器级 override（多机配置分层工作包 11-18 已论证、未实施）
+ 
+ **融合采用 · dsh 官方路线**（适配性质轻活，不占 AGINT 主线）：
+ 
+-- 
+2.47.3
+
