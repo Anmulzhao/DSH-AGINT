@@ -139,6 +139,48 @@ function apply(ctx, config) {
     }
   };
 
+  // ── 检索索引（2026-12-16）────────────────────────────────────────────
+  // 病：search() / lint() 每次都 walk 整棵树 + readFile + toLowerCase。文件一多，
+  // 模型每次 wiki_search 都要把全部知识重读一遍 —— 检索没有索引，只有全表扫描。
+  //
+  // 做法：进程内 `rel -> { mtimeMs, size, content, lower }`。有效期判据是
+  // mtime+size 未变（文件被改写 mtime 必变）；不存在或读不到 ⇒ 从索引里剔除并回源。
+  // ⛔ 只在进程内：wiki 根是机器私有路径，落盘索引要处理换机/换根失效，
+  //   而重建成本只是一次全量 stat —— 省掉的正是重复 read + 全量小写化。
+  const contentIndex = new Map();
+
+  /** 取一条索引（mtime/size 未变则复用，否则回源重建） */
+  const loadIndexed = async (rel) => {
+    const abs = join(root, rel);
+    let info;
+    try {
+      info = await stat(abs);
+    } catch (error) {
+      if (error.code === 'ENOENT') { contentIndex.delete(rel); return null; }
+      throw error;
+    }
+    const cached = contentIndex.get(rel);
+    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached;
+    const content = await readMaybe(abs);
+    if (content === null) { contentIndex.delete(rel); return null; }
+    const entry = { mtimeMs: info.mtimeMs, size: info.size, content, lower: content.toLowerCase() };
+    contentIndex.set(rel, entry);
+    return entry;
+  };
+
+  /** 整棵树的索引视图（顺带清理已不存在的文件） */
+  const allIndexed = async () => {
+    const files = await walk(root);
+    const present = new Set(files);
+    for (const rel of [...contentIndex.keys()]) if (!present.has(rel)) contentIndex.delete(rel);
+    const out = [];
+    for (const rel of files) {
+      const entry = await loadIndexed(rel);
+      if (entry) out.push({ rel, ...entry });
+    }
+    return out;
+  };
+
   ctx.provide('agint.wiki', {
     // 根目录以正斜杠形式暴露（2026-11-07）：
     // 消费方（cron 的 wiki-build 门禁）要拿真实根，不能在配置里复制一遍
@@ -158,6 +200,8 @@ function apply(ctx, config) {
       await mkdir(dirname(abs), { recursive: true });
       const body = content.endsWith('\n') ? content : `${content}\n`;
       await writeFile(abs, body, 'utf8');
+      // 索引一致性：写后立即失效该条（不靠 mtime —— 同毫秒同长度的改写会骗过缓存）
+      contentIndex.delete(rel);
       const info = await stat(abs);
       // 影子广播：知识层变了。落盘之后才发 —— 写失败的路径不应产生变更事件。
       await publishWikiUpdated({ action: 'write', path: rel, bytes: info.size });
@@ -168,6 +212,7 @@ function apply(ctx, config) {
       const { rel, abs } = clean(p);
       try {
         await rm(abs);
+        contentIndex.delete(rel);
         // 只在真的删掉东西时发；下面 ENOENT 分支返回 false 表示无变更。
         await publishWikiUpdated({ action: 'remove', path: rel });
         return true;
@@ -190,13 +235,12 @@ function apply(ctx, config) {
 
     async search(query, opts = {}) {
       const q = String(query ?? '').toLowerCase().trim();
-      const files = await walk(root);
+      // 走索引：内容只在小写化前的原文上算行号，匹配用缓存的小写副本。
+      const indexed = await allIndexed();
       const hits = [];
-      for (const rel of files) {
+      for (const { rel, content, lower } of indexed) {
         if (opts.domain && !rel.startsWith(`${opts.domain.replace(/\/$/, '')}/`)) continue;
-        const content = await readMaybe(join(root, rel));
-        if (content === null) continue;
-        if (q && !content.toLowerCase().includes(q)) continue;
+        if (q && !lower.includes(q)) continue;
         const lines = content.split('\n');
         const lineNo = q ? lines.findIndex((l) => l.toLowerCase().includes(q)) : 0;
         hits.push({
@@ -209,9 +253,8 @@ function apply(ctx, config) {
     },
 
     async lint() {
-      const files = await walk(root);
-      const contents = new Map();
-      for (const rel of files) contents.set(rel, (await readMaybe(join(root, rel))) ?? '');
+      const indexed = await allIndexed();
+      const contents = new Map(indexed.map((e) => [e.rel, e.content]));
 
       const brokenLinks = [];
       const contradictions = [];
