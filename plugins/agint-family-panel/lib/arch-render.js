@@ -98,6 +98,17 @@ function edgePath(e, model, rx) {
   if (!a || !b) return '';
   const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
   if (e.kind !== 'feedback') {
+    /**
+     * 同层边（如 L0 的 dsh 宿主 → 上游扰动）不能走「源底边 → 目标顶边」：
+     * 两点同高，曲线会退回节点行内部，标签只能落在两个节点矩形上（只露出中间几字）。
+     * 改走层带上方的浅桥：源/目标顶边各出一次，控制点抬到层带上沿之上。
+     */
+    if (a.layer && b.layer && a.layer === b.layer) {
+      const ty = Math.max(10, a.y - 12);
+      return 'M' + x1.toFixed(1) + ',' + a.y.toFixed(1)
+        + ' C' + x1.toFixed(1) + ',' + ty.toFixed(1) + ' ' + x2.toFixed(1) + ',' + ty.toFixed(1)
+        + ' ' + x2.toFixed(1) + ',' + b.y.toFixed(1);
+    }
     const my = (y1 + y2) / 2;
     return 'M' + x1.toFixed(1) + ',' + y1.toFixed(1)
       + ' C' + x1.toFixed(1) + ',' + my.toFixed(1) + ' ' + x2.toFixed(1) + ',' + my.toFixed(1)
@@ -132,18 +143,38 @@ function renderEdgesSvg(model) {
           + '" opacity=".92"><animateMotion dur="' + dur + 's" begin="' + begin
           + 's" repeatCount="indefinite" path="' + d + '"/></circle>';
       }
-    } else {
-      const a = byId[e.from], b = byId[e.to];
-      const mx = (a.x + a.w / 2 + b.x + b.w / 2) / 2, my = (a.y + a.h + b.y) / 2;
-      body += '<g data-f="breakmark"><circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="8.5" fill="#fff" stroke="#b91c1c" stroke-width="1.4"/>'
-        + '<text x="' + mx.toFixed(1) + '" y="' + (my + 3.4).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#b91c1c">断</text></g>';
     }
     if (e.kind !== 'feedback') {
       const a0 = byId[e.from], b0 = byId[e.to];
-      const lx = (a0.x + a0.w / 2 + b0.x + b0.w / 2) / 2;
-      const ly = (a0.y + a0.h + b0.y) / 2 - 4;
-      body += '<text class="elabel" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1)
-        + '" text-anchor="middle" font-size="8" fill="' + st.stroke
+      const midX = (a0.x + a0.w / 2 + b0.x + b0.w / 2) / 2;
+      const midY = (a0.y + a0.h + b0.y) / 2;
+      /**
+       * 基线取层间空隙中点再下移 1px：LAYER_STEP(88) - NH(68) = 20px 空隙，
+       * 实测 8px 字号（含中文回退字体）字形框高约 11.2px、基线在框底上方约 8.7px。
+       * 原 `midY - 4` 会让字形顶部越过源节点底边（含 1.4px 描边），而节点组在边组
+       * 之后绘制，节点填充/描边把字形顶部盖掉 —— 表现为「无实验回流」「观察阶段无数据」
+       * 这类跨节点宽度的标签首尾字被切（2026-12-16 实测 bbox 与节点矩形相交）。
+       *
+       * 断点边在同一个中点还画了直径 17px 的「断」圆标，与文字叠在一起；
+       * 空隙只有 20px 放不下「文字 + 圆标」两层，故断点标签改到圆标右侧。
+       * 两套坐标都写进 data-*，供 applyModel 在 kind 变化时原地切换（断点自动恢复后
+       * 圆标要消失、标签要回到线上方），避免「快照是断点、实时恢复后留下旧圆标压字」。
+       *
+       * 同层边（edgePath 走层带上方浅桥）没有「层间空隙」，标签放到桥上方，
+       * 圆标落在桥顶；否则标签会落在节点行内部，只露出中间几字。
+       */
+      const sameLayer = !!(a0.layer && b0.layer && a0.layer === b0.layer);
+      const bridgeY = Math.max(10, a0.y - 12);
+      const markY = sameLayer ? bridgeY : midY;
+      const isBreak = e.kind === 'break';
+      const lxLive = midX.toFixed(1), lyLive = (sameLayer ? Math.max(9, a0.y - 16) : midY + 1).toFixed(1);
+      const lxBreak = (midX + 14).toFixed(1), lyBreak = (markY + 3).toFixed(1);
+      body += '<g data-f="breakmark" style="display:' + (isBreak ? 'inline' : 'none') + '">'
+        + '<circle cx="' + midX.toFixed(1) + '" cy="' + markY.toFixed(1) + '" r="8.5" fill="#fff" stroke="#b91c1c" stroke-width="1.4"/>'
+        + '<text x="' + midX.toFixed(1) + '" y="' + (markY + 3.4).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#b91c1c">断</text></g>';
+      body += '<text class="elabel" x="' + (isBreak ? lxBreak : lxLive) + '" y="' + (isBreak ? lyBreak : lyLive)
+        + '" text-anchor="' + (isBreak ? 'start' : 'middle') + '" font-size="8" fill="' + st.stroke
+        + '" data-lx-live="' + lxLive + '" data-ly-live="' + lyLive + '" data-lx-break="' + lxBreak + '" data-ly-break="' + lyBreak
         + '" paint-order="stroke" stroke="#fff" stroke-width="2.6">' + esc(cut(e.label, 12)) + '</text>';
     }
     return '<g data-edge="' + e.i + '" data-kind="' + e.kind + '"><title>' + esc((byId[e.from]?.name || e.from) + ' → ' + (byId[e.to]?.name || e.to) + '：' + e.label + (e.evidence ? '（' + e.evidence + '）' : ''))
@@ -579,6 +610,18 @@ export function renderArchPage(model, opts = {}) {
       }
       var ttl=g.querySelector('title');
       if(ttl) ttl.textContent = ((byId[e.from]||{}).name||e.from)+' → '+((byId[e.to]||{}).name||e.to)+'：'+e.label+(e.evidence?'（'+e.evidence+'）':'');
+      /* 断点圆标与标签随 kind 切换：快照里的断点实时恢复后，圆标必须消失、
+         标签回到线上方（否则旧圆标压住标签字）；反向（实时判为断点）则显示圆标并让位。 */
+      var mark=g.querySelector('[data-f="breakmark"]');
+      if(mark) mark.style.display = e.kind==='break' ? 'inline' : 'none';
+      var lab=g.querySelector('.elabel');
+      if(lab){
+        var isBrk = e.kind==='break';
+        lab.setAttribute('x', lab.getAttribute(isBrk?'data-lx-break':'data-lx-live'));
+        lab.setAttribute('y', lab.getAttribute(isBrk?'data-ly-break':'data-ly-live'));
+        lab.setAttribute('text-anchor', isBrk?'start':'middle');
+        lab.setAttribute('fill', st);
+      }
     });
     if(fragments){
       if(kpis) kpis.innerHTML = fragments.kpis;
