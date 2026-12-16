@@ -38,6 +38,89 @@ import { homedir } from 'node:os';
 /** per-record 事件表 topic 抽样的上限（全读 3 万个文件太慢） */
 export const TOPIC_SAMPLE_FILES = 2000;
 
+/**
+ * 各域的保留期口径（**只抄代码里已有的值**，不在这里发明阈值）。
+ *
+ * 为什么集中在一处：判断「这个域在长」需要先知道「它本该被谁回收」。
+ * 拿不到保留期的域不是「没问题」，是「没人负责」—— 必须与有保留期的域分开报，
+ * 否则一个永不回收的域会混在绿指标里（这正是 2026-11-12 取证时存储只增不减的原因）。
+ *
+ * 字段：
+ *   mode: 'days'（按时间）| 'count'（按条数）| 'none'（无保留期）
+ *   value: 阈值（mode='none' 时为 null）
+ *   enforcedBy: 真正执行回收的能力（服务键或「表内自滚动」）
+ *   source: 阈值出处（文件 + 常量名），便于日后核对，不写二手转述
+ */
+export const RETENTION_POLICY = Object.freeze({
+  agint_trajectory: {
+    mode: 'days', value: 90, enforcedBy: 'agint.trajectory.prune',
+    source: 'plugins/agint-trajectory/lib/schema.js DEFAULTS.RETENTION_DAYS',
+  },
+  agint_metrics: {
+    mode: 'days', value: 90, enforcedBy: 'agint.metrics.prune',
+    source: 'plugins/agint-metrics/lib/prune.js DEFAULT_MAX_AGE_DAYS',
+  },
+  agint_event_bus: {
+    mode: 'days', value: 30, enforcedBy: 'agint.eventBus.prune',
+    source: 'plugins/agint-event-bus/lib/index.js MIGRATION_MAX_AGE_DAYS',
+  },
+  agint_skill_autocreate: {
+    mode: 'count', value: 1000, enforcedBy: 'audit_log 写入时自滚动（其余表仅 warn）',
+    source: 'plugins/agint-skill-autocreate/lib/schema.js LIMITS.AUDIT_LOG',
+  },
+  agint_memory_provider: {
+    mode: 'count', value: 1000, enforcedBy: '写入时自滚动（activation_log / audit_log / health_checks / fallback_events）',
+    source: 'plugins/agint-memory-provider/lib/schema.js LIMITS + ROLLING_TABLES',
+  },
+  // ── 无保留期：只度量、只告警，不删 ────────────────────────────────────
+  agint: {
+    mode: 'none', value: null, enforcedBy: null,
+    source: '记忆库（agint.json）：代码里没有条数/字节上限，decay 只做 L1-L4 降级与清除',
+  },
+  agint_turn_usage: {
+    mode: 'none', value: null, enforcedBy: null,
+    source: 'agint_turn_usage.jsonl：只增无轮转',
+  },
+  agint_memory_hits: {
+    mode: 'none', value: null, enforcedBy: null,
+    source: 'agint_memory_hits.jsonl：只增无轮转',
+  },
+  agint_dream_recall: {
+    mode: 'none', value: null, enforcedBy: null,
+    source: 'agint_dream_recall.jsonl：只增无轮转',
+  },
+});
+
+/**
+ * 旁路 JSONL 的口径表。键 = 文件名。
+ * retention 为 null = 代码里没有保留期 ⇒ 只度量 + 告警（不猜一个数去删）。
+ */
+export const JSONL_POLICY = Object.freeze({
+  'agint_tool_stats.jsonl': { retentionDays: 30, enforcedBy: 'agint.toolStats.prune', source: 'plugins/agint-tool-stats/lib/prune.js DEFAULT_MAX_AGE_DAYS' },
+  'agint_tool_stats_rollup.jsonl': { retentionDays: null, enforcedBy: null, source: '周 rollup 汇总行，设计上不删' },
+  'agint_turn_usage.jsonl': { retentionDays: null, enforcedBy: null, source: '无保留期定义' },
+  'agint_memory_hits.jsonl': { retentionDays: null, enforcedBy: null, source: '无保留期定义' },
+  'agint_dream_recall.jsonl': { retentionDays: null, enforcedBy: null, source: '无保留期定义' },
+});
+
+/** 域/文件名 → 保留期描述（查不到 ⇒ undefined，不冒充「有」也不冒充「没有」） */
+export function describeRetention(name) {
+  const base = String(name ?? '').replace(/\.(json|jsonl)$/i, '');
+  const domainPolicy = RETENTION_POLICY[base];
+  if (domainPolicy) return { name: base, ...domainPolicy };
+  const filePolicy = JSONL_POLICY[`${base}.jsonl`];
+  if (filePolicy) {
+    return {
+      name: base,
+      mode: Number.isFinite(filePolicy.retentionDays) ? 'days' : 'none',
+      value: Number.isFinite(filePolicy.retentionDays) ? filePolicy.retentionDays : null,
+      enforcedBy: filePolicy.enforcedBy,
+      source: filePolicy.source,
+    };
+  }
+  return undefined;
+}
+
 /** 存储度量快照文件名（放在 $DSH_HOME 根，不放 storages/ —— 理由见文末） */
 export const SNAPSHOT_FILE = 'agint_storage_guard.json';
 /** 快照保留份数：只留最近 2 天（今天 + 昨天），文件自己不许膨胀 */
@@ -193,6 +276,69 @@ export function sampleTopics(eventsDir, limit = 2000) {
   };
 }
 
+/**
+ * 扫旁路 JSONL 的体量（只读）：字节 + 行数 + 保留期口径。
+ *
+ * 为什么行数要数而不只报字节：一条记录几百字节时，「7.9MB」读不出「还能撑多久」；
+ * 行数才能与「按天新增」对上。超过 maxParseBytes 的文件只报字节、行数记 -1（不冒充 0）。
+ *
+ * @param {string} root 存储根
+ * @param {{maxParseBytes?: number}} [opts]
+ * @returns {Array<{name:string,bytes:number,lines:number,retention:object|null}>}
+ */
+export function scanJsonlFiles(root, { maxParseBytes = MAX_PARSE_BYTES } = {}) {
+  const out = [];
+  for (const [name, policy] of Object.entries(JSONL_POLICY)) {
+    const path = join(root, name);
+    let st;
+    try { st = statSync(path); } catch { continue; }
+    if (!st.isFile()) continue;
+    let lines = -1;
+    if (st.size <= maxParseBytes) {
+      try {
+        const text = readFileSync(path, 'utf8');
+        lines = text.length === 0 ? 0 : text.split('\n').filter((l) => l.trim() !== '').length;
+      } catch { lines = -1; }
+    }
+    out.push({ name, bytes: st.size, lines, retention: { ...policy } });
+  }
+  return out.sort((a, b) => b.bytes - a.bytes);
+}
+
+/**
+ * 扫存储根之外的「只增目录」（当前只有 budget-prior 审计）。
+ *
+ * ⛔ 不删：budget-prior/lib/audit.js 明确「审计不可篡改，清理必须人来删」。
+ *   本函数只让它**可见**（现状是：它永久保留，而没有任何指标覆盖它）。
+ *
+ * @param {Array<{label:string, dir:string, note?:string}>} dirs
+ * @returns {Array<{label:string,dir:string,files:number,bytes:number,note:string}>}
+ */
+export function scanExtraDirs(dirs = []) {
+  const out = [];
+  for (const item of dirs) {
+    if (!item || typeof item.dir !== 'string') continue;
+    let names = [];
+    try {
+      names = readdirSync(item.dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+    } catch {
+      continue;                     // 目录不存在 = 该功能还没跑过，不报错
+    }
+    let bytes = 0;
+    for (const n of names) {
+      try { bytes += statSync(join(item.dir, n)).size; } catch { /* ignore */ }
+    }
+    out.push({
+      label: item.label,
+      dir: item.dir,
+      files: names.length,
+      bytes,
+      note: item.note ?? '',
+    });
+  }
+  return out.sort((a, b) => b.bytes - a.bytes);
+}
+
 export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_BYTES } = {}) {
   const out = {
     root,
@@ -217,6 +363,8 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
     tmpFiles: [],
     topics: [],
     eventsTotal: 0,
+    /** 旁路 JSONL（tool_stats / turn_usage / hits / recall / rollup）体量 */
+    jsonl: [],
     errors: [],
   };
   let entries = [];
@@ -366,6 +514,8 @@ export function scanStorage(root, { now = Date.now(), maxParseBytes = MAX_PARSE_
 
   out.backups.sort((a, b) => (a.mtime < b.mtime ? 1 : -1));
   out.tmpFiles.sort((a, b) => (a.mtime < b.mtime ? 1 : -1));
+  // 旁路 JSONL：单文件域之外的另一半体积来源（四个 append-only 文件此前完全不可见）
+  out.jsonl = scanJsonlFiles(root, { maxParseBytes });
   return out;
 }
 
@@ -405,7 +555,36 @@ export function saveSnapshot(path, snapshot, { keep = SNAPSHOT_KEEP } = {}) {
 }
 
 /**
- * 造指标行（key / value / unit / label / meta）。
+ * 保留期缺口清单：哪些域/JSONL **没有**可执行的回收路径。
+ *
+ * 判据只有一条：describeRetention 找不到，或找到且 mode='none'。
+ * count/days 都算「有负责方」，哪怕执行方是表内自滚动。
+ *
+ * @param {object} scan scanStorage 的返回值
+ * @returns {Array<{name:string, kind:'domain'|'jsonl', reason:string}>}
+ */
+export function retentionGaps(scan = {}) {
+  const seen = new Set();
+  const gaps = [];
+  const push = (name, kind) => {
+    const policy = describeRetention(name);
+    const base = String(name).replace(/\.(json|jsonl)$/i, '');
+    if (seen.has(base)) return;
+    if (policy && policy.mode !== 'none') { seen.add(base); return; }
+    seen.add(base);
+    gaps.push({
+      name: base,
+      kind,
+      reason: policy ? policy.source : '未登记保留期（storage-guard.RETENTION_POLICY 里没有这一项）',
+    });
+  };
+  for (const d of scan.domains ?? []) push(d.domain, 'domain');
+  for (const d of scan.dirs ?? []) push(d.domain, 'domain');
+  for (const f of scan.jsonl ?? []) push(f.name, 'jsonl');
+  return gaps;
+}
+
+/** 造指标行（key / value / unit / label / meta）。
  * 固定族 5 条 + 每域 1 条 + 每表 1 条。
  */
 export function buildGuardMetrics({ scan, previous = null, today = null }) {
@@ -570,6 +749,52 @@ export function buildGuardMetrics({ scan, previous = null, today = null }) {
       bakBytes: (scan.backups ?? []).reduce((a, b) => a + b.bytes, 0),
       tmpCount: scan.tmpFiles?.length ?? 0,
       tmpBytes: (scan.tmpFiles ?? []).reduce((a, b) => a + b.bytes, 0),
+    },
+  });
+
+  // ── 旁路 JSONL（tool_stats / turn_usage / hits / recall / rollup）─────────
+  // 这四个文件此前**一个指标都没有**：只增不轮转，却完全不在度量面上。
+  for (const f of scan.jsonl ?? []) {
+    metrics.push({
+      key: `storage.jsonl.bytes.${f.name}`,
+      value: f.bytes,
+      unit: 'bytes',
+      label: `旁路 JSONL ${f.name} 体积`,
+      meta: { lines: f.lines, retention: f.retention ?? null },
+    });
+    if (Number.isFinite(f.lines) && f.lines >= 0) {
+      metrics.push({
+        key: `storage.jsonl.lines.${f.name}`,
+        value: f.lines,
+        unit: 'count',
+        label: `旁路 JSONL ${f.name} 行数`,
+        meta: { retention: f.retention ?? null },
+      });
+    }
+  }
+
+  // ── 存储根之外的只增目录（budget-prior 审计）────────────────────────────
+  // 设计明确禁止自动删（audit.js 文件头），所以这里只让它可见，不给删除建议。
+  for (const e of scan.extras ?? []) {
+    metrics.push({
+      key: `storage.extra.bytes.${e.label}`,
+      value: e.bytes,
+      unit: 'bytes',
+      label: `存储根外目录 ${e.label} 占用`,
+      meta: { dir: e.dir, files: e.files, note: e.note },
+    });
+  }
+
+  // ── 保留期缺口（度量面必须能回答「谁在长、谁负责回收」）─────────────────
+  const gaps = retentionGaps(scan);
+  metrics.push({
+    key: 'storage.retention.gaps',
+    value: gaps.length,
+    unit: 'count',
+    label: '没有回收路径的存储项数量（只告警，不删）',
+    meta: {
+      gaps,
+      note: '这些域/JSONL 代码里没有保留期定义 ⇒ 本版只度量 + 告警，不贸然删除',
     },
   });
 

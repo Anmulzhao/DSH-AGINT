@@ -119,6 +119,51 @@ export function buildMetricsService({ ctx, table, computeMetrics, describeMetric
       return true;
     },
 
+    /**
+     * record —— 写**外部度量**（gauge 语义：value 就是读数本身）。
+     *
+     * 与 inc 的分工（两者写同一张 metric 表、同一套 schema，差别只在语义标注）：
+     *   inc    = 增量计数，value = delta，unit 恒 count；
+     *   record = 快照读数，value = 绝对量，unit 由调用方给。
+     *
+     * 为什么需要它（2026-12-16）：存储治理侧的度量（域字节 / 表行数 / JSONL 行数）
+     * 是 gauge 不是计数器。此前服务只有 inc，外部只能把字节数当「增量」写进去
+     * ⇒ summary 的 delta 与 series 的趋势都会读成噪声。
+     *
+     * 坏行策略：key 空 / value 非有限数 ⇒ 跳过（不抛）并计入 skipped，
+     * 让调用方能看见「写了 10 行只落 8 行」而不是静默少写。
+     *
+     * @param {Array<{key:string,value:number,unit?:string,label?:string,meta?:object|string}>|object} rows
+     * @returns {Promise<{count:number, skipped:number, written:Array, at:string}>}
+     */
+    async record(rows) {
+      const list = Array.isArray(rows) ? rows : [rows];
+      const t = await table();
+      const ts = new Date().toISOString();
+      const written = [];
+      let skipped = 0;
+      for (const row of list) {
+        if (!row || typeof row.key !== 'string' || row.key.length === 0) { skipped += 1; continue; }
+        const value = Number(row.value);
+        if (!Number.isFinite(value)) { skipped += 1; continue; }
+        const meta = row.meta === undefined
+          ? ''
+          : (typeof row.meta === 'string' ? row.meta : JSON.stringify(row.meta));
+        const record = metricSchema.parse({
+          id: randomId(),
+          key: row.key,
+          label: typeof row.label === 'string' && row.label ? row.label : row.key,
+          value,
+          unit: typeof row.unit === 'string' ? row.unit : '',
+          meta,
+          ts,
+        });
+        await t.put(record.id, record);
+        written.push({ key: record.key, value: record.value, unit: record.unit, ts: record.ts });
+      }
+      return { count: written.length, skipped, written, at: ts };
+    },
+
     // 主 collect：写表 + 尾部触发 A7 影子 publish（fire-and-forget，软降级不破坏主路径）
     async collect() {
       const result = await doCollect();
