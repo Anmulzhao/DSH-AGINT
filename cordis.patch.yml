@@ -381,7 +381,10 @@
             #   cordis 配置校验在 apply 前跑 zod：缺失键按 z.string().min(1) 报 ValidationError
             #   ⇒ 整个 agint-cron 条目 did not activate（无 cron、无事件桥，日志只留一行 warning）。
             #   未配的机器（无决策系统的 Linux）应让插件起、仅 prop-watch job 运行期报未配置。
-            propWatch: !!js "(process.env.AGINT_PROPWATCH_ROOT && process.env.AGINT_PROPWATCH_SCRIPT && process.env.AGINT_PROPWATCH_CONTENT) ? ({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, contentRoot: process.env.AGINT_PROPWATCH_CONTENT, python: ['py', '-3.14'], timeoutMs: 300000}) : undefined"
+            #   2026-12-18：python 不能写死 ['py','-3.14']（Windows 启动器，Linux 无此命令 ⇒
+            #   ENOENT）。默认 win32 用 py -3.14、其他平台用 python3；AGINT_PROPWATCH_PYTHON
+            #   可覆盖（本机 Linux 用 /usr/bin/python3.8，与决策系统测试口径一致）。
+            propWatch: !!js "(process.env.AGINT_PROPWATCH_ROOT && process.env.AGINT_PROPWATCH_SCRIPT && process.env.AGINT_PROPWATCH_CONTENT) ? ({root: process.env.AGINT_PROPWATCH_ROOT, script: process.env.AGINT_PROPWATCH_SCRIPT, contentRoot: process.env.AGINT_PROPWATCH_CONTENT, python: (process.env.AGINT_PROPWATCH_PYTHON || (process.platform === 'win32' ? 'py -3.14' : 'python3')).split(' '), timeoutMs: 300000}) : undefined"
 
 
         # agint-self-model: read-only observer v0.7.1. Capability map
