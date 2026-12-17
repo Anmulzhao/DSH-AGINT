@@ -19,8 +19,6 @@ English | [中文](README.md)
 | **plugin** | 37 mounted plugins in 9 groups | `plugins/agint-*/` |
 | **data** | Memory / rules / metrics / dreams / reviews (runtime, not tracked) | — |
 
-Sub-presets (`agint-blockchain` / `agint-investor` / `agint-ops`) moved to the private `agint-presets` repo and ship as `@agint/presets`.
-
 ## Install
 
 Prerequisites: Node.js `^24.22.3 || >=26.13.1` · python3 · `dsh` `>=0.2.2-0 <0.4.0` ([`VERSION`](./VERSION)) · target profile initialized.

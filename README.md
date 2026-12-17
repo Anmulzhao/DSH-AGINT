@@ -19,8 +19,6 @@
 | **plugin** | 37 个已挂载插件，9 组 | `plugins/agint-*/` |
 | **data** | 记忆 / 规则 / 指标 / 梦境 / 复盘（runtime，不入库） | — |
 
-子 preset（`agint-blockchain` / `agint-investor` / `agint-ops`）已拆至私有仓 `agint-presets`，以 `@agint/presets` 交付。
-
 ## 安装
 
 前置：Node.js `^24.22.3 || >=26.13.1` · python3 · dsh `>=0.2.2-0 <0.4.0`（[`VERSION`](./VERSION)）· 目标 profile 已初始化。
