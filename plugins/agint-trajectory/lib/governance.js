@@ -64,13 +64,33 @@ export async function computeStats(args = {}) {
 
 /**
  * 非 FROZEN：prune（§4.2）—— 删最旧非 pinned，直到满足保留期 + 条数 + 字节。
- * @returns {Promise<{removed:number, freedBytes:number, kept:number}>}
+ *
+ * 调用契约：`table` 是 **async (name) => handle**（不是 handle 本身）。
+ * 会计口径（与 storage-prune 各域统一）：dry-run 下 removed 恒 0、候选数进
+ * wouldRemove，freedBytes 恒 0、预计释放进 wouldFreeBytes —— 「将删」不许写成「已删」。
+ *
+ * 删除方向（2026-12-16 修正）：
+ *   ① 先删**超期**行（startedAt 早于 cutoff）；
+ *   ② 幸存者按时间**从新到旧**占配额，直到条数 / 字节到达上限；
+ *   ③ 超出配额的**从最旧开始**删。
+ *   ⛔ 曾经的实现按升序累加、一撞上限就把**后续（更新）**的行全删掉 ——
+ *   3 条轨迹 maxCount=2 会留下 [a,b] 删掉最新的 c，与本文档、service 用例名
+ *   「保留最新」以及 storage-guard 的「删最旧」叙事全部相反。方向必须只有一份口径。
+ *
+ * @returns {Promise<{removed:number, wouldRemove:number, freedBytes:number,
+ *   wouldFreeBytes:number, kept:number, dryRun:boolean,
+ *   maxAgeDays:number, maxCount:number, maxBytes:number}>}
  */
 export async function pruneRows(args = {}) {
   const { table, cfg, opts = {}, publish } = args;
   const maxAgeDays = opts.maxAgeDays ?? cfg.retentionDays;
   const maxCount = opts.maxCount ?? cfg.maxCount;
   const maxBytes = opts.maxBytes ?? cfg.maxBytes;
+  // ⛔ 默认 dry-run（2026-12-16）：本函数会**真删**轨迹，而它的调用方是一个
+  //   无人值守的周任务。默认值必须是「只算不删」，由调用方显式传 dryRun:false。
+  //   改之前这里是「无条件真删」—— 调用方即使传了 {dryRun:true} 也照样删，
+  //   等于 dry-run 开关是个摆设（比没有开关更危险：它给人已演练过的错觉）。
+  const dryRun = opts.dryRun !== false;
   const t = await table('trajectories');
   const rows = [...t.entries()].map(([k, v]) => ({ key: k, row: v }));
   const cutoff = Date.now() - maxAgeDays * 86400_000;
@@ -82,27 +102,61 @@ export async function pruneRows(args = {}) {
 
   let keptCount = pinned.length;
   let keptBytes = pinned.reduce((a, r) => a + (r.row.bytes ?? 0), 0);
-  const removed = [];
-  let freedBytes = 0;
 
-  for (const { key, row } of removable) {
-    const expired = Date.parse(row.startedAt) < cutoff;
+  // ① 先按保留期分桶：超期行无条件进候选（升序 ⇒ 候选里天然从旧到新）。
+  const expired = [];
+  const survivors = [];
+  for (const item of removable) {
+    if (Date.parse(item.row.startedAt) < cutoff) expired.push(item);
+    else survivors.push(item);
+  }
+
+  // ② 幸存者从**最新**往旧占配额：先占满的是最新的，超预算的必然更旧。
+  //    字节判定用「加上这条会不会超」（>），而不是原来「已经超了才停」——
+  //    后者会让最后一条把总量顶到上限之上，上限形同虚设。
+  //    唯一豁免：最新的那条即便自身超字节上限也必须留，否则「保留最新」会
+  //    退化成「全删」（单条 100MB 轨迹撞 64MB 上限就是全库清空）。
+  const overflow = [];
+  let keptFromSurvivors = 0;
+  for (let i = survivors.length - 1; i >= 0; i--) {
+    const size = survivors[i].row.bytes ?? 0;
     const overCount = keptCount >= maxCount;
-    const overBytes = keptBytes >= maxBytes;
-    if (!expired && !overCount && !overBytes) {
-      keptCount++;
-      keptBytes += row.bytes ?? 0;
+    const overBytes = keptFromSurvivors > 0 && keptBytes + size > maxBytes;
+    if (overCount || overBytes) {
+      overflow.push(survivors[i]);
       continue;
     }
-    await t.delete(key);
+    keptCount++;
+    keptBytes += size;
+    keptFromSurvivors++;
+  }
+  // ③ 删除顺序：先超期（旧→新），再超配额（旧→新）。
+  const victims = [...expired, ...overflow.reverse()];
+
+  const removed = [];
+  let freedBytes = 0;
+  for (const { key, row } of victims) {
+    if (!dryRun) await t.delete(key);
     removed.push(key);
     freedBytes += row.bytes ?? 0;
   }
 
-  if (removed.length && typeof publish === 'function') {
+  if (!dryRun && removed.length && typeof publish === 'function') {
     await publish('trajectory.pruned', { removed: removed.length, freedBytes });
   }
-  return { removed: removed.length, freedBytes, kept: keptCount };
+  return {
+    // dry-run 下 removed 恒 0（什么都没删），候选数放 wouldRemove —— 调用方
+    // 读 removed 当「已删」时才不会把演练当成真删。
+    removed: dryRun ? 0 : removed.length,
+    wouldRemove: dryRun ? removed.length : 0,
+    freedBytes: dryRun ? 0 : freedBytes,
+    wouldFreeBytes: dryRun ? freedBytes : 0,
+    kept: keptCount,
+    dryRun,
+    maxAgeDays,
+    maxCount,
+    maxBytes,
+  };
 }
 
 /**

@@ -223,7 +223,7 @@ test('prune：过期删除 + pinned 豁免 + 发布 trajectory.pruned', async ()
   const old = await service.record(input({ startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:01:00Z' }));
   const pinned = await service.record(input({ pinned: true, startedAt: '2026-01-02T00:00:00Z', endedAt: '2026-01-02T00:01:00Z' }));
   const fresh = await service.record(input({ startedAt: '2026-11-02T00:00:00Z', endedAt: '2026-11-02T00:01:00Z' }));
-  const res = await service.prune({ maxAgeDays: 90 });
+  const res = await service.prune({ maxAgeDays: 90, dryRun: false });
   assert.ok(res.removed >= 1);
   assert.equal(await service.get(old.id), null, '过期删除');
   assert.ok(await service.get(pinned.id), 'pinned 豁免');
@@ -237,7 +237,7 @@ test('prune：条数/字节容量触顶时删最旧非 pinned', async () => {
   await toLive(service, 1);
   await service.record(input({ startedAt: '2026-11-01T00:00:00Z', endedAt: '2026-11-01T00:01:00Z' }));
   await service.record(input({ startedAt: '2026-11-02T00:00:00Z', endedAt: '2026-11-02T00:01:00Z' }));
-  const res = await service.prune({ maxAgeDays: 90, maxCount: 1, maxBytes: 1024 * 1024 * 1024 });
+  const res = await service.prune({ maxAgeDays: 90, maxCount: 1, maxBytes: 1024 * 1024 * 1024, dryRun: false });
   assert.equal(res.removed, 1);
   assert.equal((await service.stats()).total, 1);
 });

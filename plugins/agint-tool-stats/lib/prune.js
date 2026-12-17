@@ -114,7 +114,9 @@ async function atomicWrite(path, text) {
  * @param {object} [args.opts] { maxAgeDays = 30, dryRun = false }
  * @param {(topic: string, payload: object) => Promise<unknown>} [args.publish] 事件发布（缺席则静默跳过）
  * @param {number} [args.now] 当前时间（测试可注入）
- * @returns {Promise<{removed:number, freedBytes:number, rolled:number, dryRun:boolean, applied:boolean}>}
+ * @returns {Promise<{removed:number, wouldRemove:number, freedBytes:number,
+ *   wouldFreeBytes:number, rolled:number, wouldRoll:number, dryRun:boolean,
+ *   applied:boolean}>}
  */
 export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish = null, now = Date.now() } = {}) {
   const maxAgeDays =
@@ -244,11 +246,16 @@ export async function pruneToolStats({ jsonlPath, rollupPath, opts = {}, publish
   }
 
   return {
-    // dryRun 时这两个值是「将删多少行 / 将释放多少字节」（一个字节都没动）；
-    // applied 字段标明本轮是否真的落盘。
-    removed: removedCount,
-    freedBytes,
-    rolled,
+    // 统一会计口径（2026-12-16）：dry-run 下 removed / freedBytes 恒 0，
+    // 「将删多少行 / 将释放多少字节」放 wouldRemove / wouldFreeBytes。
+    // 此前 dry-run 把候选数写进 removed ⇒ 审计里「将删」与「已删」长得一模一样。
+    removed: dryRun ? 0 : removedCount,
+    wouldRemove: dryRun ? removedCount : 0,
+    freedBytes: dryRun ? 0 : freedBytes,
+    wouldFreeBytes: dryRun ? freedBytes : 0,
+    // rollup 同属写侧产物：dry-run 下没有落盘，就不能报「已聚合」。
+    rolled: dryRun ? 0 : rolled,
+    wouldRoll: dryRun ? rolled : 0,
     dryRun,
     applied: !dryRun,
     kept: kept.length,

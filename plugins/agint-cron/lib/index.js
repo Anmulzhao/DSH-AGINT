@@ -183,6 +183,35 @@ const Config = z
         enabled: z.boolean().nullish(),
       })
       .nullish(),
+    /**
+     * 存储回收（storage-prune-weekly，周日 07:00）的配置。
+     *
+     * ⛔ 必须在这里声明：zod object 默认 **strip** 未声明的键。漏声明时
+     *   patch.yml 里写 `dryRun: false` 也会在 apply 里消失 ⇒ `cfg.dryRun !== false`
+     *   恒成立 ⇒ 回收**永远停在演练档**，而日志里看起来一切正常。
+     *   这是本仓反复出现的同一个洞（agentsSizeGuard / propWatch / eventTrigger 同款）。
+     * ⛔ dryRun 默认 true（安全档）：只有显式 false 才真删；
+     *   一次性执行走 `$DSH_HOME/agint_storage_prune_apply_once` 标记，不需要改这里。
+     */
+    storagePrune: z
+      .object({
+        dryRun: z.boolean().nullish(),
+        storageRoot: z.string().min(1).nullish(),
+        backupDir: z.string().min(1).nullish(),
+        auditPath: z.string().min(1).nullish(),
+        tmpMaxAgeHours: z.number().positive().nullish(),
+      })
+      .nullish(),
+    /**
+     * 存储体量日度量（storage-guard-daily，daily 12:30）的配置。
+     * ⛔ 同 storagePrune：不声明 = 配置静默失效。
+     */
+    storageGuard: z
+      .object({
+        storageRoot: z.string().min(1).nullish(),
+        snapshotPath: z.string().min(1).nullish(),
+      })
+      .nullish(),
   })
   .optional();
 
@@ -549,6 +578,20 @@ function apply(ctx, config) {
     //   模型平面服务面（promote/cull/fixate 等 9 个）判成死方法（2026-11-18 实测）。
     'agint.population.stats': ctx.get('agint.population.stats'),
     'agint.eventBus.publish': ctx.get('agint.eventBus.publish'),
+    // ── 存储回收（2026-12-16）─────────────────────────────────────────────
+    // 回收清单按**扁平键**取：storage-prune.js 的 pruneSteps 用的是
+    // `agint.<域>.prune`，取不到就记 skipped（缺席是常态，不报错）。
+    // ⛔ 白名单纪律：只改 jobs.js 不加这几行，周回收会永远报
+    //   「not available」而看起来像「各域没提供 prune」（input-gateway 同款洞）。
+    'agint.eventBus.prune': ctx.get('agint.eventBus.prune'),
+    'agint.trajectory.prune': ctx.get('agint.trajectory.prune'),
+    'agint.metrics.prune': ctx.get('agint.metrics.prune'),
+    'agint.toolStats.prune': ctx.get('agint.toolStats.prune'),
+    // 回收策略（dryRun / storageRoot / tmpMaxAgeHours）是**配置**不是宿主服务：
+    // 默认 dryRun=true，只有显式写 dryRun:false 或落 apply-once 标记才真删。
+    'agint.storagePrune': config?.storagePrune ?? null,
+    // 存储体量日度量的覆盖项（storageRoot / snapshotPath）。同样走 config。
+    'agint.storageGuard': config?.storageGuard ?? null,
     // 宿主子会话三件套：observe 的执行器/judge 走 agents.create + startActivation，
     // 模型路由走 agentDefaultModel（K114：meta.agentPreset 必传）。
     'host.agents': ctx.get('agents'),

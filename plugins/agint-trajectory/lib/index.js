@@ -346,6 +346,11 @@ function apply(ctx, config) {
   };
 
   ctx.provide('agint.trajectory', service);
+  // ── 回收能力（扁平键，2026-12-16）───────────────────────────────────────
+  // storage-prune 的清理清单按 `agint.<域>.prune` 取键；本插件此前只提供伞键
+  // `agint.trajectory`（对象上有 prune 方法）⇒ 周回收每次都记 skipped，
+  // 「90 天 / 1800 条 / 64MB 三重约束」永远不会被执行。
+  ctx.provide('agint.trajectory.prune', (opts = {}) => service.prune(opts));
   return service;
 }
 

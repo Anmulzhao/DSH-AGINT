@@ -16,7 +16,15 @@ export const LIMITS = Object.freeze({
   PROVIDER_CONFIG: 20,              // 每个 provider 一条；超限 warn
   ACTIVATION_LOG: 1000,             // 超限滚动清理最旧的
   FALLBACK_EVENTS: 5000,            // 超限滚动清理最旧的（Sprint 16 写入）
-  PRE_COMPRESS_CHECKPOINTS: 500,    // 超限 warn（Sprint 16 写入）
+  /**
+   * 500 条上限（设计稿 §4.5）。
+   *
+   * 2026-12-16：超限策略由「只 warn」改为**滚动清理最旧**。
+   * 理由：上限本来就定了 500，但只 warn 意味着 raw 检查点表只会一直超过它 ——
+   * 「有阈值、无执行」与 storage-prune 里其它域的病因完全一样。
+   * 滚动保留**最新 500 条**（按 timestamp 升序删最旧），最新检查点永不丢。
+   */
+  PRE_COMPRESS_CHECKPOINTS: 500,
   AUDIT_LOG: 1000,                  // 超限滚动清理最旧的
   HEALTH_CHECKS: 2000,              // 超限滚动清理最旧的（阶段 3 健康检查写入）
 });
@@ -27,6 +35,8 @@ export const ROLLING_TABLES = Object.freeze([
   'fallback_events',
   'audit_log',
   'health_checks',
+  // 2026-12-16：raw 检查点也进滚动集合（上限 500 早已声明，之前只 warn）。
+  'pre_compress_checkpoints',
 ]);
 
 /** activation_log.action（§4.3） */

@@ -14,7 +14,8 @@
     "cordis": {
       "inject": [],
       "provides": [
-        "agint.metrics"
+        "agint.metrics",
+        "agint.metrics.prune"
       ],
       "consumes": [
         "agint.cron",

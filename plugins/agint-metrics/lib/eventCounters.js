@@ -85,6 +85,10 @@ const COUNTER_METRIC_KEYS = {
   // 同族潜在缺口：发布方 1 / 订阅方 0 / 生产 0，此刻软报 NOT_YET_FIRED，
   // 第一次有工作流跑起来就会翻成 NO_SUBSCRIBER ⇒ 一并接。
   'input.signal.host.workflow-phase': 'host.workflowPhaseCount',
+  // ── 2026-12-16：存储回收运行（storage-prune-weekly 发布）──
+  // 回收是无人值守的删除动作，运行次数必须在遥测面上有锚点；每域删了多少由
+  // job 自己写 storage.prune.removed.*（gauge 语义），这条只记「跑了几次」。
+  'storage.prune.ran': 'storage.prune.ranCount',
 };
 
 const COUNTER_METRIC_LABELS = {
@@ -100,6 +104,7 @@ const COUNTER_METRIC_LABELS = {
   'input.signal.host.subagent-start': 'host subagent start count (child agent spawned)',
   'input.signal.host.subagent-end': 'host subagent end count (child agent settled, stopReason in meta)',
   'input.signal.host.workflow-phase': 'workflow phase advance count (one per phase)',
+  'storage.prune.ran': 'storage prune run count (dry-run / apply, per-domain removed in meta)',
 };
 
 const SUBSCRIBED_TOPICS = Object.keys(COUNTER_METRIC_KEYS);
@@ -116,7 +121,7 @@ const SUBSCRIBED_TOPICS = Object.keys(COUNTER_METRIC_KEYS);
  */
 const SUBSCRIPTION = {
   subscriber: 'agint-metrics',
-  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'curator.run-failed', 'input.signal.host.domain-changed', 'input.signal.host.workflow-end', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'input.signal.host.workflow-phase'],
+  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'curator.run-failed', 'input.signal.host.domain-changed', 'input.signal.host.workflow-end', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'input.signal.host.workflow-phase', 'storage.prune.ran'],
   mode: 'async', // sync 配额全局上限 3，留给真正的门禁边
   timeoutMs: 5000,
 };

@@ -41,12 +41,77 @@ export const TMP_MAX_AGE_HOURS = 24;
 export const APPLY_ONCE_MARKER = 'agint_storage_prune_apply_once';
 
 /**
+ * 回收审计日志（每次运行一行）。
+ *
+ * 为什么必须有它：这是**无人值守**的删除任务。没有审计时，事后只能看「存储变小了」，
+ * 无法回答「哪一天删了什么、删了多少、是不是 dry-run」。审计行包含每步的
+ * removed/skipped 与归档文件名，足以复盘一次回收。
+ *
+ * 文件放在存储根**上一级**（$DSH_HOME），与 storage-guard 快照同层 —— 不放进
+ * storages/ 是为了不被误当成一个存储域（域文件会被宿主整体读写）。
+ */
+export const PRUNE_AUDIT_FILENAME = 'agint_storage_prune_audit.jsonl';
+/**
+ * 审计日志保留行数上限。
+ *
+ * 每周一行 ⇒ 200 行 ≈ 4 年；文件本身不许成为新的膨胀源（这正是本任务要治的病）。
+ * 超限时保留最近 200 行（有界重写，不是无限追加）。
+ */
+export const PRUNE_AUDIT_MAX_LINES = 200;
+
+/** 审计日志默认路径（$DSH_HOME/agint_storage_prune_audit.jsonl） */
+export function defaultAuditPath(storageRoot) {
+  return join(dirname(storageRoot), PRUNE_AUDIT_FILENAME);
+}
+
+/**
+ * 追加一条审计并保持文件有界。
+ *
+ * @param {string} path
+ * @param {object} record
+ * @param {{maxLines?: number}} [opts]
+ * @returns {{path:string, lines:number, truncated:number}}
+ */
+export function appendPruneAudit(path, record, { maxLines = PRUNE_AUDIT_MAX_LINES } = {}) {
+  let lines = [];
+  try {
+    lines = readFileSync(path, 'utf8').split('\n').filter((l) => l.trim() !== '');
+  } catch { /* 文件不存在 = 第一次跑 */ }
+  lines.push(JSON.stringify(record));
+  const overflow = Math.max(0, lines.length - maxLines);
+  const kept = overflow > 0 ? lines.slice(-maxLines) : lines;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${kept.join('\n')}\n`, 'utf8');
+  return { path, lines: kept.length, truncated: overflow };
+}
+
+/**
  * 是否存在「一次性 apply」标记。
  * @param {string} markerPath
  * @returns {boolean}
  */
 export function hasApplyOnceMarker(markerPath) {
   try { return existsSync(markerPath); } catch { return false; }
+}
+
+/**
+ * 清掉「一次性 apply」标记（**跑完才清**）。
+ *
+ * 顺序很重要：先 apply → 再清标记。若在 apply 之前清，一次异常就会把
+ * 「老板批准的一次回收」吞掉且无痕迹；跑完再清则最坏情况是下一轮再 apply
+ * 一次（幂等，已删的不会再删）。
+ *
+ * @param {string} markerPath
+ * @returns {boolean} 是否真的删掉了标记
+ */
+export function clearApplyOnceMarker(markerPath) {
+  try {
+    if (!existsSync(markerPath)) return false;
+    unlinkSync(markerPath);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function listFiles(root) {
@@ -191,9 +256,13 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
   if (dryRun) {
     return {
       archivePath,
-      archived: toArchive.map((f) => f.name),
+      // 统一会计口径（2026-12-16）：dry-run 下「归档」一个都没发生，
+      // 候选放 wouldArchive —— 审计里不许把「将删」写成「已删」。
+      archived: [],
+      wouldArchive: toArchive.map((f) => f.name),
       deleted: [],
-      bytes,
+      bytes: 0,
+      wouldBytes: bytes,
       dryRun: true,
     };
   }
@@ -227,7 +296,7 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
     }
   }
   return {
-    archivePath, archived: toArchive.map((f) => f.name), deleted, bytes, dryRun,
+    archivePath, archived: toArchive.map((f) => f.name), wouldArchive: [], deleted, bytes, dryRun,
     keepCount: plan.reduce((a, g) => a + (g.keep?.length ?? 0), 0),
     keepMissing,
   };
@@ -236,7 +305,8 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
 /** 执行孤儿 .tmp 删除 */
 export function applyTmpCleanup(plan, { dryRun = true } = {}) {
   const bytes = plan.reduce((a, f) => a + f.bytes, 0);
-  if (dryRun) return { deleted: [], bytes, dryRun: true, candidates: plan.map((f) => f.name) };
+  // 同 applyBackupArchive：演练档 deleted 为空、bytes 为 0，候选放 candidates/wouldBytes。
+  if (dryRun) return { deleted: [], bytes: 0, wouldBytes: bytes, dryRun: true, candidates: plan.map((f) => f.name) };
   const deleted = [];
   for (const f of plan) {
     try {
@@ -275,17 +345,29 @@ export async function runStoragePrune({
     ['eventBus', 'agint.eventBus.prune'],
     ['metrics', 'agint.metrics.prune'],
     ['toolStats', 'agint.toolStats.prune'],
-    ['skillAutocreate', 'agint.skillAutocreate.prunePatterns'],
+    // skillAutocreate：**故意没有 prune 能力**。设计稿 §4.2 规定 task_patterns
+    // 超限只 warn，清理由策展人（curator P0-2）接手 ⇒ 这里只登记「为什么跳过」，
+    // 不新造一个删除口（未定义保留期的域不贸然删）。
+    ['skillAutocreate', 'agint.skillAutocreate.prunePatterns',
+      '设计稿 §4.2：task_patterns 超限只 warn，清理由 curator 接手 ⇒ 不提供 prune'],
   ];
-  for (const [name, key] of pruneSteps) {
+  for (const [name, key, note] of pruneSteps) {
     const fn = services?.[key];
     if (typeof fn !== 'function') {
-      steps.push(skipped(name, `${key} not available（服务缺席是常态）`));
+      steps.push(skipped(name, note ?? `${key} not available（服务缺席是常态）`));
       continue;
     }
     try {
       const r = await fn({ dryRun });
-      steps.push({ step: name, status: 'ok', removed: r?.removed ?? 0, kept: r?.kept ?? null, detail: r ?? null });
+      steps.push({
+        step: name,
+        status: 'ok',
+        removed: r?.removed ?? 0,
+        wouldRemove: r?.wouldRemove ?? r?.expired ?? 0,
+        kept: r?.kept ?? null,
+        dryRun: r?.dryRun ?? dryRun,
+        detail: r ?? null,
+      });
     } catch (error) {
       steps.push({ step: name, status: 'error', reason: String(error?.message ?? error) });
     }
@@ -302,8 +384,10 @@ export async function runStoragePrune({
     files.backups = {
       archivePath: applied.archivePath,
       archived: applied.archived,
+      wouldArchive: applied.wouldArchive ?? [],
       deleted: applied.deleted,
       bytes: applied.bytes,
+      wouldBytes: applied.wouldBytes ?? 0,
       keepPerDomain: KEEP_BACKUPS_PER_DOMAIN,
       // 自检：keep 必须还在原地（不在 ⇒ 该域没有回滚点了，且归档里也没有）
       keepCount: applied.keepCount ?? 0,
@@ -321,6 +405,7 @@ export async function runStoragePrune({
       deleted: tmpApplied.deleted,
       candidates: tmpPlan.map((f) => f.name),
       bytes: tmpApplied.bytes,
+      wouldBytes: tmpApplied.wouldBytes ?? 0,
       maxAgeHours: TMP_MAX_AGE_HOURS,
     };
   } catch (error) {
@@ -331,6 +416,8 @@ export async function runStoragePrune({
     dryRun,
     steps,
     files,
+    // 已释放 / 预计释放分开报：演练档 totalFreedBytes 恒 0（一个字节都没少）。
     totalFreedBytes: (files.backups?.bytes ?? 0) + (files.tmp?.bytes ?? 0),
+    wouldFreedBytes: (files.backups?.wouldBytes ?? 0) + (files.tmp?.wouldBytes ?? 0),
   };
 }

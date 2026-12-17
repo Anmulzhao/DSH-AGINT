@@ -29,6 +29,7 @@ import { attachPolicyCounterSubscription } from './policyCounters.js';
 import { attachDreamCounterSubscription } from './dreamCounters.js';
 import { attachEventCounterSubscription } from './eventCounters.js';
 import { metricSchema, defaultRandomId, buildMetricsService } from './service.js';
+import { pruneMetricTable } from './prune.js';
 
 const name = 'agint-metrics';
 const inject = ['storageDomain'];
@@ -109,6 +110,19 @@ function apply(ctx) {
   );
 
   ctx.provide('agint.metrics', buildMetricsService({ ctx, table, computeMetrics, describeMetric, randomId }));
+
+  // ── 回收能力（2026-12-16 接线）──────────────────────────────────────────
+  // 病：pruneMetricTable 早就写好了（90 天 + 周粒度降采样），但**全仓零调用点** ——
+  //   metric 表实测 4624 行 / 1.59MB 只增不减，而服务上没有任何删除口。
+  //
+  // 契约：`agint.metrics.prune(opts)` → { removed, kept, aggregated, expired, dryRun, maxAgeDays }
+  //   opts.dryRun 默认 **true**：删数据的能力默认不执行，由调用方显式传 false
+  //   （storage-prune job 有自己的 dry-run 纪律，会把 dryRun 透传进来）。
+  ctx.provide('agint.metrics.prune', async (opts = {}) => {
+    const t = await table();
+    const publishFn = typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null;
+    return pruneMetricTable({ table: t, randomId, publishFn, opts });
+  });
 }
 
 export { Config, apply, inject, name };
