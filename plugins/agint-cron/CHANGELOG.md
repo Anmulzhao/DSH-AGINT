@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 未发版（2026-12-18）— 归档读失败仍删文件：改为「没进包就不删」
+
+**缺陷**：`buildTarGz` 用 `try { readFileSync } catch { continue }` 静默跳过读失败的文件，
+但 `applyBackupArchive` 随后按整份 `toArchive` 逐个 `unlinkSync`，并把 `toArchive.map(f => f.name)`
+全量写进 `archived`。后果：归档里没有这个文件，文件却被永久删除，审计还记成「已归档」。
+一份都没读进包时更糟——写出空归档，然后把整批 `.bak` 删光。
+
+**修法**：
+1. `buildTarGz` 返回 `{ buffer, included, skipped }`，读失败进 `skipped` 并留错误原因。
+2. `applyBackupArchive` 只删 `included` 里的文件；未入包的**原地保留**。
+3. `archived` 改为实际入包名单（不再是计划名单）；新增 `archiveSkipped`。
+4. 一份都没入包时不写归档文件（`archivePath: null`），一个都不删。
+5. `runStoragePrune` 把 `archiveSkipped` 写进 `files.backups` 与 `files.errors`
+   （`.bak 归档跳过 N 份（读不到，已保留不删）…`）——少回收要可见，不许静默。
+
+**语义边界**：`bytes` 仍是真删字节，`plannedBytes` 仍是计划字节。跳过归档的文件两个都不计。
+
+**验证**：`node --test plugins/agint-cron/test/*.test.mjs` 295/295。
+新增回归 `storage-prune.test.mjs`「读不到的文件不进归档、也不许删（没有备份的永久删除）」
+（用目录造 `EISDIR`，断言原文件仍在盘上）、「全部读不到 ⇒ 不落空归档、一个都不删」。
+
 ## 未发版（2026-12-18）— 存储回收三处记账不实收口
 
 **缺陷 1（已释放字节虚报）**：`storage-prune.js` 的 `applyBackupArchive` / `applyTmpCleanup`
