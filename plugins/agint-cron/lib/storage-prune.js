@@ -269,12 +269,20 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
   mkdirSync(backupDir, { recursive: true });
   const gz = buildTarGz(toArchive);
   writeFileSync(archivePath, gz);
+  // 已释放字节按**删成功**的文件累加。原实现按计划求和：删失败（占用/权限）时
+  // 审计与 storage.prune.freedBytes 会把没释放的字节写成已释放。
   const deleted = [];
+  const deleteFailed = [];
+  let freedBytes = 0;
   for (const f of toArchive) {
     try {
       unlinkSync(f.path);
       deleted.push(f.name);
-    } catch { /* 单个删不掉不阻断：归档已经落盘，数据不丢 */ }
+      freedBytes += f.bytes ?? 0;
+    } catch (error) {
+      // 单个删不掉不阻断：归档已经落盘，数据不丢；但必须记账，不许冒充已释放。
+      deleteFailed.push({ name: f.name, error: String(error?.message ?? error) });
+    }
   }
   // 自检：keep 的那一份必须还在原地（2026-11-12 加）
   //
@@ -296,7 +304,9 @@ export function applyBackupArchive(plan, { backupDir, dryRun = true, now = Date.
     }
   }
   return {
-    archivePath, archived: toArchive.map((f) => f.name), wouldArchive: [], deleted, bytes, dryRun,
+    archivePath, archived: toArchive.map((f) => f.name), wouldArchive: [], deleted, deleteFailed,
+    // bytes = 真正释放的字节（只算删成功的）；plannedBytes = 计划归档字节（对照用）
+    bytes: freedBytes, plannedBytes: bytes, dryRun,
     keepCount: plan.reduce((a, g) => a + (g.keep?.length ?? 0), 0),
     keepMissing,
   };
@@ -308,13 +318,18 @@ export function applyTmpCleanup(plan, { dryRun = true } = {}) {
   // 同 applyBackupArchive：演练档 deleted 为空、bytes 为 0，候选放 candidates/wouldBytes。
   if (dryRun) return { deleted: [], bytes: 0, wouldBytes: bytes, dryRun: true, candidates: plan.map((f) => f.name) };
   const deleted = [];
+  const deleteFailed = [];
+  let freedBytes = 0;
   for (const f of plan) {
     try {
       unlinkSync(f.path);
       deleted.push(f.name);
-    } catch { /* ignore */ }
+      freedBytes += f.bytes ?? 0;
+    } catch (error) {
+      deleteFailed.push({ name: f.name, error: String(error?.message ?? error) });
+    }
   }
-  return { deleted, bytes, dryRun: false };
+  return { deleted, deleteFailed, bytes: freedBytes, plannedBytes: bytes, dryRun: false };
 }
 
 /** 一步的 skip/ok 记录（skip 必须写清「缺什么」） */
@@ -376,8 +391,9 @@ export async function runStoragePrune({
   // ② 存量回收：.bak-* 归档 + 孤儿 .tmp
   const files = { backups: null, tmp: null, errors: [] };
   try {
+    const effectiveTmpMaxAgeHours = tmpMaxAgeHours ?? TMP_MAX_AGE_HOURS;
     const backupPlan = planBackupCleanup(storageRoot);
-    const tmpPlan = planTmpCleanup(storageRoot, { now, maxAgeHours: tmpMaxAgeHours ?? TMP_MAX_AGE_HOURS });
+    const tmpPlan = planTmpCleanup(storageRoot, { now, maxAgeHours: effectiveTmpMaxAgeHours });
     const dir = backupDir ?? join(dirname(storageRoot), '.agint-backups');
     const applied = applyBackupArchive(backupPlan, { backupDir: dir, dryRun, now });
     const tmpApplied = applyTmpCleanup(tmpPlan, { dryRun });
@@ -386,8 +402,10 @@ export async function runStoragePrune({
       archived: applied.archived,
       wouldArchive: applied.wouldArchive ?? [],
       deleted: applied.deleted,
+      deleteFailed: applied.deleteFailed ?? [],
       bytes: applied.bytes,
       wouldBytes: applied.wouldBytes ?? 0,
+      plannedBytes: applied.plannedBytes ?? applied.wouldBytes ?? 0,
       keepPerDomain: KEEP_BACKUPS_PER_DOMAIN,
       // 自检：keep 必须还在原地（不在 ⇒ 该域没有回滚点了，且归档里也没有）
       keepCount: applied.keepCount ?? 0,
@@ -401,13 +419,28 @@ export async function runStoragePrune({
         `（${applied.keepMissing.slice(0, 3).join(', ')}...）—— 该域已无回滚点`,
       );
     }
+    if ((applied.deleteFailed ?? []).length > 0) {
+      files.errors.push(
+        `.bak 删除失败 ${applied.deleteFailed.length} 份（归档已落盘，但这些字节没释放）：` +
+        `${applied.deleteFailed.slice(0, 3).map((f) => f.name).join(', ')}`,
+      );
+    }
     files.tmp = {
       deleted: tmpApplied.deleted,
+      deleteFailed: tmpApplied.deleteFailed ?? [],
       candidates: tmpPlan.map((f) => f.name),
       bytes: tmpApplied.bytes,
       wouldBytes: tmpApplied.wouldBytes ?? 0,
-      maxAgeHours: TMP_MAX_AGE_HOURS,
+      plannedBytes: tmpApplied.plannedBytes ?? tmpApplied.wouldBytes ?? 0,
+      // 报**实际生效**的窗口：写死常量会让配置成 48h 的审计记录谎称 24h
+      maxAgeHours: effectiveTmpMaxAgeHours,
     };
+    if ((tmpApplied.deleteFailed ?? []).length > 0) {
+      files.errors.push(
+        `孤儿 tmp 删除失败 ${tmpApplied.deleteFailed.length} 份：` +
+        `${tmpApplied.deleteFailed.slice(0, 3).map((f) => f.name).join(', ')}`,
+      );
+    }
   } catch (error) {
     files.errors.push(String(error?.message ?? error));
   }

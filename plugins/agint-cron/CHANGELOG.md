@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## 未发版（2026-12-18）— 存储回收三处记账不实收口
+
+**缺陷 1（已释放字节虚报）**：`storage-prune.js` 的 `applyBackupArchive` / `applyTmpCleanup`
+按**计划**字节求和，`unlinkSync` 失败被 `catch {}` 吞掉。文件留在盘上，`totalFreedBytes`、
+指标 `storage.prune.freedBytes`、审计 jsonl 仍宣称已释放。Windows 上文件被占用
+（`EBUSY`/`EPERM`）即可复现。
+
+**修法**：已释放字节改为**删成功后再累加**，删失败进 `deleteFailed[]`，
+`runStoragePrune` 把它写进 `files.errors`（`.bak 删除失败 N 份…` / `孤儿 tmp 删除失败 N 份…`）。
+新增 `plannedBytes` 供对照：`bytes` = 真释放，`plannedBytes` = 计划。
+
+**缺陷 2（窗口口径写死）**：`files.tmp.maxAgeHours` 恒为 `TMP_MAX_AGE_HOURS`(24)，
+忽略 `config.storagePrune.tmpMaxAgeHours`。配置 48 时审计记录谎称 24。
+
+**修法**：实际生效窗口先算一次（`effectiveTmpMaxAgeHours`），规划与报告同源；
+job 的 summary 与审计新增 `tmpMaxAgeHours` 字段。
+
+**缺陷 3（旁路失败冒充回收失败）**：审计或 `metrics.record` 抛错时被塞进 `summary.errors`，
+末尾统一 `throw` ⇒ 回收已跑完却被 `cron_health` 记 failed。磁盘打满正是本功能要处理的场景。
+
+**修法**：新增 `summary.warnings` 承接审计/指标失败并 `console.warn`；
+`errors` 只留步骤错误、keep 自检失败、文件删不掉。`throw` 语义收窄到「回收本身失败」。
+
+**验证**：`node --test plugins/agint-cron/test/*.test.mjs` 293/293；
+新增回归 `storage-prune.test.mjs`「会计口径：删失败的文件不计入已释放字节」、
+「tmpMaxAgeHours 透传到执行与报告」；`storage-jobs.test.mjs`「指标写失败不把回收判失败」、
+「tmpMaxAgeHours 配置进 summary」。
+
+**影响面**：只改 `agint-cron` 两个 lib 文件与两个测试文件；返回值只增字段（`deleteFailed` /
+`plannedBytes`），不删不改既有字段语义。
+
 ## 未发版（2026-12-15）— prop-watch 静默停跑：schema 漏声明 contentRoot
 
 **症状**：`cron_state` 里 `prop-watch` 自 `2026-12-15T03:20` 起每次 `lastResult=error`，

@@ -1310,6 +1310,8 @@ export const defaultJobs = [
       }
       const errorSteps = steps.filter((s) => s.status === 'error');
       const fileErrors = result.files?.errors ?? [];
+      // 审计/指标是**旁路**：写失败只记 warnings，不把已经跑完的回收判成失败。
+      const warnings = [];
       const summary = {
         dryRun: result.dryRun,
         applyOnce: marker,
@@ -1322,10 +1324,12 @@ export const defaultJobs = [
         deletedBackups: result.files?.backups?.deleted?.length ?? 0,
         tmpCandidates: result.files?.tmp?.candidates?.length ?? 0,
         deletedTmp: result.files?.tmp?.deleted?.length ?? 0,
+        tmpMaxAgeHours: result.files?.tmp?.maxAgeHours ?? null,
         totalFreedBytes: result.totalFreedBytes ?? 0,
         wouldFreedBytes: result.wouldFreedBytes ?? 0,
         skipped: steps.filter((s) => s.status === 'skipped').map((s) => s.step),
         errors: [...errorSteps.map((s) => `${s.step}: ${s.reason}`), ...fileErrors],
+        warnings,
       };
 
       // 审计：每次运行一行（含 dry-run）。路径与快照同层，不放进 storages/。
@@ -1334,7 +1338,7 @@ export const defaultJobs = [
       try {
         audit = appendPruneAudit(auditPath, { at: new Date().toISOString(), ...summary });
       } catch (error) {
-        summary.errors.push(`audit: ${error?.message ?? error}`);
+        warnings.push(`audit: ${error?.message ?? error}`);
       }
 
       // 度量：把每域删了多少写成时间序列。指标缺席不阻断回收。
@@ -1355,18 +1359,23 @@ export const defaultJobs = [
         });
         rows.push({
           key: 'storage.prune.errors', value: summary.errors.length, unit: 'count',
-          label: '存储回收错误数', meta: { errors: summary.errors.slice(0, 10) },
+          label: '存储回收错误数',
+          meta: { errors: summary.errors.slice(0, 10), warnings: warnings.slice(0, 10) },
         });
         try {
           const r = await metrics.record(rows);
           metricsRecorded = r?.count ?? 0;
         } catch (error) {
-          summary.errors.push(`metrics: ${error?.message ?? error}`);
+          warnings.push(`metrics: ${error?.message ?? error}`);
         }
       }
       summary.metricsRecorded = metricsRecorded;
       summary.auditPath = audit?.path ?? null;
       summary.auditLines = audit?.lines ?? null;
+      if (warnings.length > 0) {
+        // 旁路失败要留痕，但不得把已经跑完的回收记成 failed（会掩盖真正的失败）。
+        console.warn('[agint-cron:storage-prune-weekly] 旁路失败（回收结论不变）：' + warnings.join(' ｜ '));
+      }
 
       // 观测出口：lastResult 只存 'ok'，回收结果必须自己发出来才在宿主外可见。
       const publish = services['agint.eventBus.publish'];
@@ -1379,7 +1388,8 @@ export const defaultJobs = [
       // 标记只在**跑完之后**清（apply 前清会吞掉一次批准；跑完清最多重跑一次，幂等）。
       if (marker) clearApplyOnceMarker(markerPath);
 
-      // 失败可见：归档/keep 自检失败说明「回滚点可能已消失」，必须让调度层记 failed。
+      // 失败可见：只有**回收本身**失败（步骤错误 / 归档 keep 自检失败 / 文件删不掉）
+      // 才让调度层记 failed。审计与指标写失败在 warnings 里。
       if (summary.errors.length > 0) {
         throw new Error(`storage-prune: ${summary.errors.join(' ｜ ')}`);
       }
