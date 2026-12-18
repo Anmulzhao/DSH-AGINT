@@ -82,16 +82,17 @@ test('阶段 3 配置项默认值：健康检查默认开 / 含 builtin / 阈值
   assert.deepEqual([...schema.HEALTH_TRIGGERS], ['cron', 'tool', 'startup']);
 });
 
-test('滚动清理表：activation_log / fallback_events / audit_log / health_checks（§4.3 §4.4 §4.6 §4.7）', () => {
+test('滚动清理表：activation_log / fallback_events / audit_log / health_checks / pre_compress_checkpoints（§4.3 §4.4 §4.6 §4.7）', () => {
   assert.deepEqual([...schema.ROLLING_TABLES],
-    ['activation_log', 'fallback_events', 'audit_log', 'health_checks']);
+    ['activation_log', 'fallback_events', 'audit_log', 'health_checks', 'pre_compress_checkpoints']);
   assert.equal(storage.isRolling('activation_log'), true);
   assert.equal(storage.isRolling('audit_log'), true);
   assert.equal(storage.isRolling('fallback_events'), true);
   assert.equal(storage.isRolling('health_checks'), true);
-  // provider_config / pre_compress_checkpoints 只 warn 不 prune
+  // 2026-12-16：raw 检查点上限 500 早已声明，改为滚动清理最旧（只留最新 500）
+  assert.equal(storage.isRolling('pre_compress_checkpoints'), true);
+  // provider_config 仍只 warn 不 prune
   assert.equal(storage.isRolling('provider_config'), false);
-  assert.equal(storage.isRolling('pre_compress_checkpoints'), false);
 });
 
 test('FROZEN 枚举与设计稿 §4.3/§4.4/§4.5 一致', () => {
