@@ -1,8 +1,8 @@
 {
   "$schema": "../../docs/plugins/PLUGIN-SPEC.md#manifest-schema",
   "name": "agint-family-panel",
-  "version": "0.13.3",
-  "description": "AGINT 家族面板（v2）。六层聚合：源码扫描 / 运行态 / 存储 / 契约 / 档案 / 上游判读；提案台是整页唯一写入口。0.13.1 上游判读降级整合：独立 tab 撤销，概览三数字进 overview，证据表折进提案台 #upDetails（四态渲染不变）。0.9.1 新增 `partial` 执行态文案（job 成功但提案未完，见提案 846f4fbb 实证）；",
+  "version": "0.14.0",
+  "description": "AGINT 家族面板（v2）。六层聚合：源码扫描 / 运行态 / 存储 / 契约 / 档案 / 上游判读；提案台是整页唯一写入口。0.14.0 五面合一：Q1 依赖 / Q2 产出 / Q3 腐化 / 事件链 / 伞键 合成「家族体检」单页（每面一处可视化，证据折进 details）；0.13.1 上游判读降级整合；0.9.1 新增 partial 执行态文案。",
   "main": "lib/index.js",
   "agint": {
     "kind": "dual",

@@ -85,7 +85,7 @@ code{font-family:var(--mono);font-size:.94em;color:var(--fg-2);
 .overview{margin:var(--s4) 0 var(--s5);}
 .sub{font-size:var(--fs-sm);color:var(--fg-3);line-height:1.8;margin:0 0 var(--s4);max-width:82ch;}
 /* stat：去外框去底色，只留左侧 2px 竖线，靠间距分组 */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));
   gap:var(--s3) var(--s5);margin:0 0 var(--s4);}
 .stat{border-left:2px solid var(--border-strong);padding:var(--s1) 0 var(--s1) var(--s3);}
 .stat .k{font-size:var(--fs-xs);color:var(--fg-3);letter-spacing:.02em;line-height:1.5;}
@@ -308,6 +308,69 @@ tr.pdetail>td{background:var(--bg-l2);border-bottom:1px solid var(--border-stron
 .toast.err{border-color:rgba(176,74,73,.5);color:var(--err);}
 .toast b{color:var(--fg);font-weight:var(--fw-med);}
 
+/* ═══ SECTION: health — 五面合一（依赖 / 产出 / 腐化 / 事件 / 伞键）
+   版式纪律：每一面只给一种可视化（横条 / 小折线 / 色点 / 数字），
+   证据表折进 details 默认收起。⛔ 这里不新增判据，只复用 render() 已算好的量。 */
+.hb{margin:0 0 var(--s5)}
+.hb+.hb{padding-top:var(--s5);border-top:1px solid var(--border)}
+.hb h3{font-size:var(--fs-sm);font-weight:var(--fw-semi);color:var(--fg-2);
+  margin:0 0 2px;letter-spacing:.01em;display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap}
+.hb h3 .n{font-size:var(--fs-xs);color:var(--fg-3);font-weight:var(--fw-reg);letter-spacing:.02em}
+.hb .lede{font-size:var(--fs-xs);color:var(--fg-3);line-height:1.7;margin:0 0 var(--s3);max-width:88ch}
+.hb-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s5)}
+.hb-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--s5)}
+@media(max-width:860px){.hb-grid,.hb-two{grid-template-columns:1fr;gap:var(--s4)}}
+.hb-lab{font-size:var(--fs-xs);color:var(--fg-3);letter-spacing:.04em;margin:0 0 var(--s2)}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:4px var(--s2);align-items:center;margin:0 0 7px}
+.hrow .nm{font-family:var(--mono);font-size:var(--fs-xs);color:var(--fg-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .ct{font-size:var(--fs-xs);color:var(--fg-3);text-align:right;font-variant-numeric:tabular-nums}
+.hbar{grid-column:1/-1;display:block;height:2px;border-radius:2px;background:var(--bg-l3);overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--data-1);opacity:.5}
+.hmix{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);margin-top:var(--s3);
+  font-size:var(--fs-xs);color:var(--fg-3)}
+.hmix .i{display:inline-flex;align-items:center;gap:6px}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 54px 46px 88px;gap:2px var(--s2);
+  align-items:center;padding:5px 0;border-bottom:1px solid var(--border);max-width:760px}
+.brow:last-child{border-bottom:0}
+.brow .nm{font-family:var(--mono);font-size:var(--fs-xs);color:var(--fg-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .ct{font-size:var(--fs-xs);color:var(--fg-2);text-align:right;font-variant-numeric:tabular-nums}
+.brow .ct b{font-weight:var(--fw-med);color:var(--fg)}
+.brow .fr{font-size:var(--fs-xs);color:var(--fg-3);text-align:right;font-variant-numeric:tabular-nums}
+.brow .fr.mid{color:var(--warn)} .brow .fr.hi{color:var(--err)}
+.brow .sk{text-align:right;line-height:0;color:var(--fg-3)}
+.brow .hbar{margin-top:3px}
+.hfoot{font-size:var(--fs-xs);color:var(--fg-3);line-height:1.8;margin-top:var(--s2)}
+.rotrow{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr);gap:var(--s3);
+  align-items:baseline;padding:5px 0;border-bottom:1px solid var(--border)}
+.rotrow:last-child{border-bottom:0}
+.rotv{font-size:var(--fs-xs);color:var(--fg-2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rotv b{font-weight:var(--fw-med);color:var(--fg);font-variant-numeric:tabular-nums}
+.roteg{font-family:var(--mono);font-size:var(--fs-xs);color:var(--fg-3);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3);margin:0 0 var(--s3)}
+@media(max-width:520px){.hstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hstat{border-left:2px solid var(--border-strong);padding-left:var(--s2);min-width:0}
+.hstat .k{font-size:var(--fs-xs);color:var(--fg-3);line-height:1.5}
+.hstat .v{font-size:var(--fs-md);font-weight:var(--fw-semi);line-height:1.4}
+.hstat .v.alert{color:var(--err)} .hstat .v.muted{color:var(--fg-3)}
+.trow{display:flex;align-items:baseline;gap:var(--s2);padding:4px 0;border-bottom:1px solid var(--border)}
+.trow:last-child{border-bottom:0}
+.trow .nm{flex:1;min-width:0;font-family:var(--mono);font-size:var(--fs-xs);color:var(--fg-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .ct{font-size:var(--fs-xs);color:var(--fg-3);font-variant-numeric:tabular-nums;flex:none}
+.trow .dv{flex:none;font-size:var(--fs-xs);white-space:nowrap}
+.umbn{font-size:var(--fs-lg);font-weight:var(--fw-semi);color:var(--fg);line-height:1.2}
+.more{margin-top:var(--s3);border-top:1px solid var(--border);padding-top:var(--s2)}
+.more>summary{cursor:pointer;font-size:var(--fs-xs);color:var(--fg-3);list-style:none;
+  display:inline-flex;align-items:center;gap:6px;padding:2px 0}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:"＋";color:var(--fg-3);font-variant-numeric:tabular-nums}
+.more[open]>summary::before{content:"－"}
+.more[open]>summary{color:var(--fg-2);margin-bottom:var(--s3)}
+.more .mbody{display:block}
+
 /* ═══ SECTION: misc ═══ */
 .umb-list{font-size:var(--fs-sm);color:var(--fg-2);line-height:1.9;
   margin:0;padding-left:var(--s5);}
@@ -384,7 +447,7 @@ tr.pdetail>td{background:var(--bg-l2);border-bottom:1px solid var(--border-stron
       <div class="btns">
         <input class="search" id="q" type="search" placeholder="过滤插件 / 服务 / 任务…" aria-label="过滤" data-primary-action>
         <button class="btn" id="themeBtn" title="切换明暗主题">切换暗色</button>
-        <button class="btn" id="expandAll" data-primary-action>全部展开</button>
+        <button class="btn" id="expandAll" data-primary-action>展开证据</button>
         <button class="btn" id="refreshBtn">刷新</button>
       </div>
     </div>
@@ -395,11 +458,7 @@ tr.pdetail>td{background:var(--bg-l2);border-bottom:1px solid var(--border-stron
       <button class="tab" data-t="pend" role="tab" aria-selected="false">待办</button>
       <button class="tab" data-t="prop" role="tab" aria-selected="false">提案台<span class="tabn" id="propBadge">—</span></button>
       <button class="tab" data-t="oracle" role="tab" aria-selected="false">神谕 · 美之判词</button>
-      <button class="tab on" data-t="q1" role="tab" aria-selected="true">Q1 谁依赖谁</button>
-      <button class="tab" data-t="q2" role="tab" aria-selected="false">Q2 谁在干活</button>
-      <button class="tab" data-t="q3" role="tab" aria-selected="false">Q3 哪里在腐化</button>
-      <button class="tab" data-t="chain" role="tab" aria-selected="false">事件链</button>
-      <button class="tab" data-t="umb" role="tab" aria-selected="false">伞键清单</button>
+      <button class="tab on" data-t="health" role="tab" aria-selected="true">家族体检</button>
     </div>
   </header>
 
@@ -921,80 +980,121 @@ details summary{cursor:pointer;color:var(--blue);font-size:9.5px}
     </div>
   </div>
 
-  <!-- ═══════════ Q1 ═══════════ -->
-  <div class="card panel on" id="q1">
-    <h2>Q1 · 谁依赖谁 <button class="btn sm" id="viewBtn">切到按服务视图</button></h2>
-    <div class="cap">边来自源码扫描，每条带 <code>文件:行号</code>。点行（或回车）就地展开。
-    标记：<span class="tag code">代码</span>真依赖 <span class="tag comment">仅注释</span>文档腐化候选
-    <span class="tag umbrella">伞键不可达</span>恒 undefined 不建边 <span class="tag noop">无提供方</span>未见 ctx.provide</div>
-    <table id="tblPlugin">
-      <thead><tr>
-        <th>插件</th><th class="num">出边(代码)</th><th class="num">出边(仅注释)</th><th class="num">入边</th><th>依赖的服务（前 4）</th>
-      </tr></thead>
-      <tbody id="tbodyQ1"></tbody>
-    </table>
-    <table id="tblService" class="hidden">
-      <thead><tr><th>服务</th><th>提供方</th><th class="num">消费插件数</th><th>消费方</th></tr></thead>
-      <tbody id="tbodySvc"></tbody>
-    </table>
-  </div>
+  <!-- ═══════════ 家族体检（Q1/Q2/Q3/事件链/伞键 合一面） ═══════════ -->
+  <div class="card panel on" id="health">
+    <h2>家族体检 <span class="wbadge">只读</span></h2>
+    <div class="cap">四问一屏：谁依赖谁、谁在干活、哪里在腐化，外加事件流与伞键注脚。
+    每一面只给一处可视化，证据折进「＋」里；取不到就写取不到，不装绿。</div>
 
-  <!-- ═══════════ Q2 ═══════════ -->
-  <div class="card panel" id="q2">
-    <h2>Q2 · 谁真的在干活（实测产出）</h2>
-    <div class="cap">数据源：<code>agint_tool_stats.jsonl</code>（30 天窗口）、<code>agint_cron.json/cron_state</code>、<code>agint_event_bus.json/events</code>。
-    单元格底部细线 = 调用量占全表最大值的比例（线性）。7 天曲线为实测，<b>全表统一 √ 尺度</b>——跨行可直接比较高低，不再各行独立归一。
-    0 产出行沉底。工具归属按命名前缀（U4 待宿主枚举 API 证实）。延迟指标不进面板（U2）。</div>
-    <table>
-      <thead><tr>
-        <th>插件</th><th class="num">工具调用</th><th class="num">失败率</th><th>cron 上次跑</th><th class="num">bus 发布</th><th>7 天产出曲线</th><th>最近活动</th>
-      </tr></thead>
-      <tbody id="tbodyQ2"></tbody>
-    </table>
-    <div class="subtable">
-      <h3>宿主内建 / MCP 工具（单列，不计入任何 agint 插件）<span class="real">实测</span></h3>
-      <table>
-        <thead><tr><th>工具</th><th class="num">调用</th><th class="num">失败</th><th class="num">失败率</th></tr></thead>
-        <tbody id="tbodyHost"></tbody>
-      </table>
-    </div>
-    <div class="subtable">
-      <h3>归属待复核的 cron 任务（不猜归属）</h3>
-      <div class="kv" id="cronUnmapped"></div>
-    </div>
-  </div>
+    <!-- ① 依赖骨架 -->
+    <section class="hb">
+      <h3>依赖骨架 <span class="n">谁依赖谁</span></h3>
+      <p class="lede">边只认源码里可执行的 <code>ctx.get('agint.*')</code>。注释、伞键、无提供方只登记，不建边；条形长度为相对最大值。</p>
+      <div class="hb-grid">
+        <div>
+          <div class="hb-lab">枢纽服务 · 被最多插件取用</div>
+          <div id="hbHubs"></div>
+        </div>
+        <div>
+          <div class="hb-lab">取用最多 · 出边前 6</div>
+          <div id="hbTopOut"></div>
+        </div>
+      </div>
+      <div class="hmix" id="hbEdgeMix"></div>
+      <details class="more">
+        <summary>完整依赖表 · 每行带文件:行号</summary>
+        <div class="mbody">
+          <div style="margin-bottom:var(--s2)"><button class="btn sm" id="viewBtn">切到按服务视图</button></div>
+          <table id="tblPlugin">
+            <thead><tr>
+              <th>插件</th><th class="num">出边(代码)</th><th class="num">出边(仅注释)</th><th class="num">入边</th><th>依赖的服务（前 4）</th>
+            </tr></thead>
+            <tbody id="tbodyQ1"></tbody>
+          </table>
+          <table id="tblService" class="hidden">
+            <thead><tr><th>服务</th><th>提供方</th><th class="num">消费插件数</th><th>消费方</th></tr></thead>
+            <tbody id="tbodySvc"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
 
-  <!-- ═══════════ Q3 ═══════════ -->
-  <div class="card panel" id="q3">
-    <h2>Q3 · 哪里在腐化（L2 三源对差，每条带证据）</h2>
-    <div class="cap">代码扫描 × manifest 声明 × 实测产出对差。⛔ 不自动喂 evolve.propose。导出只生成草稿文件。</div>
-    <div class="chips" id="q3chips"></div>
-    <div style="margin-bottom:var(--s3)"><button class="btn warnbtn" id="exportBtn">导出 evolve 提案草稿（Markdown · 只读出口）</button></div>
-    <table>
-      <thead><tr><th>判定</th><th>对象</th><th>证据</th><th>说明</th></tr></thead>
-      <tbody id="tbodyQ3"></tbody>
-    </table>
-  </div>
+    <!-- ② 产出 -->
+    <section class="hb">
+      <h3>谁在干活 <span class="n">30 天实测产出</span></h3>
+      <p class="lede">工具调用 + bus 发布；7 天曲线全表统一 √ 尺度，行间可直接比较。0 产出行沉到底部说明里。</p>
+      <div id="hbWork"></div>
+      <div class="hfoot" id="hbWorkFoot"></div>
+      <details class="more">
+        <summary>完整产出表 · cron / 宿主工具 / 归属待复核</summary>
+        <div class="mbody">
+          <table>
+            <thead><tr>
+              <th>插件</th><th class="num">工具调用</th><th class="num">失败率</th><th>cron 上次跑</th><th class="num">bus 发布</th><th>7 天产出曲线</th><th>最近活动</th>
+            </tr></thead>
+            <tbody id="tbodyQ2"></tbody>
+          </table>
+          <div class="subtable">
+            <h3>宿主内建 / MCP 工具（单列，不计入任何 agint 插件）<span class="real">实测</span></h3>
+            <table>
+              <thead><tr><th>工具</th><th class="num">调用</th><th class="num">失败</th><th class="num">失败率</th></tr></thead>
+              <tbody id="tbodyHost"></tbody>
+            </table>
+          </div>
+          <div class="subtable">
+            <h3>归属待复核的 cron 任务（不猜归属）</h3>
+            <div class="kv" id="cronUnmapped"></div>
+          </div>
+        </div>
+      </details>
+    </section>
 
-  <!-- ═══════════ 事件链辅助 ═══════════ -->
-  <div class="card panel" id="chain">
-    <h2>辅助 · 事件链（发布数=全历史实测；投递数=全历史实测，存量行标 unknown）</h2>
-    <div class="cap">「发布」与「投递」两列都来自 <code>agint_event_bus.json/tables/events</code> 全量聚合，<b>跨重启有效</b>。
-    「投递」是 2026-10-05 起随事件落盘的新字段（<code>deliveries</code>）——
-    <b>此前写入的存量行没有它，永远补不回</b>，这类 topic 标 <code>unknown · 存量行</code> 而非 0；
-    部分行有数据的标 <code>≥</code>，因为那是<b>下界</b>不是全量。
-    悬停单元格看coverage 详情。若event-bus 版本过旧读不到全历史口径，会退回 ring 窗口口径并标「窗口外」。</div>
-    <table>
-      <thead><tr><th>topic</th><th class="num">发布（实测）</th><th>投递</th></tr></thead>
-      <tbody id="tbodyChain"></tbody>
-    </table>
-  </div>
+    <!-- ③ 腐化 -->
+    <section class="hb">
+      <h3>哪里在腐化 <span class="n">L2 三源对差</span></h3>
+      <p class="lede">代码扫描 × manifest 声明 × 实测产出。只列可核对的差异；每条带证据，不给「疑似」。⛔ 不自动喂 evolve.propose。</p>
+      <div id="hbRot"></div>
+      <div class="hfoot" id="hbRotFoot"></div>
+      <details class="more">
+        <summary>全部判定与证据</summary>
+        <div class="mbody">
+          <div class="chips" id="q3chips"></div>
+          <table>
+            <thead><tr><th>判定</th><th>对象</th><th>证据</th><th>说明</th></tr></thead>
+            <tbody id="tbodyQ3"></tbody>
+          </table>
+          <div style="margin-top:var(--s3)"><button class="btn warnbtn" id="exportBtn">导出 evolve 提案草稿（Markdown · 只读出口）</button></div>
+        </div>
+      </details>
+    </section>
 
-  <!-- ═══════════ 伞键清单 ═══════════ -->
-  <div class="card panel" id="umb">
-    <h2>伞键不可达清单（§1.4 硬约束）</h2>
-    <div class="cap">cordis 服务存储是扁平的。以下伞键形命中一律不建边，只登记。</div>
-    <ul class="umb-list" id="umbList"></ul>
+    <!-- ④ 事件流 + 伞键 -->
+    <section class="hb hb-two">
+      <div>
+        <h3>事件流 <span class="n">全历史</span></h3>
+        <p class="lede">发布数跨重启有效。投递只在带 <code>deliveries</code> 的行上可算，存量行标 unknown，不当 0。</p>
+        <div class="hstats" id="hbBus"></div>
+        <div id="hbTopics"></div>
+        <details class="more">
+          <summary>全部 topic</summary>
+          <div class="mbody">
+            <table>
+              <thead><tr><th>topic</th><th class="num">发布（实测）</th><th>投递</th></tr></thead>
+              <tbody id="tbodyChain"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <div>
+        <h3>伞键 <span class="n">不建边</span></h3>
+        <p class="lede">cordis 服务存储是扁平的；伞键形命中恒 undefined，只登记，不参与任何判定。</p>
+        <div class="kv" id="hbUmb"></div>
+        <details class="more">
+          <summary>伞键命中明细</summary>
+          <div class="mbody"><ul class="umb-list" id="umbList"></ul></div>
+        </details>
+      </div>
+    </section>
   </div>
 
   <div class="foot" id="foot"></div>
@@ -1025,6 +1125,9 @@ if(!HITS.length&&!TOOLS.length&&!(BUS&&BUS.total)&&!(UPSTREAM&&UPSTREAM.digests&
   stats.innerHTML=""; ages.innerHTML="";
   tbodyQ1.innerHTML=""; tbodySvc.innerHTML=""; tbodyQ2.innerHTML=""; tbodyHost.innerHTML="";
   tbodyQ3.innerHTML=""; tbodyChain.innerHTML=""; q3chips.innerHTML=""; umbList.innerHTML="";
+  hbHubs.innerHTML=""; hbTopOut.innerHTML=""; hbEdgeMix.innerHTML=""; hbWork.innerHTML="";
+  hbWorkFoot.innerHTML=""; hbRot.innerHTML=""; hbRotFoot.innerHTML="";
+  hbBus.innerHTML=""; hbTopics.innerHTML=""; hbUmb.innerHTML="";
   tbodyPend.innerHTML="";
   oracleNotes.innerHTML=""; oracleTop.innerHTML=""; oracleCards.innerHTML="";
   oracleState.innerHTML=""; tbodyOracle.innerHTML="";
@@ -1778,6 +1881,105 @@ tbodyChain.innerHTML=BUS.topics.map(([t,n])=>`<tr>
 umbList.innerHTML=HITS.filter(h=>h[4]==="umbrella").map(h=>
   `<li><span class="ev">${esc(h[0])} / ${esc(h[1])}:${h[2]}</span> → <code>${esc(h[3])}</code>（恒 undefined，不建边）</li>`).join("");
 
+// ── 家族体检：五面合一摘要（只复用上面算好的量，不新增判据）──────────
+/* 依赖面：枢纽服务 + 出边前 6。条形按组内最大值归一，只回答「谁更多」，
+   不是比例尺。零边时不画空条，直接说没有。 */
+const hubTop=svcRows.slice(0,6);
+const hubMax=Math.max(...hubTop.map(s=>s.consumers.size),1);
+hbHubs.innerHTML=hubTop.map(s=>`<div class="hrow" title="提供方 ${escAttr(providerLabel(s.svc))}｜消费方 ${escAttr([...s.consumers.keys()].join("、"))}">
+  <span class="nm">${esc(s.svc)}</span><span class="ct">${s.consumers.size}</span>
+  <span class="hbar"><i style="width:${Math.round(s.consumers.size/hubMax*100)}%"></i></span>
+</div>`).join("")||'<div class="kv">（无代码级依赖）</div>';
+const outTop=rowsQ1.filter(r=>r.codeN>0).slice(0,6);
+const outMax=Math.max(...outTop.map(r=>r.codeN),1);
+hbTopOut.innerHTML=outTop.map(r=>`<div class="hrow" title="${escAttr(r.pl)}">
+  <span class="nm">${esc(r.pl)}</span><span class="ct">${r.codeN}</span>
+  <span class="hbar"><i style="width:${Math.round(r.codeN/outMax*100)}%"></i></span>
+</div>`).join("")||'<div class="kv">（无代码级依赖）</div>';
+hbEdgeMix.innerHTML=[
+  `<span class="i"><span class="dot ok"></span>代码 ${sumCode}</span>`,
+  `<span class="i"><span class="dot err"></span>仅注释 ${sumComment}${rottedComment?` · 腐化候选 ${rottedComment}`:""}</span>`,
+  `<span class="i"><span class="dot warn"></span>伞键 ${sumUmbrella}</span>`,
+  `<span class="i"><span class="dot gray"></span>无提供方 ${Object.keys(npBySvc).length}</span>`,
+].join("");
+
+/* 产出面：前 8 行。失败率只在有调用时给数，0 调用写「—」——不拿 0% 冒充全绿。 */
+const workTop=q2rows.filter(r=>r.n+r.bus>0).slice(0,8);
+hbWork.innerHTML=workTop.map(r=>{
+  const w=Math.round((r.n+r.bus)/maxQ2*100);
+  const fr=r.n?r.f/r.n*100:0;
+  return `<div class="brow">
+    <span class="nm" title="${escAttr(r.pl)}">${esc(r.pl)}</span>
+    <span class="ct"><b>${(r.n+r.bus).toLocaleString()}</b></span>
+    <span class="fr ${fr>=10?"hi":fr>=5?"mid":""}">${r.n?fr.toFixed(1)+"%":"—"}</span>
+    <span class="sk">${spark(r.daily)}</span>
+    <span class="hbar"><i style="width:${w}%"></i></span>
+  </div>`;
+}).join("")||'<div class="kv">（30 天无产出）</div>';
+const activePlugins=q2rows.filter(r=>r.n+r.bus>0).length;
+hbWorkFoot.innerHTML=`${activePlugins} 个插件有产出 · 三源全零 ${zeroRows.length}（形态豁免 ${exemptZ.length}${realZ.length?`，真候选 ${realZ.length}`:""}）· 宿主工具 ${hostTotal.toLocaleString()} 次（占调用 ${Math.round(hostTotal/toolTotal*100)}%）`;
+
+/* 腐化面：按判定分组，组内只举前两个对象。硬腐化红点，其余琥珀点。
+   ⛔ 分组只做版面收敛，不改 ANOM 的任何一条；明细仍在下方 details 里逐条给证据。 */
+const ROT_DOT={"文档腐化":"err","从未接线":"err","无提供方":"err","僵尸候选":"err",
+  "manifest 漏写":"warn","运行态不在仓库":"warn"};
+const rotOrder=new Map([["文档腐化",0],["从未接线",1],["无提供方",2],["僵尸候选",3],["manifest 漏写",4],["运行态不在仓库",5]]);
+const rotGroups=new Map();
+for(const a of ANOM){
+  const g=rotGroups.get(a.v)||{v:a.v,n:0,items:[]};
+  g.n++; if(g.items.length<2)g.items.push(a.o);
+  rotGroups.set(a.v,g);
+}
+const rotList=[...rotGroups.values()].sort((a,b)=>(rotOrder.get(a.v)??9)-(rotOrder.get(b.v)??9)||b.n-a.n);
+hbRot.innerHTML=rotList.map(g=>`<div class="rotrow">
+  <span class="rotv"><i class="dot ${ROT_DOT[g.v]||"warn"}"></i>${esc(g.v)}<b>${g.n}</b></span>
+  <span class="roteg">${esc(g.items.join("、"))}${g.n>g.items.length?" …":""}</span>
+</div>`).join("")||'<div class="kv">（无异常）</div>';
+hbRotFoot.innerHTML=`共 ${ANOM.length} 条 · 展开可查每条证据。导出只生成草稿，不自动提案。`;
+
+/* 事件面：四个数字 + 前 6 个 topic。摘要只给状态点 + 短标签，
+   完整口径（下界 / 存量 / 窗口）留在 details 的投递列里。 */
+function deliveryBrief(topic){
+  if(DELIVERY_H&&DELIVERY_H.state==="ok"){
+    const r=(DELIVERY_H.topics||[]).find(x=>x.topic===topic);
+    if(!r) return {cls:"gray",txt:"无行",tip:"events 表里没有这个 topic 的行"};
+    if(r.coverage==="legacyOnly") return {cls:"warn",txt:"存量未知",tip:"全行都是 2026-10-05 之前的存量行：没有 deliveries 字段，投递数未知（不是 0）"};
+    const pre=r.coverage==="partial"?"≥ ":"";
+    return {cls:r.deadLettered?"warn":"ok",txt:pre+r.delivered+" 送达",tip:`全历史口径${r.coverage==="partial"?"（部分行有数据，是下界）":""}｜投递尝试 ${r.deliveryAttempts} 次`};
+  }
+  if(!DELIVERY||DELIVERY.state!=="ok") return {cls:"gray",txt:"无出口",tip:(DELIVERY&&DELIVERY.reason)||"没有可用的投递查询出口"};
+  const r=(DELIVERY.topics||[]).find(x=>x.topic===topic);
+  if(!r) return {cls:"gray",txt:"窗口外",tip:"不在当前 ring 窗口内"};
+  if(!r.deliveryAttempts) return {cls:"warn",txt:"无人订阅",tip:"窗口内发布过，但没有任何订阅者命中"};
+  return {cls:(r.deadLettered||r.failed)?"warn":"ok",txt:r.delivered+" 送达",tip:"ring 窗口口径（重启清零）"};
+}
+const busDead=(DELIVERY_H&&DELIVERY_H.state==="ok")?((DELIVERY_H.totals&&DELIVERY_H.totals.deadLettered)||0):BUS.deadletter;
+const busUnknown=(DELIVERY_H&&DELIVERY_H.state==="ok")?(DELIVERY_H.unknownDeliveryTopics||[]).length:"—";
+hbBus.innerHTML=[
+  {k:"发布",v:BUS.total.toLocaleString()},
+  {k:"topic",v:BUS.topics.length},
+  {k:"死信",v:busDead,cls:busDead?"alert":""},
+  {k:"投递未知",v:busUnknown,cls:busUnknown==="—"?"muted":""},
+].map(s=>`<div class="hstat"><div class="k">${s.k}</div><div class="v ${s.cls||""}">${s.v}</div></div>`).join("");
+const deliveryKnown=(DELIVERY_H&&DELIVERY_H.state==="ok")||(DELIVERY&&DELIVERY.state==="ok");
+hbTopics.innerHTML=BUS.topics.slice(0,6).map(([t,n])=>{
+  const b=deliveryBrief(t);
+  const dv=deliveryKnown
+    ? `<span class="dot ${b.cls}" title="${escAttr(b.tip)}"></span>${esc(b.txt)}`
+    : `<span class="dot gray" title="${escAttr(b.tip)}"></span>`;
+  return `<div class="trow">
+  <span class="nm" title="${escAttr(t)}">${esc(t)}</span>
+  <span class="ct">${n.toLocaleString()}</span>
+  <span class="dv">${dv}</span>
+</div>`;}).join("")||'<div class="kv">（无发布记录）</div>';
+if(!deliveryKnown) hbTopics.innerHTML+=`<div class="hfoot">投递列暂不可读（${esc((DELIVERY&&DELIVERY.reason)||(DELIVERY_H&&DELIVERY_H.reason)||"没有可用出口")}）；先看发布数，完整口径在折叠表里。</div>`;
+
+/* 伞键面：一个数字 + 一条例子，明细进 details。 */
+const umbHits=HITS.filter(h=>h[4]==="umbrella");
+hbUmb.innerHTML=umbHits.length
+  ? `<span class="umbn">${umbHits.length}</span> 条伞键命中，恒 undefined、不建边。<br><span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--fg-3)">例：${esc(umbHits[0][3])}（${esc(umbHits[0][1])}:${umbHits[0][2]}）</span>`
+  : '<span class="umbn">0</span> 条伞键命中。<br><span style="font-size:var(--fs-xs);color:var(--fg-3)">当前扫描未命中伞键形调用；命中后只登记，不建边。</span>';
+
 q.dispatchEvent(new Event("input")); // 重渲染后恢复过滤态
 renderProposals();                   // 提案台自成一节，不参与上面的过滤链
 renderUpstream();                    // 上游判读：提案台内证据块 + overview 三数字，无跨分区过滤
@@ -2308,7 +2510,8 @@ document.addEventListener("keydown",e=>{
 let allOpen=false;
 expandAll.onclick=()=>{allOpen=!allOpen;
   document.querySelectorAll("tr.detail").forEach(d=>d.classList.toggle("open",allOpen));
-  expandAll.textContent=allOpen?"全部收起":"全部展开";};
+  document.querySelectorAll("details.more").forEach(d=>{d.open=allOpen;});
+  expandAll.textContent=allOpen?"收起证据":"展开证据";};
 q.addEventListener("input",()=>{
   const s=q.value.trim().toLowerCase();
   for(const tb of [tbodyQ1,tbodyQ2,tbodySvc]){
@@ -2323,7 +2526,7 @@ tabs.addEventListener("click",e=>{
   const b=e.target.closest(".tab"); if(!b) return;
   tabs.querySelectorAll(".tab").forEach(x=>{const on=x===b;
     x.classList.toggle("on",on); x.setAttribute("aria-selected",on?"true":"false");});
-  for(const id of ["pend","prop","oracle","q1","q2","q3","chain","umb"])
+  for(const id of ["pend","prop","oracle","health"])
     document.getElementById(id).classList.toggle("on",id===b.dataset.t);
 });
 /* 「去提案台审批」这类跨区跳转：按钮上写 data-goto=<分区 id>，走同一条切换逻辑。 */
