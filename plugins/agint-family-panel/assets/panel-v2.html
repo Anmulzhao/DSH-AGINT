@@ -677,12 +677,15 @@ details summary{cursor:pointer;color:var(--blue);font-size:9.5px}
     return (n.tables&amp;&amp;n.tables.length) ? '&lt;div class=&quot;chips&quot;&gt;'+n.tables.map(function(t){ return '&lt;span class=&quot;chip&quot;&gt;'+es(t[0])+' &lt;b&gt;'+es(String(t[1]))+'&lt;/b&gt;&lt;/span&gt;'; }).join('')+'&lt;/div&gt;' : '';
   }
   function navBtns(id){
-    var map2 = { propose:'prop', curriculum:'pend', queue:'prop', release:'prop', outcomes:'prop', rules:'q3', skillAc:'pend', eval:'oracle', upstream:'prop', host:'q1' };
+    var map2 = { propose:'prop', curriculum:'pend', queue:'prop', release:'prop', outcomes:'prop', rules:'health', skillAc:'pend', eval:'oracle', upstream:'prop', host:'health' };
     var t = map2[id];
     if(!t) return '';
-    var label = { prop:'去提案台（唯一写入口）', pend:'去待办', q1:'去 Q1 依赖拓扑', q3:'去 Q3 腐化判定', oracle:'去神谕判词' }[t] || '去详情';
-    /* 上游判读 2026-11-18 起折进提案台 #upDetails：跳 tab 同时带上要展开的块 id。 */
+    var label = { prop:'去提案台（唯一写入口）', pend:'去待办', health:'去家族体检', oracle:'去神谕判词' }[t] || '去详情';
+    /* 上游判读 2026-11-18 起折进提案台 #upDetails：跳 tab 同时带上要展开的块 id。
+       0.14.0 起 Q1/Q3 合并为「家族体检」，节点按钮同时展开对应折叠区。 */
     var open = '';
+    if(id==='host'){ label='去家族体检 · 依赖骨架'; open=' data-open=&quot;depDetails&quot;'; }
+    if(id==='rules'){ label='去家族体检 · 腐化判定'; open=' data-open=&quot;rotDetails&quot;'; }
     if(id==='upstream'){ label='去上游判读（提案台内）'; open=' data-open=&quot;upDetails&quot;'; }
     return '&lt;button class=&quot;navbtn&quot; data-nav=&quot;'+t+'&quot;'+open+'&gt;'+label+' →&lt;/button&gt;';
   }
@@ -1001,7 +1004,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:9.5px}
         </div>
       </div>
       <div class="hmix" id="hbEdgeMix"></div>
-      <details class="more">
+      <details class="more" id="depDetails">
         <summary>完整依赖表 · 每行带文件:行号</summary>
         <div class="mbody">
           <div style="margin-bottom:var(--s2)"><button class="btn sm" id="viewBtn">切到按服务视图</button></div>
@@ -1055,7 +1058,7 @@ details summary{cursor:pointer;color:var(--blue);font-size:9.5px}
       <p class="lede">代码扫描 × manifest 声明 × 实测产出。只列可核对的差异；每条带证据，不给「疑似」。⛔ 不自动喂 evolve.propose。</p>
       <div id="hbRot"></div>
       <div class="hfoot" id="hbRotFoot"></div>
-      <details class="more">
+      <details class="more" id="rotDetails">
         <summary>全部判定与证据</summary>
         <div class="mbody">
           <div class="chips" id="q3chips"></div>

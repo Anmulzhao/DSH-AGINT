@@ -469,12 +469,15 @@ export function renderArchPage(model, opts = {}) {
     return (n.tables&&n.tables.length) ? '<div class="chips">'+n.tables.map(function(t){ return '<span class="chip">'+es(t[0])+' <b>'+es(String(t[1]))+'</b></span>'; }).join('')+'</div>' : '';
   }
   function navBtns(id){
-    var map2 = { propose:'prop', curriculum:'pend', queue:'prop', release:'prop', outcomes:'prop', rules:'q3', skillAc:'pend', eval:'oracle', upstream:'prop', host:'q1' };
+    var map2 = { propose:'prop', curriculum:'pend', queue:'prop', release:'prop', outcomes:'prop', rules:'health', skillAc:'pend', eval:'oracle', upstream:'prop', host:'health' };
     var t = map2[id];
     if(!t) return '';
-    var label = { prop:'去提案台（唯一写入口）', pend:'去待办', q1:'去 Q1 依赖拓扑', q3:'去 Q3 腐化判定', oracle:'去神谕判词' }[t] || '去详情';
-    /* 上游判读 2026-11-18 起折进提案台 #upDetails：跳 tab 同时带上要展开的块 id。 */
+    var label = { prop:'去提案台（唯一写入口）', pend:'去待办', health:'去家族体检', oracle:'去神谕判词' }[t] || '去详情';
+    /* 上游判读 2026-11-18 起折进提案台 #upDetails：跳 tab 同时带上要展开的块 id。
+       0.14.0 起 Q1/Q3 合并为「家族体检」，节点按钮同时展开对应折叠区。 */
     var open = '';
+    if(id==='host'){ label='去家族体检 · 依赖骨架'; open=' data-open="depDetails"'; }
+    if(id==='rules'){ label='去家族体检 · 腐化判定'; open=' data-open="rotDetails"'; }
     if(id==='upstream'){ label='去上游判读（提案台内）'; open=' data-open="upDetails"'; }
     return '<button class="navbtn" data-nav="'+t+'"'+open+'>'+label+' →</button>';
   }

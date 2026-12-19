@@ -21,6 +21,8 @@
   一次打开全部折叠区（并保留原有 `tr.detail` 展开）。
 - 判据与数据层零改动：`ANOM` / `q2rows` / `svcRows` / `DELIVERY_H` 原样复用，
   新增的只是摘要渲染；旧 DOM id（`tbodyQ1` / `tbodyQ2` / `tbodyQ3` / `tbodyChain` / `umbList` 等）全部保留。
+- 架构图节点里的「去 Q1 依赖拓扑 / 去 Q3 腐化判定」改指 `health`，并同时展开
+  `depDetails` / `rotDetails`（`lib/arch-render.js` 与内联快照同步改）。
 - 概览统计列宽 170→156px，六个数字一行排齐，不再 5+1 换行。
 
 ### 验证
