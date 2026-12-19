@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T16:42:32.096Z",
+  "updatedAt": "2026-12-19T08:01:12.863Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -100,26 +100,10 @@
       "since": "2026-12-14"
     },
     {
-      "file": "bin/plugin-check-dim11.test.mjs",
-      "test": "维度 11 observability-reachability（2026-09-29 evolution-cycle 自改产出）",
-      "disposition": "fix",
-      "reason": "维度 11 报出漏检时产生了 FAIL，违反\"只做 soft warning，不得把 lint 变成 fail\"的判据。先改判据输出等级，再核漏检清单。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
       "file": "bin/propose-frozen-candidates.test.mjs",
       "test": "只读纪律：提案过程不产生任何文件",
       "disposition": "env",
       "reason": "用例用 process.execPath 起子进程；本机 execPath 是 WorkBuddy 自带 node（/opt/apps/...），与宿主运行时不同 ⇒ 子进程直接失败。用 nvm 的 node 跑即绿。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/validate-env-config.test.mjs",
-      "test": "默认仓根取脚本位置，不取 AGINT_HOME",
-      "disposition": "env",
-      "reason": "本机 AGINT_HOME 与仓库根重叠（AGINT_DATA_HOME 指向 DSH 下），\"AGINT_HOME 下的文件不该被扫到\"这条在本机天然不成立。",
       "owner": "",
       "since": "2026-12-02"
     },
@@ -136,14 +120,6 @@
       "test": "公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）",
       "disposition": "fix",
       "reason": "同 capability-vector：期望 r4、实际 r5。改断言到 r5 并同步该文件的期望值。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-metrics/test/event-counters.test.mjs",
-      "test": "订阅覆盖全部主题，且每条都有独立 metric key",
-      "disposition": "fix",
-      "reason": "测试的字面量期望列表 11 条，缺 curator.run-failed；实现 SUBSCRIPTION.topics 为 12 条。该文件头已声明「每次加主题都要改这里」，本次未改。",
       "owner": "",
       "since": "2026-12-14"
     },
