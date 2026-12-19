@@ -12,6 +12,7 @@
 | cordis | 4.2.0 ⇒ 4.2.1 | 内核依赖树 |
 | zod | 4.6.6（不变） | 内核依赖树 |
 | 能力面 | 服务 139 / 事件 113 / 类型 1716 / 继承 ctx 9 / 包 389 | `node bin/dsh-surface.mjs` |
+| 源码仓 | `project源码/dsh` master 快进到 `9e7a095561`（rc.4），8015 文件，rc.1 之后 428 提交 | `git log` |
 
 升级前状态：宿主已是 rc.4（App 于 2026-12-19 14:59 启动），解析根与 `VERSION` 台账停在 rc.3。
 `check-dsh-compat` 报 1 条 critical `runtime-copy-drift`。
@@ -25,11 +26,24 @@
 - 事件键：0 变化（113 ⇒ 113）
 - 包：新增 0 / 删除 0 / 版本变 388（cordis 家族 4.2.0 ⇒ 4.2.1，dsh 全族 0.3.0-rc.4）
 
+### 2.1 rc.3 ⇒ rc.4 源码级判据
+
+`git diff 1f07cdf5ed..8039a8d2a7`（rc.3 发布提交 → rc.4 发布提交）：487 文件 / +2076 / −586。
+
+- 分布：`packages/client` 82、`packages/experimental` 81、`packages/computer-use` 39、`packages/util` 26、
+  `packages/session` 24、`packages/host` 12、`packages/core` + `packages/api` 21。
+- **`packages/core` / `packages/api` / `packages/util` / `packages/session` / `packages/host` 的改动全部是
+  `package.json` 的 `version` 字段**（21/36/71 文件 = 21/36/71 行），没有 API 代码改动。
+  实质代码只在 `client`（本地 App UI）、`experimental`、`computer-use`。
+- preset / cordis 组合行增删：仅 +`@deepseek-ai/dsh-cua`（`cua-approval-timeout` runtime bundle）。
+  `dsh-tool-workflow` / `dsh-tool-ralph` 在 rc.4 组合里仍保留。
+
 ## 3. AGINT 代码影响
 
 零改动。判据：
 
-- 真实 import 面只有两个包：`@deepseek-ai/dsh-tools`（`defineTool`）与 `@deepseek-ai/dsh-storage-domain`（`defineDomain`、`domainTable`）。rc.4 两者导出均未减。
+- 真实 import 面只有两个包：`@deepseek-ai/dsh-tools`（`defineTool`）与 `@deepseek-ai/dsh-storage-domain`（`defineDomain`、`domainTable`）。rc.4 两者导出均未减，且 `dsh-tools` 源码在 rc.3⇒rc.4 零改动。
+- rc.4 的实质代码改动集中在 client / experimental / computer-use；core / api / util / session / host 只有版本号变化 ⇒ 服务与事件的实现面未动。
 - 能力面无删除项，事件键无变化 ⇒ 订阅面不受影响。
 - preset 引用的官方包仍存在且仍可作插件行：`dsh-workflow-ptc`（default 导出类）、`dsh-tool-workflow`、`dsh-tool-ralph`、`dsh-plugin-manager/tools`、`dsh-plugin-market/tools`（子路径导出在 rc.4 保留）。
 
