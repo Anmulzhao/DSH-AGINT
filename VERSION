@@ -4,6 +4,34 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 ## 当前
 
+> **v0.34.3 发版（2026-12-19）**：适配 dsh 0.3.0-rc.4，插件代码零改动。
+>
+> **① 宿主已升、台账未跟**：宿主 App 2026-12-19 14:59 以 rc.4 启动，解析根内核与本文矩阵仍写 rc.3 ⇒
+> `check-dsh-compat` 报 critical `runtime-copy-drift`（宿主兼容性预检会静默禁用钉旧版本的 preset 行）。
+> **处置**：`kernel-0.3.0/package.json` 的 `@deepseek-ai/dsh` 改 `0.3.0-rc.4`，`npm install` 对齐
+> 394 个包（树内 388 个 `@deepseek-ai/*`，cordis 4.2.0⇒4.2.1，zod 4.6.6 不变）。
+>
+> **② 能力面差异（基线 rc.2 ⇒ rc.4）只有新增**：服务键 138⇒139（`+appCastOverlays`）；类型 1711⇒1716
+> （`AppCastOverlayData` / `AppCastOverlaySource` / `AppCastTarget` / `QuestionTimeoutEvent` / `QuestionTimeoutId`）；
+> 事件键 113 不变；包新增 0 / 删除 0 / 版本变 388。`docs/dsh-surface-baseline.json` 已 `--record` 重录。
+>
+> **③ 零代码改动的判据**：真实 import 只有 `@deepseek-ai/dsh-tools`（`defineTool`）与
+> `@deepseek-ai/dsh-storage-domain`（`defineDomain` / `domainTable`），rc.4 导出未减；preset 引用的
+> `dsh-workflow-ptc` / `dsh-tool-workflow` / `dsh-tool-ralph` / `dsh-plugin-manager/tools` /
+> `dsh-plugin-market/tools` 在 rc.4 仍在且形态未变。
+>
+> **实测**：`check-dsh-compat` critical 0（判据来源 `asar:…/@deepseek-ai/dsh`）；`dsh-surface` L2 完整性通过、
+> L1/L3 与基线一致 EXIT 0；`check-patch-yaml` 8/8；`check-roots` 全过；`check-preset-parity --target=shipped`
+> EXIT 0（repo/deployed 61 行）；`check-wiring` PASS（0 硬缺口）。
+>
+> **未闭环**：① 宿主进程未重启（运行实例 14:59 起，早于内核对齐）⇒ 不宣称宿主已换码；
+> ② `dsh-surface` 未进 cron，宿主换版本仍靠人发现；③ 存量红一条不属本版：`check-preset-resolve` 缺
+> `agint-blockchain` / `agint-investor` / `agint-ops` 三个外部 preset 文件（它们在各自 bundle，不在本仓）。
+> 另：并发会话推的 `agint-family-panel` 0.14.0 漏改 `package.json`（manifest 0.14.0 ≠ package 0.13.3），
+> 让 `verify-manifests` 与 `bin/verify-manifests.test.mjs` 两条转红；本版只补那一行 package.json，不动面板代码。
+>
+> 详见 `docs/dsh-0.3.0-rc.4-承接-20261219.md`。
+
 > **v0.34.2 发版（2026-12-16）**：部署健壮性加固，不碰插件对外行为。
 >
 > **① zod import 去相对借位**：quality 子插件 8 处 `../../node_modules/zod` /
@@ -181,6 +209,7 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 | AGINT | dsh minimum | dsh tested | notes |
 |-------|-------------|------------|-------|
+| v0.34.3 | 0.1.7-rc.1 | 0.3.0-rc.4（2026-12-19 本机真机实测） | **v0.34.3**（2026-12-19）：适配 dsh 0.3.0-rc.4，插件代码零改动。① 解析根内核 `kernel-0.3.0` 的 `@deepseek-ai/dsh` 由 `0.3.0-rc.3` 改 `0.3.0-rc.4`，`npm install` 对齐 394 个包（树内 388 个 `@deepseek-ai/*` / cordis 4.2.1 / zod 4.6.6）；修掉 `check-dsh-compat` 的 critical `runtime-copy-drift`。② 能力面基线重录：服务 +`appCastOverlays`、类型 +5、事件 0 变化、包 0 增删。③ 真实 import 面仅 `dsh-tools` / `dsh-storage-domain` 三符号，rc.4 导出未减 ⇒ 插件零改动。④ 顺带补 `agint-family-panel` package.json 0.13.3→0.14.0（并发会话 7a3ef9b 漏改，致 verify-manifests 两条转红）。**实测**：compat critical 0、dsh-surface EXIT 0、patch-yaml 8/8、roots 全过、parity EXIT 0、check-wiring PASS。**未闭环**：宿主进程未重启；`dsh-surface` 未进 cron。 |
 | v0.34.2 | 0.1.7-rc.1 | 0.3.0-rc.3（2026-12-16 本机真机实测） | **发版 v0.34.2**（2026-12-16）：部署健壮性加固。① quality 子插件 8 处 zod 相对借位改裸 `from 'zod'`，4 个嵌套插件 peer zod 范围对齐 `^3.0.0 || ^4.0.0`；② `agint-zod-bootstrap.sh` 移除 sibling 位与镜像位 zod 副本铺位，只保留 bundle 依赖根作为裸引解析入口，install.sh 两段顺序注释同步更新。校验：62/62 单测 PASS、check-wiring PASS、8 个改动入口 import 冒烟全通。 |
 | v0.34.1 | 0.1.7-rc.1 | 0.3.0-rc.1（沿用 0.34.0 的内核验证结论，本版不改插件行为） | **发版 v0.34.1**（2026-12-15）：npm 发布链路收口。① 新增 `agint init` / `agint verify` 两条 CLI（`bin/lib/agint-init.mjs`）：`init` 调包内 `install/install.sh` 并做注册断言，`verify` 只断言不改文件。`package.json` 加 `bin` / `dependencies.zod` / 两条 optional `peerDependencies`；`files` 补 `profile-patches/` 与 `bin/validate-env-config.mjs`（install.sh 第 192 行硬读），排除 `*.bak-*`（实测 58 个备份文件会整棵进包）。② 三个装不上的阻断点已修：`engines.node` 从 `^24.22.3 || >=26.13.1` 改 `>=22.0.0`（原值漏掉 Node 25 整条线）；`agint-zod-bootstrap.sh` 的 `find_local_zod` 增加包根向上查找与 `AGINT_ZOD_SRC`（`npm i` 把 zod 提升到安装根，包内 `node_modules` 为空）；`install.sh` 的 5 处 `mklink /J` 收敛成 `make_dir_link()`（cmd → PowerShell Junction → `ln` 三级兜底）并补 `ln -s` 后 `[ -e ]` 真结果判定（Git Bash 无特权时 `ln -s` 整目录复制且退出码 0）。③ 新增 `.github/workflows/publish.yml`：GitHub Release 一发布自动发 npm —— 校验 tag 与 `package.json` 一致 → `npm whoami` 验凭据 → 版本已在 npm 则跳过 → 跑 `check-publish-safety` → `npm publish --access public --tag latest`；`publish-safety.yml` 的 node 20 抬到 22。**实测**：`npm pack` 4832 文件 / 3.88 MB；干净目录 `npm i @agint/host` 装到 0.34.0；`agint init` 沙箱 EXIT 0；`agint verify --profile=desktop` 六项全绿；CI dispatch 两次全绿（`npm user: anmul`）。 |
 | v0.34.0 | 0.1.7-rc.1 | **0.3.0-rc.1 内核级验证（2026-12-13 已补宿主真机部署：宿主 Electron 实为 0.3.0-rc.1，见顶部当前段）** | **适配 dsh 0.3.0-rc.1**（2026-12-12）：① 铺隔离内核 `.agint-deps/kernel-0.3.0`（770 包 / cordis 4.2.0 / zod 4.6.6）。② **结论：AGINT 代码零改动** —— 逐关实测全通：36/36 插件入口 import 通过、apply 无 throw、29/29 preset 包 import 通过、`--dump-config` exit 0 且无 `skipping profile bundle`、真启动（隔离 DSH_HOME + 超时）日志仅 2 条 pending（故意不挂 web-app / agent-preset-registry）、29 条 cron job 装载。根因：AGINT 只依赖 `@deepseek-ai/dsh-tools`（defineTool / validateJsonSchemaValue / valueSchemaSpecToJsonSchema）与 `@deepseek-ai/dsh-storage-domain`（defineDomain / DomainFacility / domainTable）共 6 个符号，其余全走 `ctx.get()` 注入面与事件名 —— 3 个符号 arity 逐一比对一致，storage-domain 导出零增删。agent-loop 在仓内只出现在注释里，零真实 import，其工厂方法移除无影响。③ **三个必须知道的门**：(a) `engines.node` 抬到 `^24.22.3 || >=26.13.1`，本机系统 node 24.20.0 与宿主 Electron 24.21.0 都不满足（npm 只 warn、CLI 实跑得通，宿主正式使用需 App 升级）；(b) **cordis 4.1→4.2 改了 emit 语义**：旧版「首个监听器同步抛即中断并原样上抛」，新版「全部监听器跑完、最后抛 AggregateError」—— 错误类型变了，按原始错误类型判分支的 emit 生产方会失配（AGINT 当前无此类判据，登记为已知差异）；(c) 工具执行器改注册表：dsh-tool-executor-native/-ptc → dsh-tool-registry-native/-ptc。④ **门禁与工具**：`bin/check-dsh-compat.mjs` 补 rc.1 两条包改名映射；新增 `bin/migrate-profile-dsh030.mjs`（dry-run 默认 / `--apply` 先备份）按「目标树有则随 dsh 带 / registry 有该版本则 pin 进 dependencies / 都没有则从 bundles 移除」三档迁移 profile；对 desktop 实测输出：保留 20 / pin 1（dsh-subagent-codex@0.3.0-rc.1）/ 移除 1（dsh-personalized-recommendations，npm 停在 0.2.2-rc.5）。未对 desktop 执行 --apply：App 未升到 rc.1 前改 profile 会让当前能跑的宿主起不来。**未闭环**：① 宿主 App 升级（老板双击）；② App 升级后需跑 migrate-profile-dsh030 --apply + dsh plugin install + 真重启；③ 真机端到端（cron 补跑、面板数据面）未做，故本行不宣称宿主已适配。 |
