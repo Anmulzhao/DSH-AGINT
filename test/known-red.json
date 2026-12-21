@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:39:08.977Z",
+  "updatedAt": "2026-12-21T08:47:03.878Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -36,50 +36,10 @@
       "since": "2026-12-02"
     },
     {
-      "file": "bin/check-protocol-gates.test.mjs",
-      "test": "⛔ 回归：生成器与一致性门禁的「非规范文件」判据必须同源",
-      "disposition": "fix",
-      "reason": "同上，这条就是专门守\"两处判据必须同源\"的回归用例，现在是它自己在红。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-protocol-gates.test.mjs",
-      "test": "build-spec-index 生成后 --check 应通过",
-      "disposition": "fix",
-      "reason": "沙箱内刚生成的索引 --check 仍失败（2 处）⇒ 生成器与一致性门禁对\"非规范文件\"的判据分叉。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-protocol-gates.test.mjs",
-      "test": "check-spec-consistency：兼容矩阵缺升级策略时阻塞",
-      "disposition": "fix",
-      "reason": "缺矩阵时给的是 WARN（1 !== 0），与用例期望\"阻塞\"相反；判据与文档约定漂移。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
       "file": "bin/check-publish-safety.test.mjs",
       "test": "真实仓库当前状态必须通过（防测试与实况脱节）",
       "disposition": "fix",
       "reason": "仓库根 package.json 是 private:false，门禁给 WARN 要求人工复核；用例要求 private:true。二选一：把 package 改 private，或改用例承接\"bundle 不发布\"的新判据 —— 需人拍板。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-spec-versioning.test.mjs",
-      "test": "⛔ 缺 upgradePolicy 的规范必须被点名（不能只报数量）",
-      "disposition": "fix",
-      "reason": "同一次拷贝缺口的连带：expect 的 evaluation-protocol 在沙箱里没被点到（输出为空）。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-spec-versioning.test.mjs",
-      "test": "✅ 真实矩阵必须 0 ERROR（本门禁自身的基线）",
-      "disposition": "fix",
-      "reason": "用例的 makeSandbox 拷贝清单过期：沙箱里缺 bin/verify-ledger-chain.mjs、bin/anchor-ledger.mjs、bin/rebuild-ledger-history.mjs、eval/scenarios/driver.js ⇒ 矩阵里标\"已实施\"的消费方在沙箱中不存在，报 4 ERROR。",
       "owner": "",
       "since": "2026-12-02"
     },

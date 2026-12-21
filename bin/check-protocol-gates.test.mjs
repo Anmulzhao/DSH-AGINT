@@ -79,6 +79,8 @@ function baseFiles() {
     'evolution-contract-v1.schema.json': SCHEMA_V1,
     'evolution-contract-v1.md': '# contract\n',
     'evaluation-protocol-v1.md': '# evaluation\n',
+    'evolution-ledger-v1.md': '# ledger\n',
+    'benchmark-isolation-v1.md': '# isolation\n',
     'evolution-package-v1.md': '# package\n',
   };
 }

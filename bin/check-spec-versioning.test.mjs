@@ -49,6 +49,10 @@ const CONSUMER_FILES = [
   'bin/verify-evolution-package.mjs',
   'bin/check-preimage-retention.mjs',
   'bin/build-dependency-inventory.mjs',
+  'bin/verify-ledger-chain.mjs',
+  'bin/anchor-ledger.mjs',
+  'bin/rebuild-ledger-history.mjs',
+  'eval/scenarios/driver.js',
 ];
 
 /** 递归平铺复制（⛔ 不用 cpSync recursive —— 本机会崩原生层，见上）。 */
@@ -80,7 +84,11 @@ function makeSandbox() {
   //    沙箱少复制文件 ⇒ 真实仓库里正确的声明在沙箱里变成「失真」⇒ 基线用例假失败。
   //    （门禁测试自己的沙箱必须先满足门禁。这不是门禁的错。）
   for (const f of CONSUMER_FILES) {
-    if (existsSafe(join(REPO_ROOT, f))) cpSync(join(REPO_ROOT, f), join(root, f));
+    const src = join(REPO_ROOT, f);
+    if (!existsSafe(src)) continue;
+    const dest = join(root, f);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(src, dest);
   }
   // check-l0-frozen 需要它自己的依赖（质量插件契约源文件）
   copyDirFlatIfPresent(join(REPO_ROOT, 'plugins'), join(root, 'plugins'));
@@ -332,7 +340,7 @@ test('⛔ 矩阵文件不存在 → 报红', () => {
 test('⛔ 缺 upgradePolicy 的规范必须被点名（不能只报数量）', () => {
   const root = makeSandbox();
   try {
-    patchMatrix(root, (m) => { delete m.rules[1].upgradePolicy; });
+    patchMatrix(root, (m) => { delete m.rules.find((x) => x.spec === 'evaluation-protocol').upgradePolicy; });
     const r = run(root);
     assert.equal(r.status, 1, r.output);
     assert.match(r.output, /evaluation-protocol 缺 upgradePolicy/);
