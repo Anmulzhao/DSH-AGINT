@@ -75,7 +75,10 @@ function recorder() {
   return fn;
 }
 
-const RULE = { id: 'r-test-1', tool: 'deploy', pattern: 'prod', action: 'deny', reason: '生产禁直连' };
+// 夹具用 advisory 级：deny 规则在引擎内不可变（停用/删除/改写被自保护拒绝），
+// 而本套件测的是「发布接线」，不验证 deny 不可变 —— 用 advisory 才能走到 remove /
+// setEnabled 的真实变更分支。deny 自保护是引擎行为，由 lib/index.js 内约束兜底。
+const RULE = { id: 'r-test-1', tool: 'deploy', pattern: 'prod', action: 'advisory', reason: '生产环境提示规则' };
 
 test('add() 发布 rules.changed，envelope 符合订阅方契约', async () => {
   const rec = recorder();

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:31:44.974Z",
+  "updatedAt": "2026-12-21T08:34:36.196Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -96,38 +96,6 @@
       "test": "A4 服务缺失 ⇒ 返回具体 reason，不抛错（降级必须可解释）",
       "disposition": "known-red",
       "reason": "单跑 9/9 全绿，仅全仓并发时红，同一份代码两态，指向共享夹具或临时目录冲突，不是行为缺陷。待补并发隔离后转 fix。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "红线：bus 完全缺席时，规则操作照常成功",
-      "disposition": "fix",
-      "reason": "同根因：用例内复用 deny 级规则的删除动作，先撞自保护再谈 bus 缺席。分离夹具后可恢复原语义。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "remove() 只在真的删掉时发布；删不存在的规则不发",
-      "disposition": "fix",
-      "reason": "夹具用 deny 级规则 r-test-1 做 remove，v0.29.0 起 deny 规则引擎内不可变（自保护拒绝）。测试夹具应改用 advisory 级规则，不动引擎语义。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-rules/test/bus-publish.test.mjs",
-      "test": "setEnabled() 发布，且区分启用与停用",
-      "disposition": "fix",
-      "reason": "同上：对 deny 级 r-test-1 调 setEnabled 被拒。换 advisory 级夹具。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-rules/test/tool-output-conformance.test.mjs",
-      "test": "正向：rule_set_enabled / rule_remove 的返回值过自己的 schema",
-      "disposition": "fix",
-      "reason": "夹具用 bash-rm-rf-root（deny 级）做 setEnabled，被自保护拒绝，拿不到返回值。换 advisory 级规则。",
       "owner": "",
       "since": "2026-12-14"
     },

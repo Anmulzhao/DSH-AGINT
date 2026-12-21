@@ -252,12 +252,19 @@ test('正向：rule_set_enabled / rule_remove 的返回值过自己的 schema', 
   const { tools } = captureTools(rules);
   await waitForSeededRules(rules);
 
-  const disabled = await tools.rule_set_enabled.execute({ id: 'bash-rm-rf-root', enabled: false });
+  // 自建 advisory 规则做夹具：种子 deny 规则（如 bash-rm-rf-root）在引擎内
+  // 不可变，停用/删除被自保护拒绝，拿不到正向返回值；advisory 不受此约束。
+  await tools.rule_add.execute({
+    id: 'nc-advisory-toggle', tool: 'bash', pattern: 'advisory-toggle-\\d+', flags: '',
+    action: 'advisory', level: 'L2', reason: '正向返回值夹具',
+  });
+
+  const disabled = await tools.rule_set_enabled.execute({ id: 'nc-advisory-toggle', enabled: false });
   assert.ok(disabled.rule, 'rule 为空');
   assert.equal(disabled.rule.enabled, false);
   assertConforms(tools.rule_set_enabled, disabled, 'rule_set_enabled');
 
-  const removed = await tools.rule_remove.execute({ id: 'bash-rm-rf-root' });
+  const removed = await tools.rule_remove.execute({ id: 'nc-advisory-toggle' });
   assert.equal(removed.removed, true, 'removed 不为 true');
   assertConforms(tools.rule_remove, removed, 'rule_remove');
 });
