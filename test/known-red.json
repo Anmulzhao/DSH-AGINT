@@ -1,24 +1,8 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T09:32:12.863Z",
+  "updatedAt": "2026-12-21T12:51:58.870Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
-    {
-      "file": "bin/attribute-eval-fails.test.mjs",
-      "test": "只读纪律：归因过程不改任何文件",
-      "disposition": "fix",
-      "reason": "判据用 repo 根目录 mtime 快照比较脚本前后；全仓并行跑时别的测试在根目录建 .tmp-test* 会让 mtime 抖动 ⇒ 同一份代码时而绿时而红。根治：改成只快照脚本真会碰的文件集，单独立项；本条不删测试。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "bin/build-scenario-inventory.test.mjs",
-      "test": "对账结论与当前实测 FAIL 集合自洽（防止日后漂移）",
-      "disposition": "fix",
-      "reason": "对账表登记的 FAIL 与实测不一致（实测多出 cron-default-jobs-registered 等 4 条）。跑 build-scenario-inventory 重算后连同记录一起更新。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
     {
       "file": "bin/check-boundary.test.mjs",
       "test": "对真实仓库文件：能命中已登记的机器私有路径欠账",

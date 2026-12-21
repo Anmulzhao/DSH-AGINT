@@ -954,10 +954,15 @@ const dispatchers = {
     const exp = scenario.expected[0];
 
     if (exp.kind === 'gate-thresholds') {
+      // 2026-12-21：准入口径 2026-11-07 起默认 'shape'（不按复现次数拒绝），本单元钉的是
+      // 'repetition' 口径那条路仍然按 minScore / minRecall / minUniqueSessions 判，故把
+      // admission 透传出去 —— 不透传则默认走 shape，三条候选全过，断言必红。
       const gated = gateCandidates(input.candidates, input.existing ?? [], {
         minScore: input.minScore ?? 0.75,
         minRecall: input.minRecall ?? 3,
         minUniqueSessions: input.minUniqueSessions ?? 2,
+        admission: input.admission,
+        maxGated: input.maxGated,
       });
       const gotTexts = gated.map((c) => c.text).sort();
       const wantTexts = exp.expectedTexts.sort();

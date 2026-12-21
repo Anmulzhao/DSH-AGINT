@@ -13,7 +13,8 @@
         ],
         "minScore": 0.75,
         "minRecall": 3,
-        "minUniqueSessions": 2
+        "minUniqueSessions": 2,
+        "admission": "repetition"
       }
     }
   ],
