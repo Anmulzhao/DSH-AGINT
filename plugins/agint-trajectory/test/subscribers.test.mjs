@@ -38,13 +38,13 @@ test('订阅清单：只列设计稿核实的事件，且 mode 为 async（不�
   for (const t of topics) assert.ok(TOPIC_RE.test(t), `非法 topic: ${t}`);
 });
 
-test('topic 命名：isValidTopic 拒绝首段含连字符 —— 2026-09-17 整批订阅失效的根因', () => {
-  // 合法：首段 [a-z][a-z0-9]*（无连字符），连字符只允许出现在第二段及之后
-  for (const ok of ['dream.completed', 'evolution.evaluated', 'evoorch.task-started', 'a1.b-c.d-e']) {
+test('topic 命名：isValidTopic 按 TopicSchema 形状判定（首段允许连字符）', () => {
+  // 合法：普通分段 + 首段含连字符（2026-09-23 放宽口径，与 TopicSchema 一致）
+  for (const ok of ['dream.completed', 'evolution.evaluated', 'evoorch.task-started', 'a1.b-c.d-e', 'evo-orch.task-started']) {
     assert.equal(isValidTopic(ok), true, `${ok} 应合法`);
   }
-  // 非法：首段含连字符 / 大写 / 下划线 / 段数越界 / 空
-  for (const bad of ['evo-orch.task-started', 'Evo.task', 'evo_orch.task', 'task', 'a.', '.a.b', 'a.b.c.d.e', '']) {
+  // 非法：大写 / 下划线 / 无点分段 / 空段 / 段数越界 / 空串
+  for (const bad of ['Evo.task', 'evo_orch.task', 'task', 'a.', '.a.b', 'a.b.c.d.e', '']) {
     assert.equal(isValidTopic(bad), false, `${bad} 应非法`);
   }
   assert.equal(isValidTopic(null), false);
@@ -52,9 +52,9 @@ test('topic 命名：isValidTopic 拒绝首段含连字符 —— 2026-09-17 整
 });
 
 test('partitionValidTopics：非法项只丢自己，不连坐合法项', () => {
-  const { valid, dropped } = partitionValidTopics(['dream.completed', 'evo-orch.x', 'diagnosis.completed']);
+  const { valid, dropped } = partitionValidTopics(['dream.completed', 'evo_orch.x', 'diagnosis.completed']);
   assert.deepEqual(valid, ['dream.completed', 'diagnosis.completed']);
-  assert.deepEqual(dropped, ['evo-orch.x']);
+  assert.deepEqual(dropped, ['evo_orch.x']);
 });
 
 test('attachSubscriptions 回归：清单全合法 → 不整批降级，全部交给 bus', () => {

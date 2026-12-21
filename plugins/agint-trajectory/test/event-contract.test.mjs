@@ -69,7 +69,7 @@ test('订阅清单可抽出且非空（防止清单被误删后测试空转）',
   assert.ok(topics.includes('dream.completed'));
 });
 
-test('每个订阅 topic 都**合法**（首段不含连字符）—— 非法会连坐整批订阅', async () => {
+test('每个订阅 topic 都**合法** —— 非法会连坐整批订阅', async () => {
   const topics = await extractSubscribedTopics();
   const bad = topics.filter((t) => !TOPIC_RE.test(t));
   assert.deepEqual(
@@ -78,15 +78,25 @@ test('每个订阅 topic 都**合法**（首段不含连字符）—— 非法�
   );
 });
 
+test('TOPIC_RE 形状钉死：对齐后允许首段连字符，其余非法形状仍被拒', () => {
+  // 合法：普通分段 + 首段含连字符（2026-09-23 放宽口径，与 TopicSchema 一致）
+  for (const ok of ['dream.completed', 'my-service.event', 'a.b.c']) {
+    assert.ok(TOPIC_RE.test(ok), `应合法：${ok}`);
+  }
+  // 非法：大写开头 / 无点分段 / 下划线 / 段数超限 / 空段 / 数字开头
+  for (const bad of ['Invalid.Topic', 'no-segment', 'under_score.x', 'a.b.c.d.e', 'a..b', '1abc.x']) {
+    assert.equal(TOPIC_RE.test(bad), false, `应非法：${bad}`);
+  }
+});
+
 test('本地 TOPIC_RE 与 event-bus 的 TopicSchema 契约一致（防漂移）', async () => {
   const busSchemas = join(PLUGINS_ROOT, 'agint-event-bus', 'lib', 'schemas.js');
   const busSrc = await readFile(busSchemas, 'utf8');
-  // 从 `.regex(/^[a-z].../` 字面里抽出正则 source（正则体内不含 `/`）
-  const start = busSrc.indexOf('^[a-z][a-z0-9]*');
-  assert.ok(start > 0, '未能在 agint-event-bus/lib/schemas.js 里找到 topic 正则字面');
-  const end = busSrc.indexOf('/', start);
+  // 从 `.regex(/SOURCE/)` 字面抽出正则 source（正则体内不含 `/`）
+  const m = busSrc.match(/\.regex\(\/([^/]+)\//);
+  assert.ok(m, '未能在 agint-event-bus/lib/schemas.js 里找到 topic 正则字面');
   assert.equal(
-    TOPIC_RE.source, busSrc.slice(start, end),
+    TOPIC_RE.source, m[1],
     '本地 TOPIC_RE 与 bus 契约漂移 —— 订阅侧过滤用的是旧形状，会漏放非法 topic',
   );
 });

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:34:36.196Z",
+  "updatedAt": "2026-12-21T08:39:08.977Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -96,14 +96,6 @@
       "test": "A4 服务缺失 ⇒ 返回具体 reason，不抛错（降级必须可解释）",
       "disposition": "known-red",
       "reason": "单跑 9/9 全绿，仅全仓并发时红，同一份代码两态，指向共享夹具或临时目录冲突，不是行为缺陷。待补并发隔离后转 fix。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-trajectory/test/event-contract.test.mjs",
-      "test": "本地 TOPIC_RE 与 event-bus 的 TopicSchema 契约一致（防漂移）",
-      "disposition": "fix",
-      "reason": "本地 TOPIC_RE 与 event-bus TopicSchema 已不一致（断言 false）。两处规则需对齐，对齐后补负例防再漂。",
       "owner": "",
       "since": "2026-12-14"
     }

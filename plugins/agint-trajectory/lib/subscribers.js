@@ -17,14 +17,16 @@
  * 硬 import 会破坏"缺失也能启动"的降级承诺。漂移由 `test/event-contract.test.mjs`
  * 的「本地正则与 bus 契约一致」用例兜住（读 bus 源码比对字面）。
  *
- * 形状：首段 `[a-z][a-z0-9]*` —— **不含连字符**；其后 1–3 段 `[a-z][a-z0-9-]*`。
+ * 形状：首段 `[a-z][a-z0-9-]*` + 其后 1–3 段 `[a-z][a-z0-9-]*`，与
+ * `TopicSchema` / `schemas/event-bus.schema.yaml` 的 `topic.pattern` 逐字一致
+ * （2026-09-23 首段放宽允许连字符，本地副本此前停在旧形状，已对齐）。
  *
  * 2026-09-17 事故：本文件曾订阅 `evo-orch.task-started`（首段含 `-`），而 bus 侧
  * `SubscriptionSchema.topics` 是 `z.array(TopicSchema)` —— **整批**校验，一条非法
  * 即整体抛错；`attachSubscriptions` 又一次性把 6 条 topics 交出去 → 连 4 条合法
  * 订阅（dream/evolution×2/diagnosis）**一起失效**，只剩显式 record()。
  */
-export const TOPIC_RE = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*){1,3}$/;
+export const TOPIC_RE = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){1,3}$/;
 
 /** 该 topic 名是否合法。**订阅前逐条过滤**，别把整批交给 bus 校验。 */
 export function isValidTopic(topic) {
