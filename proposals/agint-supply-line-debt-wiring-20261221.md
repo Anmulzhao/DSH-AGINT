@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 18 条 `fix` 按根因分 6 簇（明细 §4）。现状实测：`check-zero-deps.mjs` 仍有 1 条 violation —— `bin/check-preset-registry.mjs:25` `import yaml from 'js-yaml'`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 违规连带 2 条）已在 `db1c564` 清零，余 16 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -92,10 +92,10 @@
 | 10 | `bin/check-zero-deps.test.mjs`（`--json` 可解析且含必需字段） | 受 js-yaml 违规连带；门禁非 0 时 `--json` 断言不成立 |
 | 11 | `bin/check-zero-deps.test.mjs`（exit 0 且 stdout 非空） | `check-preset-registry.mjs:25` 用 `js-yaml` 未进白名单，门禁 exit 1 |
 
-- [ ] **T2.1 路径二选一（先拍板）**：
-  - **A. 替换为白名单 `yaml` 包**：迁移自定义 JS tag schema（`check-preset-registry.mjs:27-31` 的 `DEFAULT_SCHEMA.extend` + 三个 `Type`）到 `yaml` 包 custom tag 写法，验证 `!!js` 标量解析一致。
-  - **B. 补 `js-yaml` 进白名单**：在 `docs/zero-deps-allowlist.json` 补条目并写清 evidence（来源 / 为何不由 AGINT 自装），对齐现有 `yaml` 条目写法。
-- 验收：`check-zero-deps.mjs` violation 0；两条断言转绿后移出基线。
+- [x] **T2.1 路径二选一（已拍板 A，落地 db1c564）**：
+  - **A. 替换为白名单 `yaml` 包**（已采用）：registry 去掉 js-yaml 自定义 SCHEMA，改 `createRequire(kernel 真实路径)` 解析宿主 `yaml`；实测 `!!js` 标量 / 序列元素取回字符串与原 SCHEMA 等价。未用 yaml 包 customTags 注册，与 `check-preset-parity` 保持同口径。
+  - **B. 补 `js-yaml` 进白名单**（未采用）。
+- [x] 验收：`check-zero-deps.mjs` violation 0；两条断言转绿后移出基线（`db1c564`）。
 
 ### 簇 ② 判尺 r4→r5 滞后（2 条）
 
@@ -194,7 +194,7 @@
 | EP | 提交 | 转绿用例 | 遗留 / 待真机复核 | 日期 |
 |---|---|---|---|---|
 | EP-1 | fac2fa1 | boot-fetch 4 条；网关套件 92 过 / 2 跳过（zstd 缺失，既有） | T1.3 真机三形态归因（disabled / 抛错 / 零命中）待挂 `$DSH_HOME` 复核 | 2026-12-21 |
-| EP-2 ① |  |  |  |  |
+| EP-2 ① | db1c564 | check-zero-deps 两条实机断言转绿（套件 17 全过）；registry 最小夹具冒烟：漏写 `disabled:false` 判红 exit 1、全启用 exit 0 | 无遗留。`check-patch-yaml` / `check-llm-selection-parity` 仍用 js-yaml 系刻意复现上游解析口径，保留不迁（非本簇范围） | 2026-12-21 |
 | EP-2 ② |  |  |  |  |
 | EP-2 ③ |  |  |  |  |
 | EP-2 ④ |  |  |  |  |
