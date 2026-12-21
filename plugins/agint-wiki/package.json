@@ -8,7 +8,7 @@
     ".": "./lib/index.js",
     "./lib/tools.js": "./lib/tools.js"
   },
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0"
   }

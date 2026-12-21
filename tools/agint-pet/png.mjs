@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 anmul
 //
 // Minimal PNG writer: 8-bit RGBA, no external dependencies.

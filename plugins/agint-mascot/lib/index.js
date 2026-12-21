@@ -1,6 +1,6 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 anmul
-// AGINT 新增文件。许可见 DSH-AGINT/LICENSE（MIT）。
+// AGINT 新增文件。许可见 DSH-AGINT/LICENSE（MITNC-1.0）。
 
 /**
  * agint-mascot: HOST half (node plane, single instance).

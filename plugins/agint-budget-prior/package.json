@@ -15,7 +15,7 @@
     "./lib/report.js": "./lib/report.js",
     "./lib/tools.js": "./lib/tools.js"
   },
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "engines": {
     "node": ">=20"
   },

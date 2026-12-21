@@ -19,5 +19,5 @@
     "@deepseek-ai/dsh": ">=0.1.0-rc.6",
     "@deepseek-ai/dsh-storage-domain": "*"
   },
-  "license": "MIT"
+  "license": "LicenseRef-MITNC-1.0"
 }

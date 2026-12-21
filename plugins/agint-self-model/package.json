@@ -28,7 +28,7 @@
     "sprint-13",
     "p7"
   ],
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "peerDependencies": {
     "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.4.0",
     "agint-diagnosis": ">=0.1.0",

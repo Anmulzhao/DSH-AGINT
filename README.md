@@ -47,4 +47,4 @@ git clone https://github.com/Anmulzhao/DSH-AGINT.git ~/projects/AGINT && cd ~/pr
 | 安全 / 能力边界 / 已知盲区 | [`docs/security-boundary.md`](./docs/security-boundary.md) · [`docs/capability-boundary.md`](./docs/capability-boundary.md) · [`docs/known-limitations/`](./docs/known-limitations/) |
 | 运维 / 踩坑 / 评估 / 路线图 | [`docs/operations/`](./docs/operations/) · [`docs/lessons/`](./docs/lessons/) · [`eval/scenarios/`](./eval/scenarios/) · [GitHub Wiki](https://github.com/Anmulzhao/DSH-AGINT/wiki) |
 
-环境变量：`DSH_HOME`（数据根，默认 `$HOME/.dsh`）· `AGINT_PROFILE`（`install.sh` 目标 profile，默认 `web`）· `AGINT_HOME`（**双语义**：安装器当源码根、插件当数据根，设错会写数据进仓库，见 `docker/entrypoint.sh`）。许可：MIT
+环境变量：`DSH_HOME`（数据根，默认 `$HOME/.dsh`）· `AGINT_PROFILE`（`install.sh` 目标 profile，默认 `web`）· `AGINT_HOME`（**双语义**：安装器当源码根、插件当数据根，设错会写数据进仓库，见 `docker/entrypoint.sh`）。许可：[MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)（source-available，非 OSI 开源；排除 Anthropic 及其关联方、Claude 系列对本项目的使用）

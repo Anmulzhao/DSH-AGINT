@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 anmul
 //
 // A tiny supersampling rasterizer for flat vector art.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 anmul
 //
 // AGINT pet asset build.
@@ -441,7 +441,7 @@ function buildManifest() {
       '智进（AGINT）的形象：一个字母 A 与自进化回环交织。字母不动，回环绕着它转 —— '
       + '近端 Stay 品牌青压在字母之上，远端转暗并没入字母之后，编织点因此自己走。'
       + '轮廓每一帧都与已发布品牌图标一致（A 近白 #F5F8FC，回环信号青 #24D3E5），适配 DSH 深色外壳。',
-    license: 'MIT',
+    license: 'LicenseRef-MITNC-1.0',
   }
 }
 

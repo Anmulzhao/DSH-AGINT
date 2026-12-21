@@ -4,7 +4,7 @@ AGINT 桌宠状态源。读四个 AGINT 信号源，聚合成一条健康判定�
 
 - 版本：v0.1.0（2026-10-04）
 - 形态：宿主半（node 平面，单实例）
-- 许可：MIT
+- 许可：MITNC-1.0（MIT + NO CLAUDE License）
 
 ## 是什么
 
@@ -17,7 +17,7 @@ AGINT 桌宠状态源。读四个 AGINT 信号源，聚合成一条健康判定�
 | 块 | 位置 | 许可 |
 |---|---|---|
 | 宠物插件本体 | `Anmulzhao/agint-pet` fork | MIT（2026-10-05 定） |
-| 状态源（本插件） | `DSH-AGINT/plugins/agint-mascot` | MIT |
+| 状态源（本插件） | `DSH-AGINT/plugins/agint-mascot` | MITNC-1.0 |
 | AGINT 宠物资产 | `$DSH_HOME/pets/agint/` | MIT 或 CC0 |
 
 AGINT 代码不进 fork。fork 保持成上游的近亲，重基成本才低。

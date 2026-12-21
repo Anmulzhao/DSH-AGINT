@@ -15,7 +15,7 @@
     "sandbox",
     "phase-2"
   ],
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "peerDependencies": {
     "@deepseek-ai/dsh-storage-domain": "*",
     "zod": "^3.0.0"

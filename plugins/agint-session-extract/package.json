@@ -8,5 +8,5 @@
     ".": "./index.js"
   },
   "keywords": ["dsh-plugin", "agint", "session-extract", "neutral"],
-  "license": "MIT"
+  "license": "LicenseRef-MITNC-1.0"
 }

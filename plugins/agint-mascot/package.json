@@ -4,7 +4,7 @@
   "description": "AGINT 桌宠状态源：聚合 cron / metrics / selfModel / 插件通电四源，经 ctx.pet.announce 推进 dsh-pet 气泡。",
   "type": "module",
   "main": "lib/index.js",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0"
   }
