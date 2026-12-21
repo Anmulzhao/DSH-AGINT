@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）已清零，余 9 条 fix（簇⑤ 5、簇⑥ 3、#7 待拍板 1）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）、簇⑤（`814a985`）已清零，余 4 条 fix（簇⑥ 3、#7 待拍板 1）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -138,8 +138,8 @@
 | 8 | `bin/check-spec-versioning.test.mjs`（缺 upgradePolicy 规范必须被点名） | `evaluation-protocol` 在沙箱没被点到（输出空） |
 | 9 | `bin/check-spec-versioning.test.mjs`（真实矩阵 0 ERROR） | `makeSandbox` 拷贝清单过期：缺 `verify-ledger-chain.mjs` / `anchor-ledger.mjs` / `rebuild-ledger-history.mjs` / `eval/scenarios/driver.js` ⇒ 4 ERROR |
 
-- [ ] **T2.5**：生成器与一致性门禁的"非规范文件"判据抽成同一处真源（#4/#5）；缺升级策略矩阵由 WARN 改阻塞，对齐文档约定（#6）；`makeSandbox` 拷贝清单补全上述 4 个文件（#9）；#8 随判据同源后缺口应被正常点名。
-- 验收：5 条转绿；对应 `bin/check-protocol-gates.mjs` / `check-spec-versioning.mjs` 门禁 exit 0。
+- [x] **T2.5（已落地 814a985）**：实测两处 NON_SPEC 判据本就同源（consistency `import NON_SPEC_FILES from build-spec-index`）；#4/#5/#6 红的根因是沙箱夹具漂移——baseFiles 缺 REGISTRY 已登记的 2 份 spec md（悬空引用连带）。#9 补全 4 个已实施消费方拷贝（含 eval 嵌套目录）；#8 用例改按 spec 定位。门禁判据未改。
+- [x] 验收：5 条转绿；`check-protocol-gates.mjs` / `check-spec-versioning.mjs` 真实仓库 exit 0。
 
 ### 簇 ⑥ 基线 / 清单漂移 + 只读纪律（3 条）
 
@@ -198,6 +198,6 @@
 | EP-2 ② | 3520b45 | capability-vector 13 过 / scoring 37 过（合计 50） | 无遗留；scaleHash f4f5c879 为当前真实值（参数未改），SCALE_SPEC 断言保留 | 2026-12-21 |
 | EP-2 ③ | 97c0698 | bus-publish 8 过 / conformance 9 过 | 无遗留；引擎自保护语义未动，conformance deny 命中（deny 非空）断言保留。domain-version-compat 缺宿主包 dsh-storage-json，属既有 env 红，不在本簇 | 2026-12-21 |
 | EP-2 ④ | c487d50 | event-contract 7 过；trajectory 全套 82 过；verify-event-topics 门禁 exit 0 / 9 测试过 | 无遗留；subscribers 两条旧口径用例随新形状一并更新 | 2026-12-21 |
-| EP-2 ⑤ |  |  |  |  |
+| EP-2 ⑤ | 814a985 | protocol-gates 17 过 / spec-versioning 17 过（合计 34） | 无遗留；门禁判据未改，分叉/悬空均为沙箱夹具漂移连带 | 2026-12-21 |
 | EP-2 ⑥ |  |  |  |  |
 | EP-3 |  |  |  |  |
