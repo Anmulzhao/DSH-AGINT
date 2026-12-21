@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）、簇⑤（`814a985`）清零；簇⑥ 1/3（`065d026`，余 #1/#19 待真机）。余 3 条 fix（#1、#19、#7 待拍板）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）、簇⑤（`814a985`）清零；簇⑥ 1/3（`065d026`，余 #1/#19 待真机）。余 3 条 fix（#1、#19、#7 待拍板）。**EP-3 口径收口已落地**（coverage.excluded + scopeNote，阻断面未改；noLayout 环境待真机复核）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -167,14 +167,15 @@
 
 ### 5.1 任务
 
-- [ ] **T3.1 明确测试文件口径**：部署位本就不发 `test/`，纳入比对会恒红——**不纳入**；在查 H 报告与 JSON 输出显式标注"比对口径不含测试文件"，避免读报告者误以为已覆盖。
-- [ ] **T3.2 差集可见性**：确认 `repoOnly`（新文件未部署）在人读报告有固定落点；评估是否把"仓库有、部署位无"在 `--strict` 下纳入退出码（默认仍不阻断，对齐开发期常态漂移的现有设计）。
-- [ ] **T3.3 覆盖自证**：复用现有 `drift.coverage`（`check-wiring.mjs:777-883`）输出插件数 / 文件数 / 嵌套 / 根入口 / mjs，补一项"排除目录 = test"的口径说明。
+- [x] **T3.1 明确测试文件口径**：部署位本就不发 `test/`，纳入比对会恒红——**不纳入**；`coverage.excluded.dirs=['test/']`、人读报告「比对 N 个 lib 文件（不含 test/ 等测试文件）」、JSON `drift.scopeNote` 三处显式标注，避免读报告者误以为已覆盖。
+- [x] **T3.2 差集可见性 + strict 策略评估**：`repoOnly` 在人读报告已有固定落点（「仓库独有（新文件尚未部署）」）。**评估结论：不把 `repoOnly` 纳入 `--strict` 退出码**——三类部署漂移（`repoOnly`/`repoNewer`/`hostOnly`）现状口径一致，默认只报清单；`--strict` 当前只作用于 `NOT_YET_FIRED`，单独纳入 `repoOnly` 会割裂口径，且本沙箱探测不到部署位（noLayout）无法实测纳入后不误报。策略写入 `drift.scopeNote`。
+- [x] **T3.3 覆盖自证**：`drift.coverage` 补 `excluded`（dirs + note），与既有 plugins/filesPerRoot/nested/rootEntry/mjs 一并自证；测试补 `coverage.excluded.dirs` 与 `drift.scopeNote` 两条断言。
 
 ### 5.2 验收判据
 
 - 静态模式跳过查 H 的行为不变；非静态模式 `repoOnly/hostOnly` 清单完整；报告标注比对口径。
 - `bin/check-wiring.test.mjs` 全绿；不引入新假绿 / 假红。
+- **环境限制**：本沙箱 noLayout（探测不到部署位），查 H 整组（coverage/repoNewer/hostOnly/checked）连带环境红，非本次改动引入；`scopeNote` 断言不依赖 coverage，noLayout 下即通过。coverage.excluded 断言待真机有布局时复核。
 
 ### 5.3 风险
 
@@ -206,4 +207,4 @@
 | EP-2 ⑤ | 814a985 | protocol-gates 17 过 / spec-versioning 17 过（合计 34） | 无遗留；门禁判据未改，分叉/悬空均为沙箱夹具漂移连带 | 2026-12-21 |
 | EP-2 ⑥ | 065d026 | Frozen 基线用例转绿（scenario-inventory 36/37） | 两条保留待真机：#19 对账 FAIL 集合需配好 eval 环境跑 driver 重算（实测 7 含 2 个已归档 ENV_NOISE 假 fail 复发）；#1 只读纪律快照并发抖动，单跑绿、全仓并发才红，需缩小快照集后在并发下复核 | 2026-12-21 |
 | EP-2 #7 | 待拍板 | 已核实：门禁 exit 0 / 0 ERROR / 1 WARN；唯一红是测试 `:219` 残留 `/private=true/` | 推荐 B（测试对齐门禁现行口径，WARN 保留复核）；排除 A（改回 private:true 会掐断 npm 发布）。待用户拍板后改测试与过时注释，不动 package.json private 字段 | 2026-12-21 |
-| EP-3 |  |  |  |  |
+| EP-3 | 6a18109 | coverage.excluded + 报告/JSON scopeNote 标注 test/ 口径；repoOnly 报告落点确认；strict 评估为不纳入部署漂移 | noLayout 环境：查 H 整组连带环境红，scopeNote 断言即过；coverage.excluded 断言待真机有布局复核。退出码阻断面未改 | 2026-12-21 |
