@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 连带 2 条，`db1c564`）、簇②（判尺 r4→r5 滞后 2 条，`3520b45`）已清零，余 14 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 连带 2 条，`db1c564`）、簇②（判尺 r4→r5 滞后 2 条，`3520b45`）、簇③（rules 夹具撞自保护 4 条，`97c0698`）已清零，余 10 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -116,8 +116,8 @@
 | 16 | `plugins/agint-rules/test/bus-publish.test.mjs`（setEnabled 发布且区分启停） | 同上 deny 被拒 |
 | 17 | `plugins/agint-rules/test/tool-output-conformance.test.mjs`（正向 schema） | 夹具 `bash-rm-rf-root`（deny）做 setEnabled 被自保护拒绝 |
 
-- [ ] **T2.3**：改动 / 删除类夹具换 **advisory 级**；`bus-publish` 的"bus 缺席照常成功"用例分离夹具，不复用 deny 删除动作。**保留** `tool-output-conformance` 里 deny 命中断言（验 deny 非空）不动。
-- 验收：4 条转绿；rules 总线发布语义不变。
+- [x] **T2.3（已落地 97c0698）**：改动 / 删除类夹具换 advisory 级。`bus-publish` 全局夹具 RULE 改 advisory；`conformance` 的 set_enabled/remove 用例自建 advisory 规则，不再动种子 deny。引擎自保护（deny 不可变）语义未改；`tool-output-conformance` 里 deny 命中（`deny.length>0`）断言保留未动。
+- [x] 验收：4 条转绿；rules 总线发布语义不变。
 
 ### 簇 ④ TOPIC_RE 契约漂移（1 条）
 
@@ -196,7 +196,7 @@
 | EP-1 | fac2fa1 | boot-fetch 4 条；网关套件 92 过 / 2 跳过（zstd 缺失，既有） | T1.3 真机三形态归因（disabled / 抛错 / 零命中）待挂 `$DSH_HOME` 复核 | 2026-12-21 |
 | EP-2 ① | db1c564 | check-zero-deps 两条实机断言转绿（套件 17 全过）；registry 最小夹具冒烟：漏写 `disabled:false` 判红 exit 1、全启用 exit 0 | 无遗留。`check-patch-yaml` / `check-llm-selection-parity` 仍用 js-yaml 系刻意复现上游解析口径，保留不迁（非本簇范围） | 2026-12-21 |
 | EP-2 ② | 3520b45 | capability-vector 13 过 / scoring 37 过（合计 50） | 无遗留；scaleHash f4f5c879 为当前真实值（参数未改），SCALE_SPEC 断言保留 | 2026-12-21 |
-| EP-2 ③ |  |  |  |  |
+| EP-2 ③ | 97c0698 | bus-publish 8 过 / conformance 9 过 | 无遗留；引擎自保护语义未动，conformance deny 命中（deny 非空）断言保留。domain-version-compat 缺宿主包 dsh-storage-json，属既有 env 红，不在本簇 | 2026-12-21 |
 | EP-2 ④ |  |  |  |  |
 | EP-2 ⑤ |  |  |  |  |
 | EP-2 ⑥ |  |  |  |  |
