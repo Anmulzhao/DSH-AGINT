@@ -28,11 +28,12 @@
       "providedBy": "dsh-runtime",
       "evidence": [
         "bin/check-preset-parity.mjs:77 用法注释自述「退出码 2 = 环境不满足（找不到 dsh / yaml / 目标文件）」",
-        "同文件 :157 错误提示「找不到 yaml（应在 <dsh.dir>/node_modules 下）」⇒ 作者本意就是从 dsh 解析",
+        "bin/check-preset-parity.mjs:169 从 dsh.dir 解析 yaml，:171 错误提示「找不到 yaml（应在 <dsh.dir>/node_modules 下）」⇒ 作者本意就是从 dsh 解析",
+        "bin/check-preset-registry.mjs:87 经 createRequire(kernel 真实路径) 解析 yaml，:89 找不到时 exit 2（环境不满足，不是红）",
         "实测 dsh 安装目录 node_modules/yaml 存在，部署位 require.resolve('yaml') 可解析",
         "根 package.json 无 yaml 依赖 ⇒ 不是 AGINT 自己 npm 装的"
       ],
-      "reason": "仅出现在 bin/check-preset-parity.mjs:155（preset 能力行平价门禁），由 dsh 宿主的 node_modules 提供，AGINT 未引入该 npm 依赖。注意：yaml 本身是通用 npm 包名，所以本条必须保留 evidence 数组 —— 缺证据的同名包一律仍判违规。若哪天改为 npm install 装进 AGINT，本条必须删除并让门禁红。"
+      "reason": "出现在 bin/check-preset-parity.mjs 与 bin/check-preset-registry.mjs，由 dsh 宿主的 node_modules 提供，AGINT 未引入该 npm 依赖。注意：yaml 本身是通用 npm 包名，所以本条必须保留 evidence 数组 —— 缺证据的同名包一律仍判违规。若哪天改为 npm install 装进 AGINT，本条必须删除并让门禁红。"
     }
   ],
   "notes": [

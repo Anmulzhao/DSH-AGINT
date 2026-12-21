@@ -22,14 +22,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import yaml from 'js-yaml';
-
-const JS_TAG = 'tag:yaml.org,2002:js';
-const SCHEMA = yaml.DEFAULT_SCHEMA.extend([
-  new yaml.Type(JS_TAG, { kind: 'scalar', construct: (d) => String(d) }),
-  new yaml.Type(JS_TAG, { kind: 'sequence', construct: (d) => d }),
-  new yaml.Type(JS_TAG, { kind: 'mapping', construct: (d) => d }),
-]);
+import { createRequire } from 'node:module';
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -61,8 +54,7 @@ function rows(node, out = []) {
 }
 
 function loadPatch(file) {
-  const doc = yaml.load(fs.readFileSync(file, 'utf8'), { schema: SCHEMA });
-  return rows(doc);
+  return rows(parseYaml(fs.readFileSync(file, 'utf8')));
 }
 
 function findKernel(explicit) {
@@ -85,6 +77,33 @@ if (!kernel) {
   console.error('无法定位 kernel（没有 .agint-deps/kernel-*）。用 --kernel 指定。');
   process.exit(2);
 }
+
+// yaml 由 dsh 宿主的 node_modules 提供（白名单 docs/zero-deps-allowlist.json）。
+// kernel 可能经符号链接指向 shim：CJS 解析不 realpath，兄弟依赖会找不到，先取真实路径再建 require。
+const kernelReal = fs.realpathSync(kernel);
+const require = createRequire(path.join(kernelReal, 'noop.js'));
+let YAML;
+try {
+  YAML = require('yaml');
+} catch {
+  console.error(`找不到 yaml（应在 ${path.join(kernel, 'node_modules')} 下）。`);
+  process.exit(2);
+}
+
+/**
+ * 解析 YAML。patch 里 `!!js` 是 Loader 表达式标签，标准 YAML 库不认会打
+ * YAMLWarning；这里临时静音并把值当标量字符串取回（与 check-preset-parity 同口径）。
+ */
+function parseYaml(text) {
+  const realWarn = process.emitWarning;
+  process.emitWarning = () => {};
+  try {
+    return YAML.parse(text);
+  } finally {
+    process.emitWarning = realWarn;
+  }
+}
+
 if (!fs.existsSync(profilePatch)) {
   console.error(`无 profile patch：${profilePatch}`);
   process.exit(process.argv.includes('--strict') ? 1 : 0);
