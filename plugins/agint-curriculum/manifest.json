@@ -39,7 +39,7 @@
       "agint-self-model": ">=0.7.1",
       "agint-event-bus": ">=0.7.0",
       "agint-cron": ">=0.7.0",
-      "zod": "^3.0.0"
+      "zod": "^4.6.6"
     },
     "mountOrder": 27,
     "permissions": {

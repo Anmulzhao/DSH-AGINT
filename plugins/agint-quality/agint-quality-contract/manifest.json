@@ -23,7 +23,7 @@
       "atomic": "none"
     },
     "dependencies": {
-      "zod": "^3.0.0"
+      "zod": "^4.6.6"
     },
     "permissions": {
       "env": [],

@@ -68,7 +68,7 @@
   // ── 3. Dependencies ──
   "dependencies": {
     "agint-storage-domain": ">=0.1.0",  // 其它 agint 插件的版本要求
-    "zod": "^3.0.0"                     // 第三方 npm 依赖
+    "zod": "^4.6.6"                     // 第三方 npm 依赖
   },
   "mountOrder": 5,                      // 挂载顺序（0 最先），数字越大越后挂；同 tier 内串行
 

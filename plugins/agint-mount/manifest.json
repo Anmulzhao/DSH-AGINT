@@ -51,7 +51,7 @@
       "agint-quality-sandbox": ">=0.6.3",
       "agint-population": ">=0.6.2",
       "agint-evolution-memory": ">=0.3.0",
-      "zod": "^3.0.0"
+      "zod": "^4.6.6"
     },
     "mountOrder": 40,
 

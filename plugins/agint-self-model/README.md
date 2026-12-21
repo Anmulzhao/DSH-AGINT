@@ -71,7 +71,7 @@ AGINT 自我模型插件（Sprint 13 / Part 2，v0.7.1）。
 | `agint-evolution-memory` | `>=0.6.4` | 0.6.4（shadow ingest schema 冻结点） | 边界 |
 | `agint-metrics` | `>=0.1.0` | 0.1.0（`summary()` 已存在） | `test/real-compat.mjs` ✓ |
 | `agint-tool-stats` | `>=0.1.0` | 0.1.0（`summary()` 已存在） | `test/real-compat.mjs` ✓ |
-| `zod` | `^3.0.0` | zod v3 | 平台统一 |
+| `zod` | `^4.6.6` | zod v4.6.6+（修复 CVE-2023-54404） | 平台统一 |
 
 **放宽理由**：原 `>=0.7.0` / `>=0.6.0` 是 Sprint 13 设计稿的"乐观约束"（当时假设上游会先升），但实际诊断/指标/工具统计这些 API 在更早的 0.1.0 就已稳定。锁定高位版本对历史副本是 npm warn 噪音，没有实际安全价值。
 

@@ -45,7 +45,7 @@
       "agint-mutator": ">=0.6.1",
       "agint-diagnosis": ">=0.6.0",
       "agint-evolution-memory": ">=0.3.0",
-      "zod": "^3.0.0",
+      "zod": "^4.6.6",
       "agint-event-bus": ">=0.7.0"
     },
     "mountOrder": 30,

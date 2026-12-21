@@ -70,6 +70,35 @@ winpath() {
   fi
 }
 
+# 2026-12-21 安全下限（CVE-2023-54404 / GHSA-mrhx-c7xc-m3w5，CVSS 7.5 HIGH）：
+# zod <= 4.6.5 在校验「无长度约束的大数组」时会对每个失败元素无上限累积 issue，
+# 攻击者可用一个大数组耗尽内存。全部 3.x 与 4.0.0–4.6.5 受影响，4.6.6 起修复。
+# 全仓 package.json / manifest.json 的 zod 约束已收紧到 ^4.6.6；本脚本再给运行时
+# 加一道告警：复制到的 zod 低于下限时高声 warn，避免「声明安全、运行时仍脆弱」的假绿。
+# 刻意不 die —— 有些部署位只有旧版 dsh 自带的 zod，硬失败会让 install 整个卡死；
+# 这里保留可用性，把风险显式暴露给运维，由人决定是否升级宿主 zod。
+MIN_ZOD_VERSION="4.6.6"
+
+# 版本比较用 python3 的元组比较，避开 bash 字符串比较把 4.9 判成 < 4.10 的陷阱。
+# 返回 0 = 版本 >= 下限（安全），1 = 低于下限或版本读不出来（按不安全处理）。
+zod_is_safe() {
+  local v="$1"
+  python3 -c "import sys
+def p(s):
+    out=[]
+    for x in str(s).split('.'):
+        try: out.append(int(x))
+        except ValueError: out.append(0)
+    return tuple(out)
+sys.exit(0 if p('$v') >= p('$MIN_ZOD_VERSION') else 1)" 2>/dev/null
+}
+
+warn_vulnerable_zod() {
+  local where="$1" ver="$2"
+  warn "zod $ver 在 $where 低于安全下限 $MIN_ZOD_VERSION —— CVE-2023-54404（GHSA-mrhx-c7xc-m3w5，CVSS 7.5 HIGH）：无长度约束的大数组会耗尽内存。"
+  warn "  处置：让宿主 dsh 升级到自带 zod >= $MIN_ZOD_VERSION 的版本，或在本机放一份 zod >= $MIN_ZOD_VERSION 后重跑本脚本。"
+}
+
 # 2026-09-24 起 AGINT 以 bundle 形态交付 ⇒ zod 主位在 **bundle 包内**
 # （bundle patch 的 insert 行相对 bundle 包根解析，插件已搬去那里）。
 #
@@ -142,6 +171,9 @@ fi
 if [ -f "$BUNDLE_ZOD/index.js" ] && [ -f "$BUNDLE_ZOD/package.json" ]; then
   ver=$(python3 -c "import json,sys; print(json.load(open('$(winpath "$BUNDLE_ZOD/package.json")'))['version'])" 2>/dev/null || echo "?")
   log "已就绪: bundle 依赖根 $BUNDLE_ZOD (zod $ver)"
+  if ! zod_is_safe "$ver"; then
+    warn_vulnerable_zod "bundle 依赖根（已就绪位）" "$ver"
+  fi
   exit 0
 fi
 
@@ -267,6 +299,9 @@ fi
 # ── 放置 ────────────────────────────────────────────────────────────────────
 src_ver=$(python3 -c "import json; print(json.load(open('$(winpath "$SRC/package.json")'))['version'])")
 log "复用本地 zod $src_ver from $SRC"
+if ! zod_is_safe "$src_ver"; then
+  warn_vulnerable_zod "本机复用源 $SRC" "$src_ver"
+fi
 
 # ⛔ 2026-10-01 修坑：原实现对每个目标位只判 `[ -e "$d" ]` 就 die
 # 「已存在但不是合法 zod 目录」。三个位里只要有一个已就绪、另一个还没有
