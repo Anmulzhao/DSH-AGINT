@@ -19,7 +19,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   runStoragePrune, appendPruneAudit, hasApplyOnceMarker, clearApplyOnceMarker,
-  PRUNE_AUDIT_MAX_LINES, APPLY_ONCE_MARKER,
+  applyBackupArchive, applyTmpCleanup,
+  PRUNE_AUDIT_MAX_LINES, APPLY_ONCE_MARKER, TMP_MAX_AGE_HOURS,
 } from '../lib/storage-prune.js';
 
 async function withTempDir(fn) {
@@ -116,6 +117,97 @@ test('apply（dryRun=false）：.bak 归档后删、每域留 1 份、孤儿 tmp
       assert.equal(s.status, 'ok');
       assert.ok(s.removed > 0, `${s.step} 在 apply 档应报真删条数`);
     }
+  });
+});
+
+test('会计口径：删失败的文件不计入已释放字节，并记进 deleteFailed', async () => {
+  await withTempDir(async (dir) => {
+    const liveBak = join(dir, 'agint_a.json.bak-20260101-000000');
+    writeFileSync(liveBak, 'x'.repeat(100));
+
+    const out = applyBackupArchive([{
+      base: 'agint_a.json',
+      keep: [],
+      archive: [
+        { name: 'agint_a.json.bak-20260101-000000', path: liveBak, bytes: 100, mtime: Date.now() },
+      ],
+    }], { backupDir: join(dir, 'bk'), dryRun: false });
+
+    assert.equal(out.deleted.length, 1);
+    assert.equal(out.deleteFailed.length, 0);
+    assert.equal(out.bytes, 100, '已释放字节只算真正删掉的那份');
+    assert.deepEqual(out.archived, ['agint_a.json.bak-20260101-000000'], 'archived = 实际入包名单');
+
+    const liveTmp = join(dir, '.agint_a.json.tmp');
+    writeFileSync(liveTmp, 'seven');
+    const tmp = applyTmpCleanup([
+      { name: '.agint_a.json.tmp', path: liveTmp, bytes: 5 },
+      { name: '.agint_b.json.tmp', path: join(dir, '.agint_b.json.tmp'), bytes: 500 },
+    ], { dryRun: false });
+
+    assert.equal(tmp.deleted.length, 1);
+    assert.equal(tmp.bytes, 5, '孤儿 tmp 同口径：只算真删的');
+    assert.equal(tmp.deleteFailed.length, 1);
+  });
+});
+
+test('读不到的文件不进归档、也不许删（没有备份的永久删除）', async () => {
+  await withTempDir(async (dir) => {
+    const goodBak = join(dir, 'agint_a.json.bak-20260101-000000');
+    writeFileSync(goodBak, 'ok');
+    // 用目录制造「存在但读不出内容」：readFileSync 抛 EISDIR
+    const unreadable = join(dir, 'agint_a.json.bak-20251231-000000');
+    mkdirSync(unreadable);
+
+    const out = applyBackupArchive([{
+      base: 'agint_a.json',
+      keep: [],
+      archive: [
+        { name: 'agint_a.json.bak-20260101-000000', path: goodBak, bytes: 2, mtime: Date.now() },
+        { name: 'agint_a.json.bak-20251231-000000', path: unreadable, bytes: 999, mtime: Date.now() },
+      ],
+    }], { backupDir: join(dir, 'bk'), dryRun: false });
+
+    assert.deepEqual(out.archived, ['agint_a.json.bak-20260101-000000'], 'archived 只列真正入包的');
+    assert.equal(out.archiveSkipped.length, 1, '读失败必须留痕');
+    assert.equal(out.archiveSkipped[0].name, 'agint_a.json.bak-20251231-000000');
+    assert.ok(existsSync(unreadable), '未入包的文件必须原地保留');
+    assert.equal(out.deleted.length, 1);
+    assert.equal(out.bytes, 2, '只算真删的那份');
+    assert.equal(out.plannedBytes, 1001, '计划字节仍要能对照');
+  });
+});
+
+test('全部读不到 ⇒ 不落空归档、一个都不删', async () => {
+  await withTempDir(async (dir) => {
+    const a = join(dir, 'x.bak-20260101-000000');
+    const b = join(dir, 'x.bak-20260102-000000');
+    mkdirSync(a);
+    mkdirSync(b);
+    const out = applyBackupArchive([{
+      base: 'x',
+      keep: [],
+      archive: [
+        { name: 'x.bak-20260101-000000', path: a, bytes: 10, mtime: Date.now() },
+        { name: 'x.bak-20260102-000000', path: b, bytes: 20, mtime: Date.now() },
+      ],
+    }], { backupDir: join(dir, 'bk'), dryRun: false });
+
+    assert.equal(out.archivePath, null, '没有内容入包就不许落归档文件');
+    assert.deepEqual(out.deleted, []);
+    assert.equal(out.bytes, 0);
+    assert.ok(existsSync(a) && existsSync(b));
+  });
+});
+
+test('tmpMaxAgeHours 透传到执行与报告（不许写死常量）', async () => {
+  await withTempDir(async (dir) => {
+    const root = join(dir, 'storages');
+    mkdirSync(root);
+    seedStorage(root);
+    const result = await runStoragePrune({ services: {}, storageRoot: root, tmpMaxAgeHours: 48 });
+    assert.equal(result.files.tmp.maxAgeHours, 48, '报告口径必须等于实际生效的窗口');
+    assert.notEqual(result.files.tmp.maxAgeHours, TMP_MAX_AGE_HOURS);
   });
 });
 

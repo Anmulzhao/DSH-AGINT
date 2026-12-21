@@ -1,5 +1,39 @@
 # agint-family-panel CHANGELOG
 
+## 0.14.0 — 2026-12-19（Q1/Q2/Q3/事件链/伞键 五面合一「家族体检」）
+
+### 问题
+
+九个业务分区里，Q1 依赖 / Q2 产出 / Q3 腐化 / 事件链 / 伞键 回答的是同一个问题：
+「这个家族现在怎么样」。分五张卡 = 五个 tab，读者要来回点、来回滚，
+而每张卡里真正先看的只有顶部一两个数，其余都是证据。
+
+### 改动
+
+- 分区条由 9 格收成 5 格：进化架构图 / 待办 / 提案台 / 神谕 / **家族体检**（默认）。
+- 五个证据面合成一张卡，每面一屏内只给一种可视化：
+  - 依赖骨架：枢纽服务（按消费插件数）+ 出边前 6，横条按组内最大值归一；
+  - 谁在干活：30 天产出前 8（调用 + 发布、失败率、7 天曲线），0 产出行沉到底部说明；
+  - 哪里在腐化：按判定分组，组内举前两个对象，硬腐化红点；
+  - 事件流：发布 / topic / 死信 / 投递未知四数 + 前 6 topic，投递不可读时只落一行原因；
+  - 伞键：命中条数 + 一条例子。
+- 证据表全部折进 `details`，默认收起；右上按钮由「全部展开」改为「展开证据」，
+  一次打开全部折叠区（并保留原有 `tr.detail` 展开）。
+- 判据与数据层零改动：`ANOM` / `q2rows` / `svcRows` / `DELIVERY_H` 原样复用，
+  新增的只是摘要渲染；旧 DOM id（`tbodyQ1` / `tbodyQ2` / `tbodyQ3` / `tbodyChain` / `umbList` 等）全部保留。
+- 架构图节点里的「去 Q1 依赖拓扑 / 去 Q3 腐化判定」改指 `health`，并同时展开
+  `depDetails` / `rotDetails`（`lib/arch-render.js` 与内联快照同步改）。
+- 概览统计列宽 170→156px，六个数字一行排齐，不再 5+1 换行。
+
+### 验证
+
+- `node --test plugins/agint-family-panel/test/proposal-board.test.mjs` 19/19 PASS。
+- `node --test .../upstream-view.test.mjs .../dossier-view.test.mjs` 27/27 PASS。
+- `node --test .../q3-verdicts.test.mjs .../arch-data.test.mjs` 7/7 PASS。
+- `node plugins/agint-family-panel/test/smoke.mjs` 15 组 PASS。
+- 真实快照渲染（39 插件 / 229 条代码边 / 24 个有产出插件 / 17,000 条发布）：
+  浅色 1440×2300、暗色 1440×2400、展开态 1440×3000 三张截图逐段核对，无明显溢出。
+
 ## 0.13.3 — 2026-11-29（queue 阶段判据指向排队数，不再按 proposal 总行数判红）
 
 ### 问题

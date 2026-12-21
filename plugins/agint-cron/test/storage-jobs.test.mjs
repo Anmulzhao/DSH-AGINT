@@ -149,6 +149,34 @@ test('一次性 apply 标记：真删 + 清标记（回到演练）', async () =
   });
 });
 
+test('指标写失败不把回收判失败：进 warnings，errors 保持空', async () => {
+  await withDshHome(async (home) => {
+    seedStorages(home);
+    const services = pruneServices({ async record() { throw new Error('metric store down'); } });
+
+    const out = await job('storage-prune-weekly').action(services);
+
+    assert.deepEqual(out.errors, [], '旁路失败不许冒充回收失败');
+    assert.ok(out.warnings.some((w) => w.startsWith('metrics:')), '失败原因必须留痕');
+    assert.equal(out.dryRun, true);
+    assert.equal(out.metricsRecorded, 0);
+  });
+});
+
+test('tmpMaxAgeHours 配置进 summary（审计不许谎称 24h）', async () => {
+  await withDshHome(async (home) => {
+    seedStorages(home);
+    const services = pruneServices(fakeMetrics());
+    services['agint.storagePrune'] = { tmpMaxAgeHours: 48 };
+
+    const out = await job('storage-prune-weekly').action(services);
+
+    assert.equal(out.tmpMaxAgeHours, 48);
+    const audit = JSON.parse(readFileSync(join(home, PRUNE_AUDIT_FILENAME), 'utf8').trim().split('\n').at(-1));
+    assert.equal(audit.tmpMaxAgeHours, 48, '审计记录必须写实际生效的窗口');
+  });
+});
+
 test('storage-guard 只读：落快照 + 写指标 + 报缺口，不改任何文件', async () => {
   await withDshHome(async (home) => {
     const root = seedStorages(home);

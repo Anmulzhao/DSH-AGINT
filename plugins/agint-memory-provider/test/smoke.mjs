@@ -89,8 +89,9 @@ test('滚动清理表：activation_log / fallback_events / audit_log / health_ch
   assert.equal(storage.isRolling('audit_log'), true);
   assert.equal(storage.isRolling('fallback_events'), true);
   assert.equal(storage.isRolling('health_checks'), true);
-  // raw 检查点 2026-12-16 起进滚动集合（上限 500）；provider_config 仍只 warn 不 prune
+  // 2026-12-16：raw 检查点上限 500 早已声明，改为滚动清理最旧（只留最新 500）
   assert.equal(storage.isRolling('pre_compress_checkpoints'), true);
+  // provider_config 仍只 warn 不 prune
   assert.equal(storage.isRolling('provider_config'), false);
 });
 
