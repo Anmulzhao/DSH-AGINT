@@ -35,6 +35,7 @@
  *   agents-rule-audit daily 12:00 AGENTS.md 引用体检（路径/脚本/服务/cron id 是否还成立）
  *   storage-prune-weekly Sun 07:00 存储回收（各域保留期 + .bak 归档 + 孤儿 tmp；默认 dry-run）
  *   storage-guard-daily  daily 12:30 存储体量日度量（域字节/行数/日增/JSONL/备份；只读）
+ *   dsh-surface-watch  daily 07:15 宿主能力面巡检（换版本 / 能力面漂移即报）
  *
  * 排期硬约束（由 test/schedule-layout.test.mjs 强制）：
  *   ① 任意两个 job 不得落在同一分钟（含 daily × weekly 交叉）
@@ -43,6 +44,7 @@
  */
 
 import { join, dirname } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { parseCron, nextFire, lastFire } from './cron.js';
 import { auditSpecIndex } from './spec-index-audit.js';
 import { auditEvolutionReconcile } from './evolution-reconcile-audit.js';
@@ -1499,6 +1501,73 @@ export const defaultJobs = [
         );
       }
       return summary;
+    },
+  },
+  {
+    // 宿主能力面巡检（2026-12-21）。宿主换版本此前只靠人发现：dsh 0.3.0-rc.4
+    // 14:59 就装上，25 分钟后才因 `runtime-copy-drift` 被人看见；期间门禁全绿，
+    // 跑的却是旧解析根。dsh-surface 早就能答三问（换版本了没 / 能力面变了没 /
+    // AGINT 依赖的还在没），缺的只是调度入口 —— 本 job 补这一格。
+    //
+    // 排期 daily 07:15：周一 07:00 curator / 07:30 evolve-review 之间（两侧各 15min），
+    // 周二 07:00 evolution-cycle 之后 15min；纯读 asar + 哈希，非 LLM ⇒ 不进 HEAVY。
+    //
+    // 退出码语义直接沿用脚本（OK 0 / DIFF 1 / NO_ENV 2 / UPGRADED 3）：
+    //   · UPGRADED 是**信号不是故障** ⇒ 返回 exit=3 并 warn，不抛（否则调度层记 failed，
+    //     把「有新版本要承接」误报成「巡检坏了」）；
+    //   · DIFF（能力面漂移 / 完整性不符）真抛：这是要人看的红；
+    //   · NO_ENV（本机没有 dsh 安装）记 skipped，不抛也不计成功。
+    id: 'dsh-surface-watch',
+    name: '宿主能力面巡检',
+    schedule: '15 7 * * *', // daily 07:15
+    description: '每日核宿主版本与能力面（服务/事件/类型/包）：换版本（exit 3）或能力面漂移（exit 1）即报',
+    action: async (services) => {
+      const repoRoot = services['agint.repoRoot'];
+      if (!repoRoot) {
+        throw new Error(
+          'dsh-surface-watch: 未配置 agint.repoRoot —— 无法定位 bin/dsh-surface.mjs；' +
+            '在 profile 的 cordis.patch.yml 里给 agint-cron 配 config.repoRoot',
+        );
+      }
+      const script = join(repoRoot, 'bin', 'dsh-surface.mjs');
+      const r = spawnSync(process.execPath, [script, '--json'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        timeout: 180_000,
+      });
+      if (r.error) throw new Error(`dsh-surface-watch: 起不来 ${script}：${r.error.message}`);
+
+      const stdout = String(r.stdout || '').trim();
+      let doc;
+      try {
+        doc = JSON.parse(stdout);
+      } catch (e) {
+        const tail = String(r.stderr || '').trim().split('\n').slice(-3).join(' | ');
+        throw new Error(`dsh-surface-watch: --json 输出不可解析（${e.message}）stderr=${tail}`);
+      }
+
+      const exit = typeof doc.exit === 'number' ? doc.exit : (r.status ?? 1);
+      const hostVersion = doc.host?.version ?? null;
+      const upgrade = doc.upgrade ?? {};
+
+      if (exit === 2 || doc.queried === false) {
+        return { exit, skipped: 'no-host', hostVersion, reason: doc.error?.message ?? null };
+      }
+      if (exit === 3) {
+        console.warn(
+          `[agint-cron:dsh-surface-watch] 宿主换版本待承接：${hostVersion}` +
+            `（hostChanged=${upgrade.hostChanged} surfaceChanged=${upgrade.surfaceChanged} ` +
+            `packageChanged=${upgrade.packageChanged}）；按 docs/dsh-upgrade-handbook.md 承接`,
+        );
+        return { exit, hostVersion, upgrade, needsTakeover: true };
+      }
+      if (exit !== 0) {
+        throw new Error(
+          `dsh-surface-watch: 能力面判定 exit=${exit}（${doc.exitText ?? '未知'}）` +
+            ` 宿主=${hostVersion} 完整性=${doc.integrity?.ok}`,
+        );
+      }
+      return { exit, hostVersion, upgrade, counts: doc.counts ?? null };
     },
   },
 ];
