@@ -205,6 +205,11 @@ describe('豁免机制', () => {
     );
   });
 
+  test('查 H：差集口径与 strict 策略有显式说明（防止读报告者误以为已覆盖测试文件）', () => {
+    assert.ok(report.drift.scopeNote, 'JSON 缺少 drift.scopeNote —— 比对口径/策略未说明');
+    assert.match(report.drift.scopeNote, /test\//, 'scopeNote 未说明不含 test/ 测试文件');
+  });
+
   test('查 H：漂移比对确实扫到了足够多的文件（挂空档要能发现）', () => {
     assert.ok(
       report.drift.checked > 100,
@@ -248,6 +253,11 @@ describe('豁免机制', () => {
         cov.mjs.includes('agint-session-source/lib/index.mjs'),
         `lib 内 .mjs 未纳入比对（实际 mjs=${JSON.stringify(cov.mjs)}）`,
       );
+    });
+
+    test('比对口径显式排除测试文件（部署位不发 test/，纳入会恒红）', () => {
+      assert.ok(cov.excluded, 'coverage 缺少 excluded 口径说明');
+      assert.ok(cov.excluded.dirs.includes('test/'), `excluded.dirs 未含 test/（实际 ${JSON.stringify(cov.excluded.dirs)}）`);
     });
 
     test('每个部署根都真比了一遍（总数 = 每根文件数 × 根数）', () => {

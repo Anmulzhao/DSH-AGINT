@@ -880,6 +880,11 @@ if (STATIC_ONLY) {
     nested: PLUGIN_DIRS.filter((d) => d.includes('/')),
     rootEntry: [...repoFiles].filter((f) => !f.includes('/lib/')),
     mjs: [...repoFiles].filter((f) => f.endsWith('.mjs')),
+    // 比对口径自证：部署位本就不发 test/ 等测试文件，纳入比对会恒红，故不纳入。
+    excluded: {
+      dirs: ['test/'],
+      note: '比对口径不含测试文件；部署位不发 test/，纳入会恒红',
+    },
   };
   // 每个部署位都比一遍：漏同步的那一份正是查 H 要抓的
   for (const root of DEPLOY_ROOTS) {
@@ -1037,6 +1042,7 @@ if (AS_JSON) {
           checked: drift.checked,
           // 扫描范围自证（2026-10-26）：单层扫描时代 coverage 三项全空 —— 自测靠它钉回归
           coverage: drift.coverage ?? null,
+          scopeNote: '比对口径不含 test/ 等测试文件；部署漂移（repoOnly/repoNewer/hostOnly）默认只报清单、不进退出码，--strict 当前作用于 NOT_YET_FIRED，不扩到部署漂移',
           repoNewer: drift.repoNewer,
           repoOnly: drift.repoOnly,
           hostOnly: drift.hostOnly,
@@ -1231,7 +1237,7 @@ if (drift.skipped) {
   console.log(`  ${C.yel}⊘ 没查：仓库或部署位里没有可比对的 lib 文件${C.r}`);
 } else {
   console.log(
-    `  ${C.dim}比对 ${drift.checked} 个 lib 文件${C.r}  ` +
+    `  ${C.dim}比对 ${drift.checked} 个 lib 文件（不含 test/ 等测试文件）${C.r}  ` +
       `${drift.repoNewer.length ? `${C.yel}待上线 ${drift.repoNewer.length}${C.r}  ` : `${C.grn}已全部同步${C.r}  `}` +
       `${drift.hostOnly.length ? `${C.red}部署位多出 ${drift.hostOnly.length}${C.r}  ` : ''}` +
       `${drift.repoOnly.length ? `${C.dim}仓库独有 ${drift.repoOnly.length}${C.r}` : ''}`,
