@@ -6,7 +6,7 @@ English | [中文](README.md)
 
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
-**v0.34.3** · 37 mounted plugins · 1 preset · 25 tool rows · 13 skills · 30 cron jobs (repo-level facts: `VERSION` first row, `node bin/verify-manifests.mjs`, `presets/agint/`; machine state in `AGENTS.local.md`).
+**v0.34.4** · 37 mounted plugins · 1 preset · 25 tool rows · 13 skills · 33 cron jobs (repo-level facts: `VERSION` first row, `node bin/verify-manifests.mjs`, `presets/agint/`; machine state in `AGENTS.local.md`).
 
 **Philosophy**: beauty = simple + true + dependable + proactive + safe; earlier wins on conflict. **Position**: a spec and plugin set on top of the `dsh` runtime (not a fork, not AGI), providing the engineering skeleton for memory, reflection, constraints, metrics and evaluation; new features must pass D-QAF. **Constitution**: D-QAF four-stage pipeline + HARM four-dimension metrics + evolution memory layer ([`docs/evolution-framework.md`](./docs/evolution-framework.md)) — automation by default, human approval as fallback, every mechanism ships with a kill-switch, degraded fallback and audit exit.
 

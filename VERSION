@@ -4,6 +4,34 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 ## 当前
 
+> **v0.34.4 发版（2026-12-21）**：收口 v0.34.3 的三条未闭环，补齐宿主换版本的自动感知。
+>
+> **① 运行实例已换码**：2026-12-21 18:00（CST）重启 desktop，加载 v0.34.3 → v0.34.4 代码。
+> 三步复核：profile 清单含 `@agint/host`、软链指向 `.agint-bundle`、启动后 21 秒 agint 插件开始写库
+> （bundle 被跳过时插件全不加载，写库即证挂上）。
+>
+> **② `dsh-surface-watch` 进 cron（daily 07:15）**：宿主换版本此前只能靠人发现 —— rc.4 装上 25 分钟后
+> 才被 `runtime-copy-drift` 撞见，期间门禁全绿但跑的是旧解析根。job 沿用脚本退出码语义：
+> 0 一致 / 1 漂移即抛 / 2 无宿主记 skipped / 3 换版本返回 `needsTakeover` 不抛（信号 ≠ 故障）。
+> 排期校验：周一 07:00 curator 与 07:30 evolve-review 之间，两侧各 15min。
+>
+> **③ EP-2 遗留两条 `fix` 清零**：
+> - `attribute-eval-fails` 只读纪律：根目录 mtime 快照摘掉 `.tmp-test*` 一族（全仓并行时别的用例
+>   建删夹具会让快照抖动），其余条目照旧全量比对。
+> - `build-scenario-inventory` 对账：两份场景的 `expectedIds` 与 `defaultJobs` 全等同步（26 → 33）；
+>   `dream-gate-thresholds` 的准入口径 2026-11-07 已改默认 `shape`，单元钉的是 `repetition` 口径
+>   ⇒ driver 透传 `admission` / `maxGated`。清单全量重算：136 单元 / PASS 131 / FAIL 5，与登记自洽。
+>
+> **④ 外部 preset**：`agint-blockchain` / `agint-ops` 已按各自仓 HEAD 补装进 `.agent-presets/`
+> （两仓 2026-12-08 已自行删掉 `agint-search-tools` / `agint-restart` 死行）；`agint-investor`
+> 本机无源仓，仍缺。
+>
+> **实测**：全仓 402 文件 / 4538 用例 / 通过 4529 / 失败 3（均 `known-red` 已定归属，新增红 0）；
+> `known-red` 5 → 3（`env` 2 / `known-red` 1）；`check-wiring` PASS；`check-patch-yaml` 8/8；
+> `check-preset-resolve` 3/4（缺 `agint-investor`）；`dsh-surface` EXIT 0（宿主 0.3.0-rc.4，基线一致）。
+>
+> **仍未闭环**：`agint-investor` 缺源仓；`input-gateway-watchdog` 只落计数、`perChannel` 为空。
+
 > **v0.34.3 发版（2026-12-19）**：适配 dsh 0.3.0-rc.4，插件代码零改动。
 >
 > **① 宿主已升、台账未跟**：宿主 App 2026-12-19 14:59 以 rc.4 启动，解析根内核与本文矩阵仍写 rc.3 ⇒
