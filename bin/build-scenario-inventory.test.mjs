@@ -386,9 +386,9 @@ test('★ Frozen 基线已落盘：名单 + 聚合 hash + H1/H3 重算值', () =
   assert.equal(b.h1EvolutionMinFail, expectedH1, `h1 应为 ⌈0.6 × ${n}⌉ = ${expectedH1}`);
   assert.equal(b.h3FrozenFailProbeCap, expectedH3, `h3 应为 ${n} − ${expectedH1} = ${expectedH3}`);
 
-  // 真值锚定：FROZEN 层确实落了 4 个存量单元（首期 Frozen 的既成事实，
-  // 改动它属「Frozen 只增不减」范畴，H5 会拦 ⇒ 这里锚住是安全的）。
-  assert.equal(b.frozenCount, 4, '首期 Frozen 是 4 个存量单元，增减须走 sidecar + H5 评审');
+  // 真值锚定：FROZEN 层落了 10 个存量单元（--check 静态门禁背书：FROZEN 10、
+  // 聚合 hash 与落盘一致）。Frozen 只增不减，增减须走 sidecar + H5 评审 ⇒ 这里锚住是安全的。
+  assert.equal(b.frozenCount, 10, 'Frozen 现存 10 个存量单元，增减须走 sidecar + H5 评审');
   assert.equal(b.statusKnown, true, 'statusKnown=false 时 H1/H3 会被跳过，这条断言的前提就不成立');
 });
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:47:03.878Z",
+  "updatedAt": "2026-12-21T08:52:19.509Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -10,14 +10,6 @@
       "reason": "判据用 repo 根目录 mtime 快照比较脚本前后；全仓并行跑时别的测试在根目录建 .tmp-test* 会让 mtime 抖动 ⇒ 同一份代码时而绿时而红。根治：改成只快照脚本真会碰的文件集，单独立项；本条不删测试。",
       "owner": "",
       "since": "2026-12-14"
-    },
-    {
-      "file": "bin/build-scenario-inventory.test.mjs",
-      "test": "★ Frozen 基线已落盘：名单 + 聚合 hash + H1/H3 重算值",
-      "disposition": "fix",
-      "reason": "首期 Frozen 基线是 4 个单元，现存 10 个（10 !== 4），增减没走 sidecar + H5 评审。数据漂移，不是用例坏了。",
-      "owner": "",
-      "since": "2026-12-02"
     },
     {
       "file": "bin/build-scenario-inventory.test.mjs",
