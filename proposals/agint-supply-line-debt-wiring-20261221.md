@@ -156,7 +156,10 @@
 
 ### 待拍板（不擅自定）
 
-- [ ] **#7 `bin/check-publish-safety.test.mjs`**：根 `package.json` 是 `private:false`，门禁给 WARN 要求人工复核，用例期望 `private:true`。二选一——改 private，或改用例承接"bundle 不发布"新判据；需人拍板后再动。
+- [ ] **#7 `bin/check-publish-safety.test.mjs`**（待拍板，已核实依据）：包 `@agint/host@0.34.3` 是**有意公开发布到 npm** 的包——`.npmrc` `registry=npmjs.org` / `access=public`，`publish.yml` 在 Release 后发 npm，0.34.1/0.34.3 已上线。门禁脚本现行口径（`check-publish-safety.mjs:157-172`）已接受现状：`private:false` 且前置（`files`/`.npmrc`/workflows）齐备 ⇒ 只 WARN、0 ERROR、exit 0；实测门禁 exit 0、1 WARN、0 ERROR。唯一红的是测试 `:219` 残留旧意图 `assert.match(out, /private=true/)`；门禁脚本头注释 `:7`「当前必须 private:true」同为过时文案。
+  - **排除 A**：把 package 改回 `private:true` 会掐断真实 npm 发布通道，与发布事实直接冲突。
+  - **推荐 B**：测试断言对齐门禁现行口径——真实仓库 `exit 0` 且 0 ERROR，WARN 仍保留人工复核语义；同步更新脚本头过时注释。原设想的「bundle 不发布」判据不适用（本包走 npm 公开发布，非 dsh bundle 目录分发）。
+  - 拍板后再动；不改 `package.json` 的 `private` 字段。
 
 ---
 
@@ -202,4 +205,5 @@
 | EP-2 ④ | c487d50 | event-contract 7 过；trajectory 全套 82 过；verify-event-topics 门禁 exit 0 / 9 测试过 | 无遗留；subscribers 两条旧口径用例随新形状一并更新 | 2026-12-21 |
 | EP-2 ⑤ | 814a985 | protocol-gates 17 过 / spec-versioning 17 过（合计 34） | 无遗留；门禁判据未改，分叉/悬空均为沙箱夹具漂移连带 | 2026-12-21 |
 | EP-2 ⑥ | 065d026 | Frozen 基线用例转绿（scenario-inventory 36/37） | 两条保留待真机：#19 对账 FAIL 集合需配好 eval 环境跑 driver 重算（实测 7 含 2 个已归档 ENV_NOISE 假 fail 复发）；#1 只读纪律快照并发抖动，单跑绿、全仓并发才红，需缩小快照集后在并发下复核 | 2026-12-21 |
+| EP-2 #7 | 待拍板 | 已核实：门禁 exit 0 / 0 ERROR / 1 WARN；唯一红是测试 `:219` 残留 `/private=true/` | 推荐 B（测试对齐门禁现行口径，WARN 保留复核）；排除 A（改回 private:true 会掐断 npm 发布）。待用户拍板后改测试与过时注释，不动 package.json private 字段 | 2026-12-21 |
 | EP-3 |  |  |  |  |
