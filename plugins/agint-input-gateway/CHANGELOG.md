@@ -1,5 +1,15 @@
 # Changelog
 
+## 未发版（2026-12-21）— 启动首轮补采 + 采集错误可见
+
+**改动**：
+- `startScheduler` 启动即排入微任务跑一轮 tick，不等首个 60s interval；复用既有窗口/补跑判定，不绕过 enabled、配额与去重，串行采集不并发打上游。
+- `_tick` 加 `_ticking` 重入锁：首轮微任务与手动/轮询 tick 交错时不并发采集；dispose 后首轮不再跑。
+- 采集抛错由 `_debug` 提级到 `console.warn`（非 debug_mode 下 `_debug` 静默，抛错会隐身），带 channelId 与 errorCount，与零命中告警同一出口。
+
+**依据**：提案 `proposals/agint-supply-line-debt-wiring-20261221.md` EP-1。
+**验证**：`node --check` 通过；本插件 94 用例 92 过 / 2 跳过（zstd 缺失，既有）。
+
 ## 未发版（2026-12-13）— 上下文瘦身：摘除 3 条零调用工具
 
 **改动**：模型面摘除 input_gateway_set_quota / input_gateway_channel_enable / input_gateway_channel_disable。注册代码保留为注释（标记「2026-12-13 上下文瘦身」），恢复 = 取消注释。

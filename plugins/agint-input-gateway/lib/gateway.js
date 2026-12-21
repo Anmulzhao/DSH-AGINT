@@ -62,6 +62,12 @@ export class InputGateway {
     this._nextFetch = new Map();
     /** @type {Map<string, string>} channelId → 排期表达式（schema 常量，唯一真源） */
     this._cronExprs = new Map();
+    /** @type {NodeJS.Timer|null} 调度定时器 */
+    this._timer = null;
+    /** 处置后置位，首轮/轮询 tick 不再跑 */
+    this._disposed = false;
+    /** _tick 重入锁：首轮微任务与手动/轮询 tick 交错时不并发采集 */
+    this._ticking = false;
 
     // security 门禁动作（flag=标记放行 / drop=丢弃 / off=不检测）
     this._securityAction = config?.securityAction ?? DEFAULTS.securityAction;
@@ -112,7 +118,13 @@ export class InputGateway {
     // unref 不阻止进程退出
     if (typeof this._timer.unref === 'function') this._timer.unref();
 
+    // 启动即跑一轮：不等首个 interval。排入微任务而非同步进入，保证同步 dispose
+    // 能被下方 _disposed 守卫拦下；复用 _tick 的窗口/补跑判定，不绕过 enabled、
+    // 配额与去重；_tick 内串行 await，首轮不并发打上游。
+    queueMicrotask(() => { if (!this._disposed) void this._tick().catch(() => {}); });
+
     return () => {
+      this._disposed = true;
       if (this._timer) { clearInterval(this._timer); this._timer = null; }
     };
   }
@@ -197,6 +209,16 @@ export class InputGateway {
   }
 
   async _tick() {
+    if (this._disposed || this._ticking) return;
+    this._ticking = true;
+    try {
+      await this._runTick();
+    } finally {
+      this._ticking = false;
+    }
+  }
+
+  async _runTick() {
     const now = this._now();
     for (const channelId of this._nextFetch.keys()) {
       const state = this._channelState.get(channelId);
@@ -300,6 +322,8 @@ export class InputGateway {
       await this._persistCounters(channelId, counters);
       await this._persistChannelState(channelId, state);
       this._debug(`fetch ${channelId} error: ${state.lastError}`);
+      // 非 debug_mode 下 _debug 静默，抛错会隐身；与零命中告警同一 warn 出口，便于按 channelId 归因。
+      console.warn(`[${PLUGIN_NAME}] channel ${channelId} fetch error: ${state.lastError} (errorCount=${counters.errorCount})`);
       return { ok: false, error: state.lastError, signals: 0 };
     }
 
