@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）、簇⑤（`814a985`）已清零，余 4 条 fix（簇⑥ 3、#7 待拍板 1）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）、簇⑤（`814a985`）清零；簇⑥ 1/3（`065d026`，余 #1/#19 待真机）。余 3 条 fix（#1、#19、#7 待拍板）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -149,8 +149,10 @@
 | 3 | `bin/build-scenario-inventory.test.mjs`（对账与实测 FAIL 自洽） | 登记 FAIL 与实测不一致（多出 `cron-default-jobs-registered` 等 4 条） |
 | 1 | `bin/attribute-eval-fails.test.mjs`（只读纪律不改文件） | 根目录 mtime 快照被并行测试建 `.tmp-test*` 抖动；需缩小快照文件集，**不删测试** |
 
-- [ ] **T2.6**：重算 Frozen 基线（名单 + 聚合 hash + H1/H3）与对账表，补齐 4 条实测 FAIL，走 sidecar + H5 评审；#1 快照范围缩小到脚本真会碰的文件集。
-- 验收：3 条转绿；`build-scenario-inventory` 重算通过。
+- [~] **T2.6（部分落地 065d026）**：#26 Frozen 基线锚点 4→10（--check 静态门禁背书 FROZEN 10、hash 自洽）。
+  - **#19 对账 FAIL 集合（保留）**：实测 7 个 FAIL，登记 5 个；多出的 `cron-default-jobs-registered` / `sprint6-cron-job-prompt-static-check-registered` 在对账段已归档为 ENV_NOISE 假 fail（2026-10-04 已修），本沙箱 eval 环境未配致其复发。需配好 `eval/setup.sh` 跑 driver 重算 inventory.json 后再更新对账表，不编造实测值。
+  - **#1 只读纪律快照（保留）**：单跑 41/41 绿，全仓并发才红；根治是把根目录全量 mtime 快照收窄到脚本读取的受控文件集，需在并发环境复核。
+- 验收：#26 转绿；#19/#1 待真机条件闭环。
 
 ### 待拍板（不擅自定）
 
@@ -199,5 +201,5 @@
 | EP-2 ③ | 97c0698 | bus-publish 8 过 / conformance 9 过 | 无遗留；引擎自保护语义未动，conformance deny 命中（deny 非空）断言保留。domain-version-compat 缺宿主包 dsh-storage-json，属既有 env 红，不在本簇 | 2026-12-21 |
 | EP-2 ④ | c487d50 | event-contract 7 过；trajectory 全套 82 过；verify-event-topics 门禁 exit 0 / 9 测试过 | 无遗留；subscribers 两条旧口径用例随新形状一并更新 | 2026-12-21 |
 | EP-2 ⑤ | 814a985 | protocol-gates 17 过 / spec-versioning 17 过（合计 34） | 无遗留；门禁判据未改，分叉/悬空均为沙箱夹具漂移连带 | 2026-12-21 |
-| EP-2 ⑥ |  |  |  |  |
+| EP-2 ⑥ | 065d026 | Frozen 基线用例转绿（scenario-inventory 36/37） | 两条保留待真机：#19 对账 FAIL 集合需配好 eval 环境跑 driver 重算（实测 7 含 2 个已归档 ENV_NOISE 假 fail 复发）；#1 只读纪律快照并发抖动，单跑绿、全仓并发才红，需缩小快照集后在并发下复核 | 2026-12-21 |
 | EP-3 |  |  |  |  |
