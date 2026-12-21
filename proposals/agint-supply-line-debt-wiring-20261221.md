@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 违规连带 2 条）已在 `db1c564` 清零，余 16 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 连带 2 条，`db1c564`）、簇②（判尺 r4→r5 滞后 2 条，`3520b45`）已清零，余 14 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -104,8 +104,8 @@
 | 12 | `plugins/agint-aesthetic-oracle/test/capability-vector.test.js` | 实现自 v0.28.0 起 `FORMULA_VERSION=r5`（managed 口径），测试仍钉 `r4` / 旧 `scaleHash` |
 | 13 | `plugins/agint-aesthetic-oracle/test/scoring.test.js` | 同上，期望 r4、实际 r5 |
 
-- [ ] **T2.2**：断言期望值改到 r5，同步旧 `scaleHash=f4f5c879` 与趋势分段期望值；先从 lib 读当前真实常量再改测试，**不反向改判尺**。
-- 验收：两条转绿；`aesthetic-oracle` smoke 绿。
+- [x] **T2.2（已落地 3520b45）**：断言期望值改到 r5。`scaleHash=f4f5c879` 经核为当前真实值（阈值/权重/效应量未改），保留；SCALE_SPEC deepEqual 与 lib 现状逐值一致，未反向改判尺。
+- [x] 验收：两条转绿；`aesthetic-oracle` 套件 50 过。
 
 ### 簇 ③ 规则夹具撞自保护（4 条）
 
@@ -195,7 +195,7 @@
 |---|---|---|---|---|
 | EP-1 | fac2fa1 | boot-fetch 4 条；网关套件 92 过 / 2 跳过（zstd 缺失，既有） | T1.3 真机三形态归因（disabled / 抛错 / 零命中）待挂 `$DSH_HOME` 复核 | 2026-12-21 |
 | EP-2 ① | db1c564 | check-zero-deps 两条实机断言转绿（套件 17 全过）；registry 最小夹具冒烟：漏写 `disabled:false` 判红 exit 1、全启用 exit 0 | 无遗留。`check-patch-yaml` / `check-llm-selection-parity` 仍用 js-yaml 系刻意复现上游解析口径，保留不迁（非本簇范围） | 2026-12-21 |
-| EP-2 ② |  |  |  |  |
+| EP-2 ② | 3520b45 | capability-vector 13 过 / scoring 37 过（合计 50） | 无遗留；scaleHash f4f5c879 为当前真实值（参数未改），SCALE_SPEC 断言保留 | 2026-12-21 |
 | EP-2 ③ |  |  |  |  |
 | EP-2 ④ |  |  |  |  |
 | EP-2 ⑤ |  |  |  |  |
