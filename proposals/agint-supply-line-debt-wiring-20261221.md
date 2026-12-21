@@ -1,0 +1,203 @@
+# Proposal: A 组三件事 —— 采集供给线补采、运维债清零、差集口径收口
+
+> **状态**：草案（draft） · 类别 `gateway / test-debt / wiring-gate`
+> **目标范围**：`plugins/agint-input-gateway/` · `bin/` 门禁与测试 · `plugins/agint-rules|agint-aesthetic-oracle|agint-trajectory` 测试夹具
+> **作者**：智进（agint preset 会话） · **日期**：2026-12-21
+> **风险等级**：P2（EP-1 改调度启动行为；EP-2/EP-3 只改测试夹具、断言与门禁口径，不改生产业务语义）
+> **基线**：仓库 `d58f214` · `@agint/host` **v0.34.3** · **37** 个已挂载插件 · `test/known-red.json` 共 **21** 条（`fix 18 / env 2 / known-red 1`）
+
+---
+
+## 0. 结论先行
+
+本轮只做 A 组三件确定性较高的事，三者无强依赖、可独立交付、独立回滚：
+
+| EP | 交付包 | 类型 | 建议顺序 |
+|---|---|---|---|
+| EP-1 | 网关启动补采 + 采集失明排查 | 需真机存储配合 | 1（先恢复供给线，给闭环验证 / M1 存活技能输血） |
+| EP-2 | 运维债 18 条 `fix` 清零（6 簇） | 纯仓库 | 2，簇内可并行 |
+| EP-3 | 仓库↔部署位差集口径收口 | 纯仓库门禁 | 3 |
+
+**明确不做（本轮范围外）**：P8 元进化、多 Agent 编排；预算先验切 `apply`；`eventTrigger` 设默认开；沙箱后端 / GUI / 远程移动 / 插件市场（属 dsh 官方路线，AGINT 只适配）。`known-red.json` 里 `env` 2 条、`known-red` 1 条是环境特有 / 并发抖动，不在本轮清零范围，保留基线。
+
+**基线口径纠正（相对前期口头盘点）**：版本不是 v0.17.0 / v0.34.2，本地为 **v0.34.3**；挂载插件 **37**（`plugins/` 目录 43 项含 `_shared` 与 `agint-quality` 分组壳，42 不是挂载口径）；`fix` 债 **18** 条（不是 20）。
+
+> 运行时指标（闭环通过率、存活技能数、召回行数、通道滞留时长等）在本沙箱无生产存储，本提案不写死数字；相关判据以真机 `$DSH_HOME/storages` 实读为准，回填位见 §6.2。
+
+---
+
+## 1. 背景与取证（2026-12-21 对照最新源码）
+
+### 1.1 网关补采机制现状
+
+- 补跑判定**已存在**：`plugins/agint-input-gateway/lib/gateway.js:211-218` 的 `_tick()` 内 `dueByBackfill`，`planned > last` 即补，首次部署 `last=0` 恒判 due；`_latestCronTime`（`gateway.js:175-197`）注释写明"存在的唯一理由是补跑"。
+- 轮询间隔 **60s**：`plugins/agint-input-gateway/lib/schema.js:39` `cronCheckIntervalMs: 60*1000`。
+- 真实缺口：`startScheduler`（`gateway.js:98-118`）启动只起 `setInterval`，**不立即跑一轮**，要等首个 60s tick。
+- 通道默认开：`storage.js:89,128`，`enabled !== false` 即开（`gateway.js:568`）；采集出错记 `errorCount/lastError/lastFetchAt` 后由 `_debug` 收口（`gateway.js:279-300`）。
+
+⇒ 前期把"重启后 20 分钟零采集"归到"无 boot 补采"与源码不符：tick 内 backfill 已在，60s 内应自愈。若真机仍长时间零采集，根因更可能是通道 `enabled=false`、采集抛错被吞、或上游返空 / 过滤去重全拦，需按形态分别归因。
+
+### 1.2 运维债现状
+
+`test/known-red.json` 18 条 `fix` 按根因分 6 簇（明细 §4）。现状实测：`check-zero-deps.mjs` 仍有 1 条 violation —— `bin/check-preset-registry.mjs:25` `import yaml from 'js-yaml'`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+
+### 1.3 差集门禁现状
+
+- 查 H 已算差集：`repoOnly`（仓库有 / 部署位无，`bin/check-wiring.mjs:891-893`）、`hostOnly`（反向，`check-wiring.mjs:904-906`）。
+- 口径盲区：`listPluginFiles`（`check-wiring.mjs:754-778`）只收入口 + `lib/**/*.js`，**测试文件不比对**；查 H 默认只报清单、不进退出码（注释 `check-wiring.mjs:852-853`；退出码条件 `:978` 未含 `!driftOk`）。
+
+---
+
+## 2. 全局约束
+
+- **不发版**：实现完提交并推送，默认不打 tag / 不发 npm；版本号仅在对应插件 `package.json` + `manifest.json` 需要同步时对齐。
+- **降级不装绿**：任一数据源缺失 / 读挂，显式标 `unavailable/error`，不拿 0 占位。
+- **归属不猜**：归因落到具体通道 / 文件 / 夹具；无法证实的运行时状态标"待真机复核"，不写成既定结论。
+- **注释精简**：改动处只留必要的 why 注释，不堆砌历史过程。
+- **红线**：不动 dsh 安装目录；不改 FROZEN 的 EventEnvelope / Subscription schema；不改引擎自保护语义；不改判尺常量（判尺滞后时改测试断言，不反向改 lib）。
+- **门禁基线**：每个 EP 完成后，`node bin/run-tests.mjs` 对应用例转绿；`node bin/check-wiring.mjs`、`node bin/check-zero-deps.mjs` 不新增红。
+- **回滚**：每个 EP 独立提交， revert 单个提交即可回退，不串改。
+
+---
+
+## 3. EP-1 网关启动补采 + 采集失明排查
+
+### 3.1 任务
+
+- [ ] **T1.1 启动即跑一轮**：`startScheduler` 注册完通道后异步触发一次 `_tick()`，不阻塞 dispose 返回；保留现有 60s 轮询。不绕过 `enabled` 判定、配额与去重口径；首轮不并发打上游（复用现有配额 / 去重兜底，必要时降并发）。
+- [ ] **T1.2 失明可观测补全**：核对五通道重启后首个 tick 的状态落盘（`enabled` / `lastFetchAt` / `errorCount` / `emitted`）；若采集抛错被 `_debug` 吞掉，补一条 warn 级可见日志（不阻断 fetch，对齐零命中告警的自伤规避原则 `gateway.js:313-317`）。
+- [ ] **T1.3 真机排查（不改仓库代码）**：挂 `$DSH_HOME/storages` 读五通道 `channel_state`，分三形态归因：① `enabled=false`；② 采集抛错（`errorCount>0` + `lastError`）；③ 成功但 `emitted=0`（上游返空 / 过滤去重全拦）。
+
+### 3.2 验收判据
+
+- 单测：启动后不等首个 60s interval 即有一次采集判定；首次部署 / 错过窗口仍走 backfill 语义；disabled 通道不被强制采。
+- 真机：重启后 1 分钟内五通道 `lastFetchAt` 有更新；`errorCount/emitted` 可读数。
+- 回归：`plugins/agint-input-gateway/test/backfill.test.mjs`、`smoke.mjs`、`tools.test.mjs` 全绿。
+
+### 3.3 风险与回滚
+
+- 风险：启动即跑可能在重启瞬间并发打上游。缓解：走现有配额 / 去重，首轮可降并发。
+- 回滚：去掉启动触发一行即可；backfill 补跑逻辑本就存在，不受影响。
+
+---
+
+## 4. EP-2 运维债 18 条 `fix` 清零（6 簇）
+
+> 每簇独立成 PR；转绿后从 `test/known-red.json` 移出对应条目并更新 `updatedAt`。
+
+### 簇 ① js-yaml 违规连带（2 条，同根因）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 10 | `bin/check-zero-deps.test.mjs`（`--json` 可解析且含必需字段） | 受 js-yaml 违规连带；门禁非 0 时 `--json` 断言不成立 |
+| 11 | `bin/check-zero-deps.test.mjs`（exit 0 且 stdout 非空） | `check-preset-registry.mjs:25` 用 `js-yaml` 未进白名单，门禁 exit 1 |
+
+- [ ] **T2.1 路径二选一（先拍板）**：
+  - **A. 替换为白名单 `yaml` 包**：迁移自定义 JS tag schema（`check-preset-registry.mjs:27-31` 的 `DEFAULT_SCHEMA.extend` + 三个 `Type`）到 `yaml` 包 custom tag 写法，验证 `!!js` 标量解析一致。
+  - **B. 补 `js-yaml` 进白名单**：在 `docs/zero-deps-allowlist.json` 补条目并写清 evidence（来源 / 为何不由 AGINT 自装），对齐现有 `yaml` 条目写法。
+- 验收：`check-zero-deps.mjs` violation 0；两条断言转绿后移出基线。
+
+### 簇 ② 判尺 r4→r5 滞后（2 条）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 12 | `plugins/agint-aesthetic-oracle/test/capability-vector.test.js` | 实现自 v0.28.0 起 `FORMULA_VERSION=r5`（managed 口径），测试仍钉 `r4` / 旧 `scaleHash` |
+| 13 | `plugins/agint-aesthetic-oracle/test/scoring.test.js` | 同上，期望 r4、实际 r5 |
+
+- [ ] **T2.2**：断言期望值改到 r5，同步旧 `scaleHash=f4f5c879` 与趋势分段期望值；先从 lib 读当前真实常量再改测试，**不反向改判尺**。
+- 验收：两条转绿；`aesthetic-oracle` smoke 绿。
+
+### 簇 ③ 规则夹具撞自保护（4 条）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 14 | `plugins/agint-rules/test/bus-publish.test.mjs`（bus 缺席照常成功） | 复用 deny 级规则删除动作，先撞自保护；需分离夹具 |
+| 15 | `plugins/agint-rules/test/bus-publish.test.mjs`（remove 只在真删掉时发布） | 夹具 deny 级 `r-test-1` remove 被拒；v0.29.0 起 deny 规则不可变 |
+| 16 | `plugins/agint-rules/test/bus-publish.test.mjs`（setEnabled 发布且区分启停） | 同上 deny 被拒 |
+| 17 | `plugins/agint-rules/test/tool-output-conformance.test.mjs`（正向 schema） | 夹具 `bash-rm-rf-root`（deny）做 setEnabled 被自保护拒绝 |
+
+- [ ] **T2.3**：改动 / 删除类夹具换 **advisory 级**；`bus-publish` 的"bus 缺席照常成功"用例分离夹具，不复用 deny 删除动作。**保留** `tool-output-conformance` 里 deny 命中断言（验 deny 非空）不动。
+- 验收：4 条转绿；rules 总线发布语义不变。
+
+### 簇 ④ TOPIC_RE 契约漂移（1 条）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 18 | `plugins/agint-trajectory/test/event-contract.test.mjs` | 本地 `TOPIC_RE` 与 event-bus `TopicSchema` 规则不一致 |
+
+- [ ] **T2.4**：对齐两处规则；对齐后补负例防再漂。
+- 验收：转绿；`docs/event-topics.json` 一致性门禁绿。
+
+### 簇 ⑤ spec / protocol 门禁判据分叉（5 条）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 4 | `bin/check-protocol-gates.test.mjs`（生成器与门禁判据同源回归） | 回归用例自己红 |
+| 5 | `bin/check-protocol-gates.test.mjs`（`build-spec-index --check` 通过） | 生成器与门禁对"非规范文件"判据分叉（2 处） |
+| 6 | `bin/check-protocol-gates.test.mjs`（缺升级策略矩阵时阻塞） | 缺矩阵给 WARN（`1 !== 0`），期望阻塞；判据与文档约定漂移 |
+| 8 | `bin/check-spec-versioning.test.mjs`（缺 upgradePolicy 规范必须被点名） | `evaluation-protocol` 在沙箱没被点到（输出空） |
+| 9 | `bin/check-spec-versioning.test.mjs`（真实矩阵 0 ERROR） | `makeSandbox` 拷贝清单过期：缺 `verify-ledger-chain.mjs` / `anchor-ledger.mjs` / `rebuild-ledger-history.mjs` / `eval/scenarios/driver.js` ⇒ 4 ERROR |
+
+- [ ] **T2.5**：生成器与一致性门禁的"非规范文件"判据抽成同一处真源（#4/#5）；缺升级策略矩阵由 WARN 改阻塞，对齐文档约定（#6）；`makeSandbox` 拷贝清单补全上述 4 个文件（#9）；#8 随判据同源后缺口应被正常点名。
+- 验收：5 条转绿；对应 `bin/check-protocol-gates.mjs` / `check-spec-versioning.mjs` 门禁 exit 0。
+
+### 簇 ⑥ 基线 / 清单漂移 + 只读纪律（3 条）
+
+| # | 测试文件 | 根因 |
+|---|---|---|
+| 2 | `bin/build-scenario-inventory.test.mjs`（Frozen 基线落盘） | 首期 4 单元现存 10，增减没走 sidecar + H5；数据漂移 |
+| 3 | `bin/build-scenario-inventory.test.mjs`（对账与实测 FAIL 自洽） | 登记 FAIL 与实测不一致（多出 `cron-default-jobs-registered` 等 4 条） |
+| 1 | `bin/attribute-eval-fails.test.mjs`（只读纪律不改文件） | 根目录 mtime 快照被并行测试建 `.tmp-test*` 抖动；需缩小快照文件集，**不删测试** |
+
+- [ ] **T2.6**：重算 Frozen 基线（名单 + 聚合 hash + H1/H3）与对账表，补齐 4 条实测 FAIL，走 sidecar + H5 评审；#1 快照范围缩小到脚本真会碰的文件集。
+- 验收：3 条转绿；`build-scenario-inventory` 重算通过。
+
+### 待拍板（不擅自定）
+
+- [ ] **#7 `bin/check-publish-safety.test.mjs`**：根 `package.json` 是 `private:false`，门禁给 WARN 要求人工复核，用例期望 `private:true`。二选一——改 private，或改用例承接"bundle 不发布"新判据；需人拍板后再动。
+
+---
+
+## 5. EP-3 仓库↔部署位差集口径收口
+
+### 5.1 任务
+
+- [ ] **T3.1 明确测试文件口径**：部署位本就不发 `test/`，纳入比对会恒红——**不纳入**；在查 H 报告与 JSON 输出显式标注"比对口径不含测试文件"，避免读报告者误以为已覆盖。
+- [ ] **T3.2 差集可见性**：确认 `repoOnly`（新文件未部署）在人读报告有固定落点；评估是否把"仓库有、部署位无"在 `--strict` 下纳入退出码（默认仍不阻断，对齐开发期常态漂移的现有设计）。
+- [ ] **T3.3 覆盖自证**：复用现有 `drift.coverage`（`check-wiring.mjs:777-883`）输出插件数 / 文件数 / 嵌套 / 根入口 / mjs，补一项"排除目录 = test"的口径说明。
+
+### 5.2 验收判据
+
+- 静态模式跳过查 H 的行为不变；非静态模式 `repoOnly/hostOnly` 清单完整；报告标注比对口径。
+- `bin/check-wiring.test.mjs` 全绿；不引入新假绿 / 假红。
+
+### 5.3 风险
+
+- 禁止把 `test/` 纳入比对（会造成部署位恒缺）；改动仅限口径标注与严格模式策略。
+
+---
+
+## 6. 执行顺序与交付流水线
+
+### 6.1 顺序
+
+1. **EP-1**（含真机排查）恢复采集供给；它是闭环验证与 M1 存活技能的前置。
+2. **EP-2 六簇并行**：簇① js-yaml 路径与 #7 private 口径先拍板，其余按 ②③④⑤⑥ 推进。
+3. **EP-3** 收尾，把差集口径写进门禁报告。
+
+### 6.2 每 EP 交付流水线
+
+实现 → 单测 + 对应门禁 → 文档（README / CHANGELOG / manifest，注释精简）→ git 提交推送（**不发版**）→ `install.sh` 部署 → 重启宿主 → 交付摘要。
+
+### 6.3 执行结果回填（实现后填）
+
+| EP | 提交 | 转绿用例 | 遗留 / 待真机复核 | 日期 |
+|---|---|---|---|---|
+| EP-1 |  |  |  |  |
+| EP-2 ① |  |  |  |  |
+| EP-2 ② |  |  |  |  |
+| EP-2 ③ |  |  |  |  |
+| EP-2 ④ |  |  |  |  |
+| EP-2 ⑤ |  |  |  |  |
+| EP-2 ⑥ |  |  |  |  |
+| EP-3 |  |  |  |  |
