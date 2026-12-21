@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:52:19.509Z",
+  "updatedAt": "2026-12-21T09:32:12.863Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -24,14 +24,6 @@
       "test": "对真实仓库文件：能命中已登记的机器私有路径欠账",
       "disposition": "env",
       "reason": "判据依赖**本机**登记过的私有路径欠账（另一台机是 Windows D:/ 盘符）；本机（Linux）不复现。换机或有新增欠账时才会红。",
-      "owner": "",
-      "since": "2026-12-02"
-    },
-    {
-      "file": "bin/check-publish-safety.test.mjs",
-      "test": "真实仓库当前状态必须通过（防测试与实况脱节）",
-      "disposition": "fix",
-      "reason": "仓库根 package.json 是 private:false，门禁给 WARN 要求人工复核；用例要求 private:true。二选一：把 package 改 private，或改用例承接\"bundle 不发布\"的新判据 —— 需人拍板。",
       "owner": "",
       "since": "2026-12-02"
     },

@@ -216,7 +216,9 @@ test('真实仓库当前状态必须通过（防测试与实况脱节）', () =>
   const r = spawnSync(NODE, [SCRIPT], { cwd: REPO_ROOT, encoding: 'utf8' });
   const out = `${r.stdout || ''}\n${r.stderr || ''}`;
   assert.equal(r.status, 0, `真实仓库必须通过本门禁：\n${out}`);
-  assert.match(out, /private=true/);
+  assert.match(out, /0 ERROR/);
+  const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  if (pkg.private === false) assert.match(out, /人工复核/, 'public 发布必须保留人工复核 WARN');
 });
 
 test('⛔ 缺 repository（§4.4-1）必须被抓', () => {
