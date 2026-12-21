@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:28:26.149Z",
+  "updatedAt": "2026-12-21T08:31:44.974Z",
   "note": "全仓测试的已知红清单（bin/run-tests.mjs 维护）。disposition: fix=要修 / known-red=已知缺陷暂接受 / env=本机环境或平台特有（正常开发机不红）/ expected=负控制，故意红。reason 必填，owner 可留空。since 由脚本在首次登记时写入，用于统计「红了多久」。test 写成 `*` = 该文件内失败用例名会轮换（并发抖动），只允许用于这种情况且必须写清 reason。",
   "entries": [
     {
@@ -90,22 +90,6 @@
       "reason": "用例用 process.execPath 起子进程；本机 execPath 是 WorkBuddy 自带 node（/opt/apps/...），与宿主运行时不同 ⇒ 子进程直接失败。用 nvm 的 node 跑即绿。",
       "owner": "",
       "since": "2026-12-02"
-    },
-    {
-      "file": "plugins/agint-aesthetic-oracle/test/capability-vector.test.js",
-      "test": "⛔ 硬判据：FORMULA_VERSION=r4 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动",
-      "disposition": "fix",
-      "reason": "测试把判尺钉在 r4 / scaleHash f4f5c879，实现自 v0.28.0 起 FORMULA_VERSION=r5（单技能体积口径改）。判尺 bump 时测试未跟，属测试滞后，不是判尺漂移。",
-      "owner": "",
-      "since": "2026-12-14"
-    },
-    {
-      "file": "plugins/agint-aesthetic-oracle/test/scoring.test.js",
-      "test": "公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）",
-      "disposition": "fix",
-      "reason": "同 capability-vector：期望 r4、实际 r5。改断言到 r5 并同步该文件的期望值。",
-      "owner": "",
-      "since": "2026-12-14"
     },
     {
       "file": "plugins/agint-mutator/test/worktree-isolation.test.mjs",

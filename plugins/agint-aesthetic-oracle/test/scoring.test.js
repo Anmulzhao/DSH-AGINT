@@ -490,8 +490,8 @@ test('r3：noise 分子只认死条目——orphans 与 noEvidence 仍进分子'
 });
 
 // 判尺指纹（提案 98c8e911）
-test('公式版本已随 r4 单技能体积口径 bump（历史趋势分段依据）', () => {
-  assert.equal(FORMULA_VERSION, 'r4');
+test('公式版本=r5（managed 口径，历史趋势分段依据）', () => {
+  assert.equal(FORMULA_VERSION, 'r5');
 });
 
 test('判尺指纹 scaleHash：8 位十六进制且对当前尺子钉死', () => {

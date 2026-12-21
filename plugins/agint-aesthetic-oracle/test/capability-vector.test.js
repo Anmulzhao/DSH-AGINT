@@ -126,8 +126,8 @@ test('daily 全缺席也只多加同行文本，不增行且仍 ≤2KB', () => {
   assert.match(r.text, /未采集：self-model\/curriculum\/loop/);
 });
 
-test('⛔ 硬判据：FORMULA_VERSION=r4 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动', () => {
-  assert.equal(FORMULA_VERSION, 'r4');
+test('⛔ 硬判据：FORMULA_VERSION=r5 / scaleHash=f4f5c879 / SCALE_SPEC 逐值未动', () => {
+  assert.equal(FORMULA_VERSION, 'r5');
   assert.equal(scaleHash, 'f4f5c879', '判尺指纹必须逐字节不变（改了历史分数就不可比）');
   // 对拍整个判尺规格（scaleHash 的输入），比逐个猜常量名更严谨：
   // 任何一个阈值/权重/效应量被改动，都会在这里变红。
