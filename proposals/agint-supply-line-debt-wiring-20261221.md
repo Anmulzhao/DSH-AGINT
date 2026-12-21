@@ -39,7 +39,7 @@
 
 ### 1.2 运维债现状
 
-`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（js-yaml 连带 2 条，`db1c564`）、簇②（判尺 r4→r5 滞后 2 条，`3520b45`）、簇③（rules 夹具撞自保护 4 条，`97c0698`）已清零，余 10 条 fix。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
+`test/known-red.json` 立项时 18 条 `fix` 按根因分 6 簇（明细 §4）。**进度**：簇①（`db1c564`）、簇②（`3520b45`）、簇③（`97c0698`）、簇④（`c487d50`）已清零，余 9 条 fix（簇⑤ 5、簇⑥ 3、#7 待拍板 1）。立项时现状：`check-zero-deps.mjs` 有 1 条 violation —— `bin/check-preset-registry.mjs` `import js-yaml`，未进 `docs/zero-deps-allowlist.json`（白名单只有宿主提供的 `yaml`）。
 
 ### 1.3 差集门禁现状
 
@@ -125,8 +125,8 @@
 |---|---|---|
 | 18 | `plugins/agint-trajectory/test/event-contract.test.mjs` | 本地 `TOPIC_RE` 与 event-bus `TopicSchema` 规则不一致 |
 
-- [ ] **T2.4**：对齐两处规则；对齐后补负例防再漂。
-- 验收：转绿；`docs/event-topics.json` 一致性门禁绿。
+- [x] **T2.4（已落地 c487d50）**：本地 TOPIC_RE 对齐 bus TopicSchema / yaml `topic.pattern`（首段 `[a-z0-9-]*`，2026-09-23 放宽口径）。契约比对用例抽取锚点同步修正，并补形状正负例（首段连字符合法、大写/下划线/无分段/空段/超限/数字开头仍非法）防再漂。
+- [x] 验收：转绿；`verify-event-topics` 一致性门禁绿。
 
 ### 簇 ⑤ spec / protocol 门禁判据分叉（5 条）
 
@@ -197,7 +197,7 @@
 | EP-2 ① | db1c564 | check-zero-deps 两条实机断言转绿（套件 17 全过）；registry 最小夹具冒烟：漏写 `disabled:false` 判红 exit 1、全启用 exit 0 | 无遗留。`check-patch-yaml` / `check-llm-selection-parity` 仍用 js-yaml 系刻意复现上游解析口径，保留不迁（非本簇范围） | 2026-12-21 |
 | EP-2 ② | 3520b45 | capability-vector 13 过 / scoring 37 过（合计 50） | 无遗留；scaleHash f4f5c879 为当前真实值（参数未改），SCALE_SPEC 断言保留 | 2026-12-21 |
 | EP-2 ③ | 97c0698 | bus-publish 8 过 / conformance 9 过 | 无遗留；引擎自保护语义未动，conformance deny 命中（deny 非空）断言保留。domain-version-compat 缺宿主包 dsh-storage-json，属既有 env 红，不在本簇 | 2026-12-21 |
-| EP-2 ④ |  |  |  |  |
+| EP-2 ④ | c487d50 | event-contract 7 过；trajectory 全套 82 过；verify-event-topics 门禁 exit 0 / 9 测试过 | 无遗留；subscribers 两条旧口径用例随新形状一并更新 | 2026-12-21 |
 | EP-2 ⑤ |  |  |  |  |
 | EP-2 ⑥ |  |  |  |  |
 | EP-3 |  |  |  |  |
