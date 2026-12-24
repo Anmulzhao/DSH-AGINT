@@ -4,6 +4,26 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 ## 当前
 
+> **dsh 0.3.0-rc.5 适配（2026-12-24，未发版，当前版本仍 v0.34.4）**：
+> ① 升级通道：`latest=0.3.0-rc.4`（已装）、`next=0.3.0-rc.5`（本次升）、`alpha=0.4.0-alpha.1`（忽略）。
+> ② 差异（rc.4⇒rc.5）：388→388 包零增删；377 个版本号变化（dsh 全族），11 个非 dsh 包不变
+> （cordis 4.2.1 / zod 4.6.6 / cosmokit 1.10.1）；实质代码改动仅 38 文件 / 10 包：
+> `dsh-tool-pwsh`（description 执行期可选）、`dsh-client-ui-tool`、`dsh-cua-windows`、
+> `dsh-client-ui-{connectors,settings-account,settings-general,sidebar}`、`dsh-client-modules`、
+> `dsh-timeline`、`dsh-exec-host`。AGINT 依赖面 `dsh-tools` / `dsh-storage-domain`、
+> `dsh-web-app`（shipped presets）、`dsh-official-bundles` 除 `package.json` 外逐字相同。
+> 能力面：`dsh-cordis-host-runner/lib/types/api-catalog.js` 逐字相同 ⇒ 服务/事件/类型无变化。
+> ③ 处置：`tools/patch-dsh-inspector.mjs` 重打补丁（上游 rc.5 inspector 与 rc.4 逐字相同，未修）；
+> 本机 `profiles/web/compatibility.json` 为 `dsh-workbuddy-connect@0.7.9` /
+> `@deepseek-ai/dsh-subagent-codex@0.2.3-alpha.4` 补 rc.5 精确豁免（`skipping` = 0）；
+> 真源 `main` 快进 `origin/main` 至 v0.34.4（`41e4673`）并 `redeploy --no-restart` 同步部署位。
+> ④ 实测：`check-dsh-compat` exit 0（CRITICAL 0）；`dsh-surface` **EXIT 2（CLI 安装无 asar，没查）**；
+> `check-wiring` PASS；`check-preset-parity` CRITICAL 0；`check-preset-resolve --profile web` exit 0；
+> `plugin-check --all` exit 0；重启后 PID 680275→1643006，数据面 200 / `ok=true` /
+> `panelVersion` 0.13.3→0.14.0 / `cron.count` 34→35（+`dsh-surface-watch`）/ `deadletter` 0 /
+> `scan.errors=[]` / `provided` 102；启动日志 fatal / skipping / disabling / did not activate 全 0。
+> 详见 `docs/dsh-0.3.0-rc.5-承接-20261224.md`。
+
 > **v0.34.4 发版（2026-12-21）**：收口 v0.34.3 的三条未闭环，补齐宿主换版本的自动感知。
 >
 > **① 运行实例已换码**：2026-12-21 18:00（CST）重启 desktop，加载 v0.34.3 → v0.34.4 代码。
@@ -237,7 +257,7 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 | AGINT | dsh minimum | dsh tested | notes |
 |-------|-------------|------------|-------|
-| v0.34.4 | 0.1.7-rc.1 | 0.3.0-rc.4（沿用 v0.34.3 内核对齐结论，本版不改内核） | **发版 v0.34.4**（2026-12-21）：收口 v0.34.3 三条未闭环。① **运行实例已换码**：12-21 18:00（CST）重启 desktop，三步复核通过（清单含 `@agint/host` / 软链指向 `.agint-bundle` / 启动后 21 秒插件写库）。② **`dsh-surface-watch` 进 cron**（daily 07:15，`97a4842`）：退出码语义沿用脚本（0 一致 / 1 漂移即抛 / 2 无宿主 skipped / 3 换版本返回 `needsTakeover` 不抛）；排期在周一 07:00 curator 与 07:30 evolve-review 之间，两侧各 15min。③ **EP-2 遗留两条 `fix` 清零**（`d6ceb4b`）：`attribute-eval-fails` 只读快照摘掉 `.tmp-test*` 一族；两份场景 `expectedIds` 与 `defaultJobs` 全等同步（26 → 33）；`dream-gate-thresholds` 由 driver 透传 `admission` / `maxGated`（准入口径 2026-11-07 起默认 `shape`，单元钉的是 `repetition`）；`inventory.json` 全量重算 136 单元 / PASS 131 / FAIL 5。④ **外部 preset**：`agint-blockchain` / `agint-ops` 按各自仓 HEAD 补装进 `.agent-presets/`（两仓 12-08 已自删死行）；`agint-investor` 缺源。**实测**：全仓 402 文件 / 4538 用例 / 通过 4529 / 失败 3（均 `known-red` 已定归属，新增红 0）；`known-red` 5 → 3；`check-wiring` PASS；`check-patch-yaml` 8/8；`check-dsh-compat` / `check-preset-parity --target=shipped` / `check-roots` EXIT 0；`dsh-surface` EXIT 0（宿主 0.3.0-rc.4，基线与宿主一致）；`check-preset-resolve` 3/4。**npm**：CI 首轮 `publish` 成功，但校验窗口 5 分钟过紧误判红；`latest` = 0.34.4 于 08:06 UTC 可见（晚约 8 分钟），窗口已放宽到 20 分钟（`6ad8d8e`）。**未闭环**：`agint-investor` 缺源仓；`input-gateway-watchdog` 只落计数、`perChannel` 为空。 |
+| v0.34.4 | 0.1.7-rc.1 | 0.3.0-rc.5（2026-12-24 本机真机实测），0.3.0-rc.4（沿用 v0.34.3 内核对齐结论，本版不改内核） | **发版 v0.34.4**（2026-12-21）：收口 v0.34.3 三条未闭环。① **运行实例已换码**：12-21 18:00（CST）重启 desktop，三步复核通过（清单含 `@agint/host` / 软链指向 `.agint-bundle` / 启动后 21 秒插件写库）。② **`dsh-surface-watch` 进 cron**（daily 07:15，`97a4842`）：退出码语义沿用脚本（0 一致 / 1 漂移即抛 / 2 无宿主 skipped / 3 换版本返回 `needsTakeover` 不抛）；排期在周一 07:00 curator 与 07:30 evolve-review 之间，两侧各 15min。③ **EP-2 遗留两条 `fix` 清零**（`d6ceb4b`）：`attribute-eval-fails` 只读快照摘掉 `.tmp-test*` 一族；两份场景 `expectedIds` 与 `defaultJobs` 全等同步（26 → 33）；`dream-gate-thresholds` 由 driver 透传 `admission` / `maxGated`（准入口径 2026-11-07 起默认 `shape`，单元钉的是 `repetition`）；`inventory.json` 全量重算 136 单元 / PASS 131 / FAIL 5。④ **外部 preset**：`agint-blockchain` / `agint-ops` 按各自仓 HEAD 补装进 `.agent-presets/`（两仓 12-08 已自删死行）；`agint-investor` 缺源。**实测**：全仓 402 文件 / 4538 用例 / 通过 4529 / 失败 3（均 `known-red` 已定归属，新增红 0）；`known-red` 5 → 3；`check-wiring` PASS；`check-patch-yaml` 8/8；`check-dsh-compat` / `check-preset-parity --target=shipped` / `check-roots` EXIT 0；`dsh-surface` EXIT 0（宿主 0.3.0-rc.4，基线与宿主一致）；`check-preset-resolve` 3/4。**npm**：CI 首轮 `publish` 成功，但校验窗口 5 分钟过紧误判红；`latest` = 0.34.4 于 08:06 UTC 可见（晚约 8 分钟），窗口已放宽到 20 分钟（`6ad8d8e`）。**未闭环**：`agint-investor` 缺源仓；`input-gateway-watchdog` 只落计数、`perChannel` 为空。 |
 | v0.34.3 | 0.1.7-rc.1 | 0.3.0-rc.4（2026-12-19 本机真机实测） | **v0.34.3**（2026-12-19）：适配 dsh 0.3.0-rc.4，插件代码零改动。① 解析根内核 `kernel-0.3.0` 的 `@deepseek-ai/dsh` 由 `0.3.0-rc.3` 改 `0.3.0-rc.4`，`npm install` 对齐 394 个包（树内 388 个 `@deepseek-ai/*` / cordis 4.2.1 / zod 4.6.6）；修掉 `check-dsh-compat` 的 critical `runtime-copy-drift`。② 能力面基线重录：服务 +`appCastOverlays`、类型 +5、事件 0 变化、包 0 增删。③ 真实 import 面仅 `dsh-tools` / `dsh-storage-domain` 三符号，rc.4 导出未减 ⇒ 插件零改动。④ 顺带补 `agint-family-panel` package.json 0.13.3→0.14.0（并发会话 7a3ef9b 漏改，致 verify-manifests 两条转红）。**实测**：compat critical 0、dsh-surface EXIT 0、patch-yaml 8/8、roots 全过、parity EXIT 0、check-wiring PASS。**未闭环**：宿主进程未重启；`dsh-surface` 未进 cron。 |
 | v0.34.2 | 0.1.7-rc.1 | 0.3.0-rc.3（2026-12-16 本机真机实测） | **发版 v0.34.2**（2026-12-16）：部署健壮性加固。① quality 子插件 8 处 zod 相对借位改裸 `from 'zod'`，4 个嵌套插件 peer zod 范围对齐 `^3.0.0 || ^4.0.0`；② `agint-zod-bootstrap.sh` 移除 sibling 位与镜像位 zod 副本铺位，只保留 bundle 依赖根作为裸引解析入口，install.sh 两段顺序注释同步更新。校验：62/62 单测 PASS、check-wiring PASS、8 个改动入口 import 冒烟全通。 |
 | v0.34.1 | 0.1.7-rc.1 | 0.3.0-rc.1（沿用 0.34.0 的内核验证结论，本版不改插件行为） | **发版 v0.34.1**（2026-12-15）：npm 发布链路收口。① 新增 `agint init` / `agint verify` 两条 CLI（`bin/lib/agint-init.mjs`）：`init` 调包内 `install/install.sh` 并做注册断言，`verify` 只断言不改文件。`package.json` 加 `bin` / `dependencies.zod` / 两条 optional `peerDependencies`；`files` 补 `profile-patches/` 与 `bin/validate-env-config.mjs`（install.sh 第 192 行硬读），排除 `*.bak-*`（实测 58 个备份文件会整棵进包）。② 三个装不上的阻断点已修：`engines.node` 从 `^24.22.3 || >=26.13.1` 改 `>=22.0.0`（原值漏掉 Node 25 整条线）；`agint-zod-bootstrap.sh` 的 `find_local_zod` 增加包根向上查找与 `AGINT_ZOD_SRC`（`npm i` 把 zod 提升到安装根，包内 `node_modules` 为空）；`install.sh` 的 5 处 `mklink /J` 收敛成 `make_dir_link()`（cmd → PowerShell Junction → `ln` 三级兜底）并补 `ln -s` 后 `[ -e ]` 真结果判定（Git Bash 无特权时 `ln -s` 整目录复制且退出码 0）。③ 新增 `.github/workflows/publish.yml`：GitHub Release 一发布自动发 npm —— 校验 tag 与 `package.json` 一致 → `npm whoami` 验凭据 → 版本已在 npm 则跳过 → 跑 `check-publish-safety` → `npm publish --access public --tag latest`；`publish-safety.yml` 的 node 20 抬到 22。**实测**：`npm pack` 4832 文件 / 3.88 MB；干净目录 `npm i @agint/host` 装到 0.34.0；`agint init` 沙箱 EXIT 0；`agint verify --profile=desktop` 六项全绿；CI dispatch 两次全绿（`npm user: anmul`）。 |
