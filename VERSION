@@ -22,6 +22,16 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 > `verify-manifests` / `dsh-surface` 全过；全仓 402 文件 / 4536 用例 / 通过 4527 /
 > 失败 3（均 `known-red` 已定归属，新增红 0）；`check-preset-resolve` 3/4（存量 3 个外部 preset 缺文件）。
 > 宿主进程未重启（常驻只能老板双击），不宣称运行实例已加载新代码。
+> ⑥ **复核补漏（22:07 实测）**：21:25 起的宿主进程已是 `0.4.0-rc.1`（`workspace.json` 21:27 被写成
+> domain v3、`cache/session-search` 21:55 写入 = 实证），但加载的是 21:36 前旧 AGINT 代码：
+> `agint-cron` 旧 `inject=['timer']` 挂不上，`diagnosis-watchdog`（`*/30`）21:30 / 22:00 两次 due
+> 无写入（`lastRunAt` 停 21:10 CST）⇒ 需双击重启恢复。`kernel-0.3.0` 回滚已不可用：`workspace.json`
+> 是 v3，0.3.0-rc.4 的 workspace 域是 v2，会 version-mismatch 拒读。同步补齐：部署位 4 份 manifest
+> 改 `std:timer`；`agint-zgs` preset 删 `isolate.workflowEngine`、补 `progress-updates`；两份技能文档
+> 去掉已删 workflow 示例；10 份 manifest 的 `inject` 台账对齐（新增门禁 `check-inject-declarations`，
+> 禁裸 `timer`）；删 `agint-metrics` 零调用 `attachSnapshotPublisher`。
+> ⑦ **行为面（非 API breaking）**：0.4.0 把 `compaction-basic` 默认阈值从 0.8 / 65536 改为
+> 0.9 / 32768；AGINT preset 未设阈值 ⇒ 吃新默认（压缩更晚）。要旧节奏须在 preset 显式配置。
 
 > **dsh 0.3.0-rc.5 适配（2026-12-24，未发版，当前版本仍 v0.34.4）**：
 > ① 升级通道：`latest=0.3.0-rc.4`（已装）、`next=0.3.0-rc.5`（本次升）、`alpha=0.4.0-alpha.1`（忽略）。
