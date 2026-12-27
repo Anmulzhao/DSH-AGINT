@@ -13,11 +13,11 @@
   "spec": {
     "cordis": {
       "inject": [
-        "storageDomain"
+        "storageDomain",
+        "agint.compressGuard"
       ],
       "optionalInject": [
-        "agint.eventBus",
-        "agint.compressGuard"
+        "agint.eventBus"
       ],
       "provides": [
         "agint.inputGateway"

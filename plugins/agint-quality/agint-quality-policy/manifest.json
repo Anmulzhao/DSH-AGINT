@@ -13,7 +13,7 @@
   "spec": {
     "cordis": {
       "inject": [
-        "storageDomain"
+        "agint.evolution"
       ],
       "provides": [
         "agint.qualityPolicy"
@@ -29,7 +29,6 @@
       "events": [],
       "tools": [],
       "optionalInject": [
-        "agint.evolution",
         "agint.eventBus.subscribe",
         "agint.eventBus.publish"
       ]

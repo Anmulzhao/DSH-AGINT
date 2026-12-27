@@ -13,7 +13,8 @@
   "spec": {
     "cordis": {
       "inject": [
-        "storageDomain"
+        "storageDomain",
+        "agint.eventBus.subscribe"
       ],
       "provides": [
         "agint.memory"

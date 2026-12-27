@@ -12,7 +12,10 @@
   },
   "spec": {
     "cordis": {
-      "inject": ["storageDomain"],
+      "inject": [
+        "storageDomain",
+        "agint.eventBus.subscribe"
+      ],
       "optionalInject": [
         "agint.evolution",
         "agint.diagnosis",

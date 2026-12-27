@@ -13,8 +13,7 @@
   "spec": {
     "cordis": {
       "inject": [
-        "storageDomain",
-        "tools"
+        "storageDomain"
       ],
       "provides": [
         "agint.rules"

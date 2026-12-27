@@ -17,10 +17,8 @@
       "inject": [
         "storageDomain",
         "agint.evolution",
-        "agint.diagnosis",
         "agint.metrics",
-        "agint.toolStats",
-        "agint.eventBus"
+        "agint.toolStats"
       ],
       "optionalInject": [],
       "provides": [

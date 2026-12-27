@@ -12,10 +12,7 @@
   },
   "spec": {
     "cordis": {
-      "inject": [
-        "agint.memory",
-        "agint.metrics"
-      ],
+      "inject": [],
       "provides": [
         "agint.dream"
       ],

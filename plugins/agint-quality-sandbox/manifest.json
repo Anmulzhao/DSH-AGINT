@@ -13,11 +13,11 @@
   },
 
   "cordis": {
-    "inject": ["sandbox"],
+    "inject": ["sandbox", "agint.evolution"],
     "provides": ["agint.qualitySandbox"],
     "events": [],
     "tools": [],
-    "optionalInject": ["agint.evolution", "agint.eventBus"]
+    "optionalInject": ["agint.eventBus"]
   },
 
   "servicesOptional": {

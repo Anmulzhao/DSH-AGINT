@@ -408,13 +408,22 @@ test('渲染：每条 unitId 都要有独立小节', async () => {
 
 test('只读纪律：归因过程不改任何文件', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { readdirSync, statSync } = await import('node:fs');
+  const { readdirSync, statSync, readFileSync: readRoot } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
   // 全仓并行跑时别的用例会在根目录建/删 `.tmp-test*` 夹具，根目录 mtime 随之抖动，
   // 与本次归因无关。只摘掉这一族，其余条目照旧全量比对 —— 归因脚本真写了报告会立刻红。
+  // 2026-12-27：快照从 mtime 改成「文件名 + 大小 + 内容哈希」。check-dsh-compat.test 会
+  //   临时改一次真实 VERSION 再原样还原（内容不变、mtime 变），mtime 快照在并行下假红。
   const NOISE = /^\.tmp-test/;
   const snapshot = () => readdirSync(REPO_ROOT)
     .filter((f) => !NOISE.test(f))
-    .map((f) => `${f}:${statSync(join(REPO_ROOT, f)).mtimeMs}`).sort().join('|');
+    .map((f) => {
+      const p = join(REPO_ROOT, f);
+      const st = statSync(p);
+      if (st.isDirectory()) return `${f}:dir`;
+      const h = createHash('sha1').update(readRoot(p)).digest('hex').slice(0, 12);
+      return `${f}:${st.size}:${h}`;
+    }).sort().join('|');
   const before = snapshot();
   execFileSync(process.execPath, [join(HERE, 'attribute-eval-fails.mjs')], { cwd: REPO_ROOT });
   assert.equal(snapshot(), before, '⛔ 只读脚本不许在仓库根写/改任何东西');
