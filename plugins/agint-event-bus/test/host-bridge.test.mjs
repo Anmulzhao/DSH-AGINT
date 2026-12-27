@@ -52,11 +52,10 @@ function makePublisher(behavior = 'resolve') {
 
 const tick = () => new Promise((r) => setTimeout(r, 10));
 
-test('挂载两个宿主事件监听（domain/changed + workflow/end）', () => {
+test('挂载宿主事件监听（domain/changed）', () => {
   const ctx = makeCtx();
   attachHostBridge(ctx, { publish: makePublisher() });
   assert.ok(ctx.has('domain/changed'), '必须订阅 domain/changed');
-  assert.ok(ctx.has('workflow/end'), '必须订阅 workflow/end');
 });
 
 test('H3 白名单：非白名单域一个事件都不发', () => {
@@ -116,24 +115,6 @@ test('白名单域：topic / source / payload 形状正确，且 H4 不带 value
     false,
     'H4：payload 不得夹带 value（整行数据进 events 表会把单条记录撑爆）',
   );
-});
-
-test('workflow/end：payload 带 stopReason，error 截断到 200', async () => {
-  const ctx = makeCtx();
-  const pub = makePublisher();
-  attachHostBridge(ctx, { publish: pub });
-  ctx.emit('workflow/end',
-    { id: 'wf-1', meta: { name: 'upgrade-check', description: 'd' } },
-    { stopReason: 'error', error: 'E'.repeat(1000), agentsStarted: 3 },
-  );
-  await tick();
-  assert.equal(pub.calls.length, 1);
-  const p = pub.calls[0].payload;
-  assert.equal(p.workflowId, 'wf-1');
-  assert.equal(p.name, 'upgrade-check');
-  assert.equal(p.stopReason, 'error');
-  assert.equal(p.agentsStarted, 3);
-  assert.equal(p.error.length, 200, '错误串必须截断，否则长栈会撑大 events 表');
 });
 
 test('H2 红线：publish 同步抛错不得冒泡到宿主（域写入不能被桥接带崩）', () => {
@@ -196,7 +177,7 @@ test('dispose 后不再发布（监听被摘掉）', () => {
   const detach = attachHostBridge(ctx, { publish: pub });
   detach();
   assert.equal(ctx.has('domain/changed'), false, 'dispose 必须摘掉域监听');
-  assert.equal(ctx.has('workflow/end'), false, 'dispose 必须摘掉工作流监听');
+  assert.equal(ctx.has('subagent/start'), false, 'dispose 必须摘掉子代理监听');
 });
 
 test('ctx 缺 on 能力时安全返回空 dispose（不抛）', () => {
@@ -233,37 +214,22 @@ test('常量与源码字面量必须一致（门禁扫的是字面量，漂移 =
   }
 });
 
-// 2026-11-03 扩容：workflow/phase · subagent/* · skills/change · goal/*
+// 2026-11-03 扩容：subagent/* · skills/change · goal/*（workflow/* 于 2026-12-27 随 dsh 0.4.0 清理）
 // 这组用例守的是同一批纪律（H1/H2/H4），外加两条本批特有的：
 //   · skills/change **无参数** —— 不许编造 skillName；
 //   · subagent/end 的 lastAssistantMessage 是长文本 —— 只许记长度，不许进 payload。
 
-test('扩容后挂载 8 个宿主事件监听（原有 2 + 新增 6）', () => {
+test('扩容后挂载 6 个宿主事件监听（原有 1 + 新增 5）', () => {
   const ctx = makeCtx();
   attachHostBridge(ctx, { publish: makePublisher() });
   for (const evt of [
-    'domain/changed', 'workflow/end',                      // 原有
-    'workflow/phase',                                      // W4
+    'domain/changed',                                      // 原有
     'subagent/start', 'subagent/end',                      // W1
     'skills/change',                                       // W2
     'goal/changed', 'goal/activation-changed',             // W3
   ]) {
     assert.ok(ctx.has(evt), `必须订阅 ${evt}`);
   }
-});
-
-test('W4 workflow/phase：payload 带 workflowId / name / phase，phase 截断到 100', async () => {
-  const ctx = makeCtx();
-  const pub = makePublisher();
-  attachHostBridge(ctx, { publish: pub });
-  ctx.emit('workflow/phase', { id: 'wf-2', meta: { name: 'nightly' } }, 'P'.repeat(500));
-  await tick();
-  assert.equal(pub.calls.length, 1);
-  const p = pub.calls[0].payload;
-  assert.equal(pub.calls[0].topic, HOST_TOPICS.WORKFLOW_PHASE);
-  assert.equal(p.workflowId, 'wf-2');
-  assert.equal(p.name, 'nightly');
-  assert.equal(p.phase.length, 100, '相位标题必须截断，否则长说明会撑大 events 表');
 });
 
 test('W1 subagent/start：identity 四字段齐全（runId/provider/childId/local）', async () => {
@@ -355,11 +321,10 @@ test('W3 goal/activation-changed：sessionId 与 goal 字段缺失时不抛（�
   assert.equal(p.revision, null, '缺失要记 null 而不是 NaN/undefined，面板才判得出「没带」');
 });
 
-test('H2 红线扩面：六条新监听全部不得把异常抛回宿主', async () => {
+test('H2 红线扩面：五条新监听全部不得把异常抛回宿主', async () => {
   const ctx = makeCtx();
   attachHostBridge(ctx, { publish: makePublisher('throw'), metrics: () => {} });
   const cases = [
-    ['workflow/phase', { id: 'w', meta: {} }, 'phase'],
     ['subagent/start', { runId: 'r', provider: 'p', id: 'c' }, {}],
     ['subagent/end', { runId: 'r', provider: 'p', id: 'c' }, {}],
     ['skills/change'],
@@ -389,7 +354,6 @@ test('H1 不阻塞扩面：新事件 emit 也必须同步返回', () => {
   const ctx = makeCtx();
   attachHostBridge(ctx, { publish: () => new Promise(() => {}) }); // 永不 resolve
   for (const [evt, ...args] of [
-    ['workflow/phase', { id: 'w', meta: {} }, 'p'],
     ['subagent/start', { runId: 'r', provider: 'p', id: 'c' }, {}],
     ['skills/change'],
     ['goal/changed', { change: {} }],

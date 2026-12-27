@@ -64,8 +64,6 @@ test('订阅覆盖全部主题，且每条都有独立 metric key', () => {
       // 2026-11-11：宿主 subagent 边界事件（生产已有 40/35 条却零订阅方）
       'input.signal.host.subagent-end',
       'input.signal.host.subagent-start',
-      'input.signal.host.workflow-end',
-      'input.signal.host.workflow-phase',
       'quality.contract.violated',
       'rules.changed',
       // 2026-12-16：存储回收运行（storage-prune-weekly 发布）
@@ -105,12 +103,11 @@ test('门禁可见性（源码级）：topics 必须是**字面量数组**，换
   }
 });
 
-test('新补的三条宿主主题各自落一条计数，key 不串、payload 事实不丢', async () => {
+test('新补的两条宿主主题各自落一条计数，key 不串、payload 事实不丢', async () => {
   const tableFn = makeTableFn();
   const cases = [
     ['input.signal.host.subagent-start', 'host.subagentStartCount'],
     ['input.signal.host.subagent-end', 'host.subagentEndCount'],
-    ['input.signal.host.workflow-phase', 'host.workflowPhaseCount'],
   ];
   for (const [topic] of cases) {
     await recordEventCounter({
@@ -124,7 +121,7 @@ test('新补的三条宿主主题各自落一条计数，key 不串、payload �
     });
   }
   const rows = tableFn.tbl.entries();
-  assert.equal(rows.length, 3, '三条主题应各落一条');
+  assert.equal(rows.length, 2, '两条主题应各落一条');
   assert.deepEqual(rows.map((r) => r.key).sort(), cases.map(([, k]) => k).sort());
   for (const r of rows) {
     assert.equal(r.value, 1, '计数器必须是增量 1');

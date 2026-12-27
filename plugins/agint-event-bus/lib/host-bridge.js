@@ -9,8 +9,10 @@
  *   1. `domain/changed` —— 24 个 storage 域里任何一个被写，宿主都在**持久化确认之后**
  *      发一条（"emitted once per write strictly after the backend acknowledged durability"）。
  *      而 AGINT 的派生状态（面板、self-model 快照）只能靠全量重扫或 cron 兜。
- *   2. `workflow/end` —— preset 已经挂了 dsh-tool-workflow / dsh-workflow-ptc，
- *      但工作流跑过什么，总线上一片空白 ⇒ trajectory / 进化记忆无法留档。
+ *   2. `workflow/end` / `workflow/phase` —— 2026-11-02 接入。dsh 0.4.0 移除整个
+ *      workflow 系统与 8 个 workflow/ralph 包，两个事件已无发射方 ⇒ 2026-12-27
+ *      删掉这两条死订阅（生产计数恒 0）。当前桥接只接 domain/changed 与
+ *      subagent / skills / goal 四组仍由宿主派发的事件。
  *
  * 设计约束（先立规矩，再写代码）
  * ----------------------------
@@ -57,12 +59,10 @@ export const DOMAIN_WHITELIST = Object.freeze([
 /** 桥接产出的 topic。命名沿用 `input.signal.<频道>.<类型>`，与 C2/C3/C4/C5 同构。 */
 export const HOST_TOPICS = Object.freeze({
   DOMAIN_CHANGED: 'input.signal.host.domain-changed',
-  WORKFLOW_END: 'input.signal.host.workflow-end',
-  // 2026-11-03 扩容（W1 / W4）
-  // 这四条补的是 2026-11-01 盘点里「接的位置太窄」的另一半：
+  // 2026-11-03 扩容（W1 / W2 / W3）
+  // 补的是 2026-11-01 盘点里「接的位置太窄」的另一半：
   // 原来 6 个订阅点里 4 个是工具流水线、2 个是会话，**多 Agent 行为 / 技能变更 /
-  // 目标变更 / 工作流过程**这四类一条都没接。
-  WORKFLOW_PHASE: 'input.signal.host.workflow-phase',
+  // 目标变更**这三类一条都没接。
   SUBAGENT_START: 'input.signal.host.subagent-start',
   SUBAGENT_END: 'input.signal.host.subagent-end',
   SKILLS_CHANGE: 'input.signal.host.skills-change',
@@ -153,59 +153,7 @@ export function attachHostBridge(ctx, { publish, metrics } = {}) {
     }
   }));
 
-  // 2. workflow/end：一次工作流运行结束（任何 stopReason）
-  // 签名：'workflow/end'(info: WorkflowRunInfo, result: WorkflowResultInfo)
-  disposers.push(ctx.on('workflow/end', (info, result) => {
-    try {
-      inc('eventBus.hostWorkflowEnd');
-      publishDetached({
-        topic: 'input.signal.host.workflow-end', // 字面量：门禁要扫得到（见上方注释）
-        source: 'agint-event-bus',
-        payload: {
-          hostEvent: 'workflow/end',
-          workflowId: String(info?.id ?? ''),
-          name: String(info?.meta?.name ?? ''),
-          stopReason: String(result?.stopReason ?? ''),
-          // 错误串截断：总线 payload 进 events 表，长栈会把单条记录撑大
-          error: result?.error ? String(result.error).slice(0, 200) : null,
-          agentsStarted: Number(result?.agentsStarted ?? 0),
-        },
-      });
-    } catch {
-      inc('eventBus.hostBridgeThrow');
-    }
-  }));
-
-  // 3. workflow/phase：一次工作流运行中的相位推进
-  // 签名：'workflow/phase'(info: WorkflowRunInfo, title: string)
-  // 为什么补（W4）：只接 `workflow/end` 拿得到「跑完了」，拿不到「卡在哪一相」。
-  // trajectory 要的是过程，不是结局 —— 没有相位序列，一次失败的工作流在
-  // 训练数据里只剩一行 stopReason:'error'，等于把最有信息量的部分扔了。
-  //
-  // ⚠️ H3 例外说明：这条**不设白名单也不节流**，因为 phase 的条数由工作流脚本
-  //    自己决定（一个脚本通常 3~8 相），不是宿主写的频率。如果哪天有人写出
-  //    200 相的脚本，会在这里看见（`eventBus.hostWorkflowPhase` 计数飙升），
-  //    到时候再谈限额 —— 但**不要**预先节流，相位丢失比相位过多更难查。
-  disposers.push(ctx.on('workflow/phase', (info, title) => {
-    try {
-      inc('eventBus.hostWorkflowPhase');
-      publishDetached({
-        topic: 'input.signal.host.workflow-phase', // 字面量：门禁要扫得到
-        source: 'agint-event-bus',
-        payload: {
-          hostEvent: 'workflow/phase',
-          workflowId: String(info?.id ?? ''),
-          name: String(info?.meta?.name ?? ''),
-          // 相位标题截断到 100：它是人写的自由文本，可能带长说明
-          phase: String(title ?? '').slice(0, 100),
-        },
-      });
-    } catch {
-      inc('eventBus.hostBridgeThrow');
-    }
-  }));
-
-  // 4. subagent/start + subagent/end：子代理生命周期（W1）
+  // 2. subagent/start + subagent/end：子代理生命周期（W1）
   // 签名（实测 dsh-subagent/lib/index.js:197 / :200）：
   //   'subagent/start'(identity: SubagentIdentity, parent: Agent)
   //   'subagent/end'(  { ...identity, stopReason, lastAssistantMessage? }, parent: Agent)

@@ -30,8 +30,6 @@
       "events": [
         "tools/post-execute",
         "domain/changed",
-        "workflow/end",
-        "workflow/phase",
         "subagent/start",
         "subagent/end",
         "skills/change",

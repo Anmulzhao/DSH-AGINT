@@ -49,16 +49,15 @@
  * 它恒空只能由「零订阅方」推断，不能写成存储实读。可测的证据是上面那组计数对照。
  *
  * 为什么落 metrics 而不是新建业务插件：
- *   ① metrics 是全系统既定的统一遥测出口，domain-changed / workflow-end 已是同形态；
+ *   ① metrics 是全系统既定的统一遥测出口，domain-changed 已是同形态；
  *   ② 「多 Agent 跑了多少、成没成、用哪个 provider」在 AGINT 侧此前**零指标** ——
  *      进化闭环能看见自己发了什么事件，却看不见宿主真的派了多少子代理
  *      （host-bridge 头注释原话：这是「哪些子代理值得派」的唯一依据）；
  *   ③ 事件 payload 里已带 provider / stopReason / messageLength，meta 原样落库，
  *      后续要按 provider 或终态聚合，直接查这一张表，不用另建采集通道。
  *
- * 第三条 workflow-phase：同族潜在缺口（发布方 1 / 订阅方 0 / 生产 0）——
- *   门禁此刻只报 NOT_YET_FIRED（软），但第一次有工作流跑起来就会翻成 NO_SUBSCRIBER。
- *   一并接上，避免同一诉求分两次改、两次重启。
+ * 2026-12-27：dsh 0.4.0 移除 workflow 系统，workflow-end / workflow-phase 两条
+ * 死订阅与其计数键一并清理（生产计数恒 0）。
  */
 
 const COUNTER_METRIC_KEYS = {
@@ -75,16 +74,12 @@ const COUNTER_METRIC_KEYS = {
   // summary 的 winner/pValue/effectSize 随 meta 落库，实验结论证据不丢。
   'abtest.observe': 'abtest.observeCount',
   // 生产者是 agint-event-bus/lib/host-bridge.js。接它们不是为了凑门禁绿，
-  // 是因为「宿主的域被写了」与「工作流跑完了」在 AGINT 侧此前**零指标**：
+  // 是因为「宿主的域被写了」在 AGINT 侧此前**零指标**：
   // 进化闭环能看见自己发了什么事件，却看不见自己**被写了什么**。
   'input.signal.host.domain-changed': 'host.domainChangedCount',
-  'input.signal.host.workflow-end': 'host.workflowEndCount',
   // 生产已有 40 条 start / 35 条 end 且零订阅方（check-wiring 判 NO_SUBSCRIBER）。
   'input.signal.host.subagent-start': 'host.subagentStartCount',
   'input.signal.host.subagent-end': 'host.subagentEndCount',
-  // 同族潜在缺口：发布方 1 / 订阅方 0 / 生产 0，此刻软报 NOT_YET_FIRED，
-  // 第一次有工作流跑起来就会翻成 NO_SUBSCRIBER ⇒ 一并接。
-  'input.signal.host.workflow-phase': 'host.workflowPhaseCount',
   // ── 2026-12-16：存储回收运行（storage-prune-weekly 发布）──
   // 回收是无人值守的删除动作，运行次数必须在遥测面上有锚点；每域删了多少由
   // job 自己写 storage.prune.removed.*（gauge 语义），这条只记「跑了几次」。
@@ -100,10 +95,8 @@ const COUNTER_METRIC_LABELS = {
   'curator.run-failed': 'curator run failed count (jobId / triggerTopic / error in meta)',
   'abtest.observe': 'A/B observe orchestration event count (skip / abort / summary; verdict evidence in meta)',
   'input.signal.host.domain-changed': 'host storage-domain write count (whitelisted domains only)',
-  'input.signal.host.workflow-end': 'workflow run settled count (any stop reason)',
   'input.signal.host.subagent-start': 'host subagent start count (child agent spawned)',
   'input.signal.host.subagent-end': 'host subagent end count (child agent settled, stopReason in meta)',
-  'input.signal.host.workflow-phase': 'workflow phase advance count (one per phase)',
   'storage.prune.ran': 'storage prune run count (dry-run / apply, per-domain removed in meta)',
 };
 
@@ -121,7 +114,7 @@ const SUBSCRIBED_TOPICS = Object.keys(COUNTER_METRIC_KEYS);
  */
 const SUBSCRIPTION = {
   subscriber: 'agint-metrics',
-  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'curator.run-failed', 'input.signal.host.domain-changed', 'input.signal.host.workflow-end', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'input.signal.host.workflow-phase', 'storage.prune.ran'],
+  topics: ['rules.changed', 'wiki.updated', 'quality.contract.violated', 'abtest.started', 'abtest.concluded', 'abtest.observe', 'curator.run-failed', 'input.signal.host.domain-changed', 'input.signal.host.subagent-start', 'input.signal.host.subagent-end', 'storage.prune.ran'],
   mode: 'async', // sync 配额全局上限 3，留给真正的门禁边
   timeoutMs: 5000,
 };

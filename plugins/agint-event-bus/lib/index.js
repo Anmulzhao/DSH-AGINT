@@ -266,7 +266,8 @@ function apply(ctx, config = {}) {
     // 注册 3 Service
     ctx.provide('agint.eventBus.publish', (input) => publish(busCtx, input));
     // B1（2026-11-02）：宿主事件 → 总线
-    // 接 domain/changed（白名单域）与 workflow/end，理由与约束见 host-bridge.js 头注释。
+    // 接 domain/changed（白名单域）等宿主事件，理由与约束见 host-bridge.js 头注释。
+    // dsh 0.4.0 起 workflow/end 与 workflow/phase 已无发射方，两条死订阅已清理。
     //
     // ⚠️ 挂在 provide 之后：桥接要用 publish，而 publish 依赖 busCtx，此处都已就绪。
     // ⚠️ 关掉的方式：config.hostBridge === false（H5）。不发新版、不改代码即可止血 ——
