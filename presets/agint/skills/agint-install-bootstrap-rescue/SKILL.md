@@ -48,7 +48,7 @@ dsh web 启动后 plugin 抛 MODULE_NOT_FOUND（zod / zstd / sqlite / wasm）？
 
 ```sh
 # 1. 看 host 上 preset 怎么写
-grep -n "dsh-workflow\|dsh-tool-" /dsh/.agent-presets/agint/agent.cordis.yml | head -10
+grep -n "@deepseek-ai/" /dsh/.agent-presets/agint/agent.cordis.yml | head -20
 
 # 2. 看 dsh 全局实际带了哪些 dsh-* 包
 ls /usr/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/ | grep dsh-
@@ -59,11 +59,12 @@ ls /usr/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/ | grep dsh-
 ### 应急修复
 
 ```sh
-# A. 改 preset：用 dsh 默认 stable 替代（推荐）
-# 编辑 /dsh/.agent-presets/agint/agent.cordis.yml
-# 把 worker-thread 改成 ptc：
-sed -i 's/workflow-worker-thread/workflow-ptc/g; s/dsh-workflow-worker-thread/dsh-workflow-ptc/g' \
-  /dsh/.agent-presets/agint/agent.cordis.yml
+# A. 改 preset：删掉引用已删包的行（推荐）
+#    例：dsh 0.4.0（2026-12-26）删除了 workflow / ralph 系 8 个包与 workflowEngine 服务。
+#    若 preset 里还留着 workflow-ptc / tool-workflow / tool-ralph 行，连同
+#    isolate 里指向它们的键（如 isolate.workflowEngine）一起删掉。
+#    不要换成别的 workflow 包——上游已没有这条链路。
+#    改完跑 AGINT 的 preset 门禁复核：node bin/check-patch-yaml.mjs 与 check-preset-parity。
 
 # B. 装缺失的包到 dsh 全局（红线灰区，需老板显式授权）
 cd /usr/lib/node_modules/@deepseek-ai/dsh && pnpm add @deepseek-ai/<missing-pkg>

@@ -14,6 +14,9 @@
  *   - 主写路径保留：collect() 不变；publish 在 collect() 末尾的副作用（fire-and-forget）。
  *   - fake-timer 兼容：metrics 暴露 _flushSnapshotOnce() 给 driver/e2e 用，
  *     绕开真 setInterval 推进时间。
+ *   - 2026-12-27（dsh 0.4.0 适配）：删除零调用的 attachSnapshotPublisher。
+ *     它用 ctx.setInterval 但 agint-metrics 的 inject 里没有 std:timer，接线即抛；
+ *     哪天真要周期发布，随接线一起补 inject 并加回归断言。
  */
 
 const TOPIC = 'metrics.snapshot';
@@ -109,48 +112,6 @@ export async function flushSnapshotOnce({ publishFn, collectFn, summaryFn, rando
     if (ok) published += 1;
   }
   return { published, total: items.length, degraded: publishFn == null };
-}
-
-/**
- * Wire up the periodic snapshot publisher.
- * - Uses ctx.setInterval for the timer handle (mock ctx provides this).
- * - Registers a ctx.effect disposer that clears the interval on fiber dispose.
- *
- * @param {object} args
- * @param {object} args.ctx — Cordis ctx
- * @param {Function} args.collectFn
- * @param {Function} args.summaryFn
- * @param {Function} args.randomIdFn
- * @param {number} args.intervalMs — default 24h (周节奏不严格需要)
- * @returns {Function} a disposer (also registered with ctx.effect)
- */
-export function attachSnapshotPublisher({ ctx, collectFn, summaryFn, randomIdFn, intervalMs = 24 * 60 * 60 * 1000 }) {
-  const getPublish = () => (typeof ctx.get === 'function' ? ctx.get('agint.eventBus.publish') : null);
-  let intervalHandle = null;
-  let disposed = false;
-
-  const tick = async () => {
-    if (disposed) return;
-    await flushSnapshotOnce({
-      publishFn: getPublish(),
-      collectFn,
-      summaryFn,
-      randomIdFn,
-    });
-  };
-
-  if (typeof ctx.setInterval === 'function') {
-    intervalHandle = ctx.setInterval(tick, intervalMs);
-  }
-
-  // ctx.effect: callback runs immediately; its return value is the disposer.
-  // We return a disposer that clears the interval and marks disposed.
-  const dispose = () => {
-    disposed = true;
-    try { intervalHandle?.dispose?.(); } catch { /* ignore */ }
-  };
-  ctx.effect(() => dispose);
-  return dispose;
 }
 
 export const METRICS_SNAPSHOT_TOPIC = TOPIC;

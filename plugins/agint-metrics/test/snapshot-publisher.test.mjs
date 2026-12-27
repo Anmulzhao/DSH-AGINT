@@ -17,7 +17,6 @@ import {
   flushSnapshotOnce,
   publishSnapshot,
   buildSnapshotPayload,
-  attachSnapshotPublisher,
   METRICS_SNAPSHOT_TOPIC,
 } from '../lib/snapshotPublisher.js';
 import { buildMetricsService } from '../lib/service.js';
@@ -88,23 +87,6 @@ test('publishSnapshot 抛错 → 软降级返回 false 不 throw', async () => {
   assert.equal(ok, false);
   const missing = await publishSnapshot({ publishFn: null, payload: {} });
   assert.equal(missing, false);
-});
-
-test('attachSnapshotPublisher 用 ctx.setInterval + ctx.effect disposer', () => {
-  let intervalCleared = false;
-  const ctx = {
-    get: () => null,
-    setInterval: () => ({ dispose: () => { intervalCleared = true; } }),
-    effect: (fn) => { const disposer = fn(); return disposer; },
-  };
-  let collectCalls = 0;
-  const dispose = attachSnapshotPublisher({
-    ctx, collectFn: async () => { collectCalls += 1; return { collected: [], collectedAt: 'x' }; },
-    summaryFn: null, randomIdFn: () => 's', intervalMs: 1000,
-  });
-  assert.equal(typeof dispose, 'function');
-  dispose();
-  assert.ok(intervalCleared, 'disposer 应清理 interval');
 });
 
 test('buildMetricsService._flushSnapshotOnce 接通 service 层（有 publishFn）', async () => {

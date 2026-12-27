@@ -96,22 +96,23 @@ return {
 
 ### 自带 `standard` 的写法
 
-`standard` 组合给 `workflows` 就是这么做的——它没有 agent 之外的读者，所以用一个 `delegation` group 加 `isolate` realm（委派工具行在此省略）：
+`standard` 组合对「只在 agent 内有读者」的服务用 group + `isolate` realm 收住。例如 `compaction` group：`compaction` 与 `toolResultPruner` 两个服务都只被 agent 内消费，所以两行提供方同进一个 group 的 isolate（其它行在此省略）：
 
 ```yaml
-- id: delegation
+- id: compaction
   name: cordis:group
   group: true
   isolate:
-    workflows: true
+    compaction: true
+    toolResultPruner: true
   config:
-    - id: workflow-worker-thread
-      name: '@deepseek-ai/dsh-workflow-worker-thread'
-      config:
-        provider: spawn
-    - id: tool-workflow
-      name: '@deepseek-ai/dsh-tool-workflow'
+    - id: compaction-basic
+      name: '@deepseek-ai/dsh-compaction-basic'
+    - id: tool-result-pruner
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
 ```
+
+（2026-12-27 dsh 0.4.0 移除了 `workflowEngine` 服务与 `workflows` realm；旧示例里的 `dsh-workflow-worker-thread` / `dsh-tool-workflow` 两个包也已删除，不要再照抄。）
 
 ### `isolate` 取值
 
@@ -139,7 +140,7 @@ return {
 
 ### 为什么 `broken` 不是验证
 
-`list()` 报�� `broken` 来自形状检查——文件在加载器的 YAML 方言里能解析，且有具名行。上面四类失败**全部能过**这道检查。它抓的是损坏文件，不是不可用的组合。
+`list()` 报出 `broken` 来自形状检查——文件在加载器的 YAML 方言里能解析，且有具名行。上面四类失败**全部能过**这道检查。它抓的是损坏文件，不是不可用的组合。
 
 ### 为什么要放在最后跑
 
