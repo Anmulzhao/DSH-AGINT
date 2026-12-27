@@ -43,6 +43,9 @@
       - approval 为 ask 时，高风险调用前跑 `rule_check`：deny 停，ask 先确认。
 
 
+- id: progress-updates
+  name: '@deepseek-ai/dsh-progress-updates'
+
 - id: agent-instructions
   name: '@deepseek-ai/dsh-agent-instructions'
   config:
@@ -197,8 +200,6 @@
 - id: delegation
   name: cordis:group
   group: true
-  isolate:
-    workflowEngine: true
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
@@ -241,20 +242,6 @@
         provider: claude-code
         toolName: subagent_claude_code
         maxDepth: provider-managed
-
-    - id: workflow-ptc
-      name: '@deepseek-ai/dsh-workflow-ptc'
-      config:
-        provider: spawn
-
-    - id: tool-workflow
-      name: '@deepseek-ai/dsh-tool-workflow'
-
-    - id: tool-ralph
-      name: '@deepseek-ai/dsh-tool-ralph'
-      config:
-        subagentProvider: spawn
-        maxRounds: 64
 
 # ── remaining model-facing rows ──
 

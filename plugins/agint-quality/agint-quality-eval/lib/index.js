@@ -61,10 +61,11 @@ import {
 } from './effectiveDelta.js';
 
 const name = 'agint-quality-eval';
-// 0.3.3：运行时 inject 只列真实存在的 cordis 服务（timer=平台、agint.evolution=evolution-memory、
+// 0.3.3：运行时 inject 只列真实存在的 cordis 服务（std:timer=平台、agint.evolution=evolution-memory、
 // agint.qualitySandbox=sandbox）。'skills' 不是 cordis 服务（dsh 全仓无注册方），放进 inject
 // 会让本插件永久 pending —— 见 CHANGELOG 0.3.3。技能目标改由 enumerateTargets 目录扫描枚举。
-const inject = ['timer', 'agint.evolution', 'agint.qualitySandbox'];
+// dsh 0.4.0 起 timer 服务键迁到 std:timer。
+const inject = ['std:timer', 'agint.evolution', 'agint.qualitySandbox'];
 
 const Config = z.object({
   /** 调度表达式（cron 5-field）——默认每周日 04:30 */

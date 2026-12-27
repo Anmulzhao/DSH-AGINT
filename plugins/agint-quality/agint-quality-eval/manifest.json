@@ -12,7 +12,7 @@
   },
   "spec": {
     "cordis": {
-      "inject": ["timer", "agint.evolution", "agint.qualitySandbox"],
+      "inject": ["std:timer", "agint.evolution", "agint.qualitySandbox"],
       "optionalInject": ["agint.eventBus.publish", "agint.eventBus.subscribe", "agint.upstreamWatch"],
       "provides": ["agint.qualityEvaluator"],
       "consumes": [

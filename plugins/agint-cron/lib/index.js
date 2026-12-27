@@ -31,7 +31,7 @@ import { createHostBridge } from './host-schedule.js';
 import { createEventTriggerBridge, outcomeOf } from './event-trigger.js';
 
 const name = 'agint-cron';
-const inject = ['timer', 'storageDomain'];
+const inject = ['std:timer', 'storageDomain'];
 
 // tick 分层策略（提案 35744895）
 //

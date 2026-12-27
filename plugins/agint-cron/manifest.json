@@ -13,7 +13,7 @@
   "spec": {
     "cordis": {
       "inject": [
-        "timer",
+        "std:timer",
         "storageDomain"
       ],
       "provides": [

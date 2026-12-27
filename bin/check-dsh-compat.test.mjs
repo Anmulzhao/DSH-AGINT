@@ -175,7 +175,7 @@ test('minimum 远低于本机 → 不触发', () => {
 });
 
 test('minimum 远高于本机 → 触发', () => {
-  const r = probeWithMinimum('0.3.0');
+  const r = probeWithMinimum('0.5.0');
   assert.equal(has(r, 'below-minimum').length, 1);
   assert.equal(r.critical, 1);
 });

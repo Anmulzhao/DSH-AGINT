@@ -73,9 +73,10 @@ const name = 'agint-executor';
  *    `ctx.timer` 会直接抛 `cannot get property "timer" without inject`，
  *    整个 apply 失败 ⇒ **插件根本没挂上**，而症状只是「服务 get 不到、tick 从不发生」。
  *    本地用例没抓到，是因为假 ctx 把 setTimeout 直接给了出去（替身比真宿主宽松）。
- *    判据与 agint-cron 同源：`const inject = ['timer', 'storageDomain']`。
+ *    判据与 agint-cron 同源：`const inject = ['std:timer', 'storageDomain']`。
+ *    dsh 0.4.0 起 cordis 服务键迁到 std 命名空间：`timer` → `std:timer`。
  */
-const inject = ['timer'];
+const inject = ['std:timer'];
 
 const KILL_ENV = 'AGINT_EXECUTOR';
 

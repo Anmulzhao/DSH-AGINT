@@ -447,7 +447,8 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
 }
 
 
-// 注入声明：用宿主定时器就必须 inject 'timer'（2026-10-27 首次部署翻车）
+// 注入声明：用宿主定时器就必须 inject 'std:timer'（2026-10-27 首次部署翻车；
+// dsh 0.4.0 起 timer 服务键迁到 std:timer）
 //
 // 实机症状：插件 apply 时抛 `cannot get property "timer" without inject`，
 // 整个插件没挂上，而面板只显示「服务 get 不到、tick 从不发生」。
@@ -455,8 +456,8 @@ console.log('# agint-executor smoke: ok（六道闸 / 周上限 / 重试 / kill-
 // 这条断言钉的是「代码用了什么」与「声明要了什么」必须一致。
 {
   assert.ok(
-    inject.includes('timer'),
-    '使用 ctx.setInterval / ctx.setTimeout 必须 inject timer，否则宿主拒绝挂载',
+    inject.includes('std:timer'),
+    '使用 ctx.setInterval / ctx.setTimeout 必须 inject std:timer，否则宿主拒绝挂载',
   );
   const src = await readFile(new URL('../lib/index.js', import.meta.url), 'utf8');
   assert.ok(
