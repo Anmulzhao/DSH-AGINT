@@ -74,6 +74,10 @@ const _found = findMemoryDir(REPO);
 const MEM_DIR = path.resolve(argOf('--memory-dir', '') || _found.dir);
 const STRAY_DIRS = _found.strays;
 const MAX_CHARS = Number(argOf('--max-chars', '9500'));
+// 字节口径（2026-12-31 加）：字符数管不住 CJK 文件 —— 中文 1 字 3 字节，9500 字符
+// 约 28KB，等文件爆到 11KB 时字符数还没到阈值（实测 MEMORY.md 11284 B / 6502 字符）。
+// 6000 字节 = 之前 11284 B 砍半后的实测值（4875-4919 B）再留约 20% 余量。
+const MAX_BYTES = Number(argOf('--max-bytes', '6000'));
 // 200 行来自 Claude Code auto memory 的索引加载上限；本仓 MEMORY.md 2026-11-07 实测 123 行。
 const MAX_LINES = Number(argOf('--max-lines', '200'));
 // 默认不升级：既有调用方拿到的仍是 WARN 语义。只有显式 --enforce 才改变退出码。
@@ -205,9 +209,15 @@ function main() {
   // [W] MEMORY.md 体积与行数（历史五次超限被注入截断）
   const memChars = chars(mem);
   const memLines = mem.split(/\r?\n/).length;
+  const memBytes = Buffer.byteLength(mem, 'utf8');
   stats.memChars = memChars;
   stats.memLines = memLines;
+  stats.memBytes = memBytes;
   const sizeLevel = ENFORCE ? 'F' : 'W';
+  if (memBytes > MAX_BYTES) {
+    add(sizeLevel, 'memory-too-many-bytes',
+      `MEMORY.md ${memBytes} 字节 > ${MAX_BYTES}（本文件只放硬规则+按动作索引；新知识写 KNOWLEDGE.md）`);
+  }
   if (memChars > MAX_CHARS) {
     add(sizeLevel, 'memory-too-large',
       `MEMORY.md ${memChars} 字符 > ${MAX_CHARS}（本文件只放硬规则+索引；新知识写 KNOWLEDGE.md）`);
@@ -312,7 +322,7 @@ if (AS_JSON) {
   // ⭐ 统计必须打印：0 报错可能是「检查项一条都没匹配上」—— 那是最隐蔽的假绿（K112 教训）。
   console.log(`
 check-memory: 扫 ${stats.kHeadings} 条 K 标题（archive ${stats.kHeadingsArchive ?? 0} 条）/ ${stats.kRefs} 个 K 引用 / ${stats.pathRefs} 个路径引用 / ${stats.skillRefs} 个技能引用`);
-  console.log(`check-memory: MEMORY.md ${stats.memLines ?? '-'} 行 / ${stats.memChars ?? '-'} 字符（上限 ${MAX_LINES} 行 / ${MAX_CHARS} 字符${ENFORCE ? '，enforce' : ''}）`);
+  console.log(`check-memory: MEMORY.md ${stats.memLines ?? '-'} 行 / ${stats.memChars ?? '-'} 字符 / ${stats.memBytes ?? '-'} 字节（上限 ${MAX_LINES} 行 / ${MAX_CHARS} 字符 / ${MAX_BYTES} 字节${ENFORCE ? '，enforce' : ''}）`);
   console.log(`check-memory: 注入层 ${stats.injectFiles?.length ?? 0} 份合计 ${stats.injectBytes ?? 0} B`);
   console.log(`check-memory: ${fails.length} fail, ${warns.length} warn, ${infos.length} info  (dir=${MEM_DIR})`);
 }

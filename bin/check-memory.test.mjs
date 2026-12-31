@@ -112,6 +112,27 @@ describe('判据正确性（不是「脚本能不能跑」）', () => {
     assert.ok(has(r, 'memory-too-large'));
   });
 
+  test('⑯ MEMORY.md 字节超限 → WARN memory-too-many-bytes（中文按 3 字节算）', () => {
+    // 负控制：同样 30 个字符的 ASCII 只有 30 字节，不该报。中文 30 个 = 90 字节，报。
+    const cjk = fixture({ memory: '# M\n\n' + '中'.repeat(30), knowledge: KD_OK });
+    const ascii = fixture({ memory: '# M\n\n' + 'x'.repeat(30), knowledge: KD_OK });
+    const r1 = runJson(['--memory-dir', cjk.memDir, '--repo', cjk.repo, '--max-bytes', '60']);
+    const r2 = runJson(['--memory-dir', ascii.memDir, '--repo', ascii.repo, '--max-bytes', '60']);
+    assert.ok(has(r1, 'memory-too-many-bytes'), codes(r1).join(','));
+    assert.ok(!has(r2, 'memory-too-many-bytes'), 'ASCII 30 字节不该触发 60 字节阈值');
+    assert.match(r1.report.findings.find((x) => x.code === 'memory-too-many-bytes').msg, /字节 > 60/);
+    assert.ok(r1.report.stats.memBytes > 60);
+  });
+
+  test('⑰ 字节超限 + --enforce → FAIL，退出码 1（负控制：不加 enforce 绿）', () => {
+    const f = fixture({ memory: '# M\n\n' + '中'.repeat(30), knowledge: KD_OK });
+    const soft = runJson(['--memory-dir', f.memDir, '--repo', f.repo, '--max-bytes', '60']);
+    assert.equal(soft.exitCode, 0);
+    const hard = runJson(['--memory-dir', f.memDir, '--repo', f.repo, '--max-bytes', '60', '--enforce']);
+    assert.equal(hard.exitCode, 1);
+    assert.equal(hard.report.findings.find((x) => x.code === 'memory-too-many-bytes')?.level, 'F');
+  });
+
   test('⑦ 引用的仓库路径不存在 → WARN path-ref-missing（存在的不许报）', () => {
     const f = fixture({
       memory: '# M\n\n`bin/check-wiring.mjs` 与 `docs/nope.md`\n',
