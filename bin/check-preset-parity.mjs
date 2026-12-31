@@ -491,6 +491,7 @@ const CONFIG_ALLOWLIST = new Map([
   ['persona.prefix', 'AGINT 的 persona 是智进自己的身份，必须与 coding agent 不同'],
   ['tool-subagent.modelSelection', 'AGINT 子代理固定继承宿主模型，不给模型加选择参数'],
   ['tool-subagent.modelDiscovery', '同上：不开模型发现，省 schema 与误选成本'],
+  ['tool-subagent.allowedAgentPresets', '2026-12-31 子角色分派接线：给模型 agent_preset 枚举，智进会话按领域选智进家族 preset 起子代理（不传=继承父会话 preset）；官方 ptc 不配这一项，故为刻意差异'],
   ['skill-filesystem.customSkillDirs', '两边都指向 preset 自带 skills/，表达式形态不同'],
   ['tool-skill.excludedSkills', 'AGINT 不暴露 official-plugins / personalized-pages 两个上游技能入口（0.3.0 宿主包名变化，避免列出不可用项）'],
 ]);

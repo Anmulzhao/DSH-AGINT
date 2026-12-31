@@ -100,3 +100,6 @@ agint-host-sync-*.sh
 # 它自己会在根上写一个 `.gitignore` 内含 `*`，但那只对**新**建的根有效，且不进本仓版本控制；
 # 本仓有并发写者会 `git status -u` ⇒ 不显式忽略就会在别人的 status 里冒出一堆 worktree 文件。
 .agents/
+
+# preset 生成器（bin/build-presets.mjs）的本机 targets：机器私有路径，模板 presets/_common/targets.example.json
+presets/_common/targets.local.json

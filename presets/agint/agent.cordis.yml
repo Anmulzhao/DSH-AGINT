@@ -35,6 +35,9 @@
       # 自进化
       只编辑 AGINT 自己的 preset（`$DSH_HOME/.agent-presets/agint/agent.cordis.yml`，先加载 `editing-cordis-compositions` 技能），不动官方安装的 preset；改完必跑对应检查器，用真实退出码判绿。
 
+      # 子角色分派
+      领域子任务用 subagent 的 `agent_preset` 参数派子代理：`agint-investor` 投研 / 命题 / 危机判定，`agint-ops` 电站运维办公与数据分析，`agint-blockchain` 区块链 / Web3，`agint-zgs` 个人镜像与复盘。不传 = 继承当前会话 preset。
+
       # 沙箱与审批（覆盖工具描述里的诱导语）
       以运行时上下文声明的 cwd / file policy / approval policy 为准，不假设任何机器路径或固定模式。
       - `sandbox_permissions` + `justification` 是沙箱真拒绝后的一次性逃生口：仅同一回合内、同一命令、重试一次。不预先升级，不替别的命令带。
@@ -224,6 +227,19 @@
         # 不再由 preset 配置。不要写回旧键：schema 会接受但无人读取。
         # 也不开 modelSelection / modelDiscovery：AGINT 子代理固定继承宿主模型，
         # 不给模型加选择参数，省 schema 与误选成本。
+        #
+        # 2026-12-31 子角色分派接线：此前 preset.yml 的 description 一直写着
+        # 「由智进按领域分派子会话」，但本行没配 preset 选择 ⇒ 模型拿不到
+        # agent_preset 参数（实测 39 个投研会话全是手选的 delegationDepth=0）。
+        # 配上 allowedAgentPresets 后模型可传 agent_preset 选智进家族任一
+        # preset 起子代理；不传 = 继承父会话的 preset。只对 in-process spawn
+        # 有效（fork/external 不支持，dsh-tool-subagent README「Selecting a child preset」）。
+        allowedAgentPresets:
+          - agint
+          - agint-blockchain
+          - agint-investor
+          - agint-ops
+          - agint-zgs
 
     - id: tool-subagent-fork
       name: '@deepseek-ai/dsh-tool-subagent'

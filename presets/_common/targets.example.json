@@ -1,0 +1,7 @@
+{
+  "_comment": "build-presets.mjs 的 targets 模板：拷成 targets.local.json（不入库），值 = 各子 preset 目录（含 agent.delta.yml 与 agent.cordis.yml）",
+  "agint-blockchain": "<本机路径>/agint-blockchain/presets/agint-blockchain",
+  "agint-investor": "<本机路径>/agint-invest/presets/agint-investor",
+  "agint-ops": "<本机路径>/agint-ops/presets/agint-ops",
+  "agint-zgs": "<本机路径>/agint-zgs/presets/agint-zgs"
+}
