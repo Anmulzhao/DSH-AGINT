@@ -434,7 +434,7 @@ export function classifyToolResultError(rec) {
   const text = extractText(msg) || extractText(rec?.data) || '';
   const trimmed = text.replace(/\s+/g, ' ').trim();
   if (!trimmed) return { isError: false, source: 'none', text: '' };
-  const structured = msg?.isError === true || rec?.data?.error != null;
+  const structured = msg?.isError === true || rec?.data?.isError === true || rec?.data?.error != null;
   if (structured) return { isError: true, source: 'structured', text: trimmed.slice(0, 260) };
   const core = trimmed.replace(STRICT_ERROR_SUFFIX_RE, '').trim();
   if (STRICT_ERROR_PREFIX_RE.test(core) || STRICT_ERROR_SUFFIX_RE.test(trimmed)) {
@@ -524,13 +524,17 @@ export function collectSessionSignals(records) {
         assistantChars += text.length;
         assistantCausalSentences += countCausalSentences(text);
       }
-    } else if (rec?.type === 'tool/call' && rec.data?.name === 'memory_write') {
+    } else if ((rec?.type === 'tool/call' || rec?.type === 'tool/ptc-dispatch-start') && rec.data?.name === 'memory_write') {
+      // PTC 嵌套调用记在 tool/ptc-dispatch-start，arguments 是 JSON-normalized 对象
+      // （tool/call 里是 JSON 字符串）——两种形态都解析。
       let args = {};
-      try { args = JSON.parse(rec.data.arguments ?? '{}'); } catch { /* ignore */ }
+      const raw = rec.data.arguments;
+      try { args = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw ?? {}); } catch { /* ignore */ }
       if (args?.content) memWrites.push({ content: String(args.content), time: t });
-    } else if (rec?.type === 'tool/result') {
+    } else if (rec?.type === 'tool/result' || rec?.type === 'tool/ptc-dispatch') {
       // 2026-10-28：改用结构化字段判定（见 classifyToolResultError）。
       // 旧判据是正文正则「含 error 字样就算失败」⇒ 84% 的"错误信号"是误判。
+      // PTC 嵌套调用结算记在 tool/ptc-dispatch：isError/content 与 tool/result 同词表。
       const verdict = classifyToolResultError(rec);
       if (verdict.isError && verdict.text) {
         errors.push({ text: verdict.text, time: t, source: verdict.source });

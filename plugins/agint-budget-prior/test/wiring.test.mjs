@@ -107,6 +107,42 @@ test('写入路径：turn/start→tool/call→assistant/message→turn/end 生�
   } finally { await cleanup(); }
 });
 
+test('写入路径（真实 SessionEvent 信封 + PTC 嵌套调用）也产出三层先验', async () => {
+  const { root, cleanup } = await tmpRoot('wire-');
+  try {
+    const ctx = makeFakeCtx();
+    apply(ctx, rawConfig(root));
+    const agent = makeFakeAgent({ sessionId: 's-ptc', cwd: '/w/ptc', model: 'deepseek-chat' });
+    ctx.agents.get = () => agent;
+
+    await ctx.emit('agent/inbox/inserted', { agent, message: userMessage('用 PTC 跑一批文件') });
+    // 真实宿主事件是 { type, seq, time, data } 信封（dsh session/src/types.ts SessionEvent），
+    // 不是上面测试里摊平的形态。PTC 的嵌套调用记在 tool/ptc-dispatch-start，且不带 turn。
+    await ctx.emit('session/event', agent.session, { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } });
+    await ctx.emit('session/event', agent.session, { type: 'tool/call', seq: 1, time: 2, data: { turn: 1, step: 1, callId: 'c1', name: 'run_code', arguments: '{"code":"..."}' } });
+    await ctx.emit('session/event', agent.session, { type: 'tool/ptc-dispatch-start', seq: 2, time: 3, data: { rootCallId: 'c1', parentCallId: 'c1', subCallId: 'c1:ptc:0', name: 'bash', arguments: { command: 'ls' } } });
+    await ctx.emit('session/event', agent.session, { type: 'tool/ptc-dispatch', seq: 3, time: 4, data: { rootCallId: 'c1', parentCallId: 'c1', subCallId: 'c1:ptc:0', name: 'bash', arguments: { command: 'ls' }, isError: false, content: [{ type: 'text', text: 'ok' }] } });
+    await ctx.emit('session/event', agent.session, { type: 'assistant/message', seq: 4, time: 5, data: { turn: 1, step: 1, usage: { inputTokens: 700, outputTokens: 300 } } });
+    await ctx.emit('session/event', agent.session, { type: 'turn/end', seq: 5, time: 6, data: { turn: 1, reason: { kind: 'completed' } } });
+
+    const ok = await waitFor(async () => {
+      let n = 0;
+      for (const level of ['L1', 'L2', 'L3']) {
+        try { n += (await readdir(join(root, 'priors', level))).filter((f) => f.endsWith('.json')).length; } catch { /* 目录可能还没建 */ }
+      }
+      return n >= 3;
+    });
+    assert.equal(ok, true, '真实信封 + PTC 事件下写入路径必须产出三层先验');
+
+    const rows = await ctx.provided.get('agint.budgetPrior').listPriors({ limit: 10 });
+    assert.equal(rows.length, 3);
+    for (const p of rows) {
+      assert.equal(p.sampleCount, 1);
+      assert.equal(Math.round(p.cost.tokens.p50), 1000);
+    }
+  } finally { await cleanup(); }
+});
+
 test('没有 usage 的 turn 不写先验（绝不记 0）', async () => {
   const { root, cleanup } = await tmpRoot('wire-');
   try {

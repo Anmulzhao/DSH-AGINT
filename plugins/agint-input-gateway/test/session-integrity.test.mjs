@@ -226,3 +226,30 @@ test('阴性对照：真降级（候选名 + 后缀兜底全没命中）必须�
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('inspectSessionFile: 真实 v4 形态（message.toolCallId）与 PTC 嵌套调用都算配对', { skip: !existsSync(resolveZstd()) ? 'zstd unavailable' : false }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agint-sessint-'));
+  const sid = 'session-ptc';
+  const sessionDir = join(dir, 'ws-test', sid);
+  mkdirSync(sessionDir, { recursive: true });
+  const events = [
+    { type: 'session', version: 4, id: sid, createdAt: new Date().toISOString(), cwd: '/tmp', agentPreset: 'agint' },
+    { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 1, time: 2, data: { turn: 1, step: 1, callId: 'call_1', name: 'run_code', arguments: '{}' } },
+    // 真实 v4 记录：toolCallId 在 message.toolCallId，content[0] 只是 text 块
+    { type: 'tool/result', seq: 2, time: 3, data: { turn: 1, step: 1, message: { toolCallId: 'call_1', content: [{ type: 'text', text: 'ok' }], isError: false } } },
+    { type: 'tool/ptc-dispatch-start', seq: 3, time: 4, data: { rootCallId: 'call_1', parentCallId: 'call_1', subCallId: 'call_1:ptc:0', name: 'bash', arguments: {} } },
+    { type: 'tool/ptc-dispatch', seq: 4, time: 5, data: { rootCallId: 'call_1', parentCallId: 'call_1', subCallId: 'call_1:ptc:0', name: 'bash', arguments: {}, isError: false, content: [{ type: 'text', text: 'ok' }] } },
+  ];
+  const file = join(sessionDir, 'session.v4.jsonl.zstd');
+  const plain = join(sessionDir, 'session.v4.jsonl.tmp');
+  writeFileSync(plain, events.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+  execFileSync(resolveZstd(), ['-f', '-q', plain, '-o', file], { stdio: 'pipe' });
+  rmSync(plain, { force: true });
+  try {
+    const insp = await inspectSessionFile({ path: file, sessionId: sid, mtimeMs: Date.now() - 48 * 3600 * 1000 });
+    assert.equal(insp.unpairedCalls, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

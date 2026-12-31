@@ -35,6 +35,22 @@ test('collectSessionSignals: user messages, memWrites, errors', () => {
   assert.equal(s.errors.length, 1);
 });
 
+test('collectSessionSignals: PTC 嵌套调用（tool/ptc-dispatch-start / tool/ptc-dispatch）也计入 memWrites 与 errors', () => {
+  const records = [
+    { type: 'session', id: 's-ptc' },
+    // PTC 嵌套调用的 arguments 是 JSON-normalized 对象（tool/call 里是 JSON 字符串）
+    { type: 'tool/ptc-dispatch-start', seq: 1, time: NOW, data: { rootCallId: 'c1', parentCallId: 'c1', subCallId: 'c1:ptc:0', name: 'memory_write', arguments: { content: 'PTC 记忆条目' } } },
+    { type: 'tool/ptc-dispatch', seq: 2, time: NOW, data: { rootCallId: 'c1', parentCallId: 'c1', subCallId: 'c1:ptc:0', name: 'memory_write', arguments: { content: 'PTC 记忆条目' }, isError: false, content: [{ type: 'text', text: 'ok' }] } },
+    { type: 'tool/ptc-dispatch-start', seq: 3, time: NOW, data: { rootCallId: 'c2', parentCallId: 'c2', subCallId: 'c2:ptc:0', name: 'bash', arguments: { command: 'exit 1' } } },
+    { type: 'tool/ptc-dispatch', seq: 4, time: NOW, data: { rootCallId: 'c2', parentCallId: 'c2', subCallId: 'c2:ptc:0', name: 'bash', arguments: { command: 'exit 1' }, isError: true, content: [{ type: 'text', text: 'Command failed with exit code 1' }] } },
+  ];
+  const s = collectSessionSignals(records);
+  assert.equal(s.memWrites.length, 1);
+  assert.equal(s.memWrites[0].content, 'PTC 记忆条目');
+  assert.equal(s.errors.length, 1);
+  assert.match(s.errors[0].text, /Command failed/);
+});
+
 test('extractCandidates: keyword buckets → typed candidates, noise dropped', () => {
   const session = {
     sessionKey: 's1',

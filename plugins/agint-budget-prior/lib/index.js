@@ -242,6 +242,8 @@ export function apply(ctx, rawConfig) {
   const latestPrompt = new Map();
   /** @type {Map<string, object>} `sessionId#turn` → turn 缓冲 */
   const turnBuffers = new Map();
+  /** @type {Map<string, number>} sessionId → 当前打开的 turn（PTC 派发事件不带 turn 字段，靠它归属） */
+  const activeTurn = new Map();
   /** @type {Map<string, object>} sessionId → 本 turn 的读侧指纹（turn/start 时冻结） */
   const frozenFp = new Map();
   /** @type {Map<string, object>} sessionId → 上一条已落盘样本的键（供纠正信号回写） */
@@ -529,6 +531,9 @@ export function apply(ctx, rawConfig) {
     try {
       const sid = session?.id ?? 'unknown';
       const type = event?.type;
+      // 真实 SessionEvent 是 { type, seq, time, data } 信封（dsh session/src/types.ts）；
+      // 单测里事件字段摊在顶层。`event.data ?? event` 两种形态都认。
+      const data = event?.data ?? event ?? {};
       if (type === 'turn/start') {
         const entry = latestPrompt.get(sid) ?? { text: '', skills: [], attachmentCount: 0 };
         const owner = ctx.agents?.get?.(sid);
@@ -547,9 +552,10 @@ export function apply(ctx, rawConfig) {
           const oldest = turnBuffers.keys().next().value;
           if (oldest !== undefined) turnBuffers.delete(oldest);
         }
-        turnBuffers.set(`${sid}#${event.turn}`, {
+        activeTurn.set(sid, data.turn);
+        turnBuffers.set(`${sid}#${data.turn}`, {
           sessionId: sid,
-          turn: event.turn,
+          turn: data.turn,
           startedAt: Date.now(),
           usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0, totalSteps: 0 },
           steps: [],
@@ -563,15 +569,23 @@ export function apply(ctx, rawConfig) {
         return;
       }
 
-      const buf = turnBuffers.get(`${sid}#${event?.turn}`);
+      const turn = Number.isInteger(data?.turn) ? data.turn : activeTurn.get(sid);
+      const buf = turnBuffers.get(`${sid}#${turn}`);
       if (!buf) return;
 
       if (type === 'tool/call') {
-        buf.toolCalls.push({ name: event.name, arguments: event.arguments });
+        // PTC 下顶层 tool/call 只剩程序入口 run_code，真实工具调用记在
+        // tool/ptc-dispatch-start（dsh tool-registry-ptc/src/types.ts）。run_code
+        // 不进序列：否则每个 PTC 会话的 toolSequencePrefix 首位都是它，L3 指纹退化。
+        if (data?.name !== 'run_code') buf.toolCalls.push({ name: data?.name, arguments: data?.arguments });
+        return;
+      }
+      if (type === 'tool/ptc-dispatch-start') {
+        buf.toolCalls.push({ name: data?.name, arguments: data?.arguments });
         return;
       }
       if (type === 'assistant/message') {
-        const u = event.usage;
+        const u = data?.usage;
         if (u) {
           buf.usage.inputTokens += Number(u.inputTokens) || 0;
           buf.usage.outputTokens += Number(u.outputTokens) || 0;
@@ -582,12 +596,13 @@ export function apply(ctx, rawConfig) {
             buf.usage.totalSteps += 1;
           }
         }
-        if (Number.isFinite(event.step)) buf.steps.push(event.step);
+        if (Number.isFinite(data?.step)) buf.steps.push(data.step);
         return;
       }
       if (type !== 'turn/end') return;
 
-      turnBuffers.delete(`${sid}#${event.turn}`);
+      turnBuffers.delete(`${sid}#${turn}`);
+      activeTurn.delete(sid);
       const fp = frozenFp.get(sid);
       frozenFp.delete(sid);
       if (!fp) return;
@@ -598,7 +613,7 @@ export function apply(ctx, rawConfig) {
         return;
       }
 
-      const sample = summarizeTurn(buf, event.reason, { pricing: cfg.pricing });
+      const sample = summarizeTurn(buf, data?.reason, { pricing: cfg.pricing });
       if (!sample) {
         stats.droppedSamples += 1; // 设计 R7：拿不到 usage 就丢，不记 0
         return;

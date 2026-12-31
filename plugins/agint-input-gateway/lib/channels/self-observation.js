@@ -566,8 +566,19 @@ export async function inspectSessionFile(file) {
       if (callId) callIds.add(callId);
     }
     if (ev?.type === 'tool/result') {
-      const tcId = data?.message?.content?.[0]?.toolCallId;
+      // 真实 v4 记录里 toolCallId 在 data.message.toolCallId；自测/旧形态在
+      // content[0].toolCallId。两处都认。
+      const tcId = data?.message?.toolCallId ?? data?.message?.content?.[0]?.toolCallId;
       if (tcId) resultIds.add(tcId);
+    }
+    // PTC 嵌套调用：tool/ptc-dispatch-start ↔ tool/ptc-dispatch 按 subCallId 配对。
+    if (ev?.type === 'tool/ptc-dispatch-start') {
+      const subCallId = data?.subCallId;
+      if (subCallId) callIds.add(subCallId);
+    }
+    if (ev?.type === 'tool/ptc-dispatch') {
+      const subCallId = data?.subCallId;
+      if (subCallId) resultIds.add(subCallId);
     }
   }
 
