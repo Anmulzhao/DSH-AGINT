@@ -30,14 +30,14 @@
   ],
   "license": "LicenseRef-MITNC-1.0",
   "peerDependencies": {
-    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.4.0",
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-0 <0.5.0",
     "agint-diagnosis": ">=0.1.0",
     "agint-event-bus": ">=0.7.0",
     "agint-evolution-memory": ">=0.6.4",
     "agint-metrics": ">=0.1.0",
     "agint-tool-stats": ">=0.1.0",
     "zod": "^4.6.6",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0"
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.4.0"

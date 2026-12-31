@@ -405,7 +405,7 @@ function checkManifestContract(semver, runtimeVersion, dshRoot) {
       kind: 'engines-dsh-missing',
       file: 'package.json',
       message: '根 package.json 缺 engines.dsh —— 宿主没有版本闸，升级到不兼容内核时不会拦 AGINT',
-      remedy: '加 "engines": { "dsh": ">=0.2.2-0 <0.4.0" }（或按当前支持策略收紧下限）',
+      remedy: '加 "engines": { "dsh": ">=0.2.2-0 <0.5.0" }（或按当前支持策略收紧下限）',
     });
   } else if (!semver.satisfies(runtimeVersion, dshRange, { includePrerelease: true })) {
     issues.push({

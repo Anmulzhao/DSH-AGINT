@@ -109,6 +109,17 @@
 - id: tool-jobs
   name: '@deepseek-ai/dsh-tool-jobs'
 
+# ── computer use ──
+
+# dsh 0.4.1-alpha.1 起 CUA 工具由「所有 Agent 自动注册」改为 preset 逐份 opt-in
+# （dsh-tool-cua README）。不挂这一行 = 智进会话静默失去 cua_run_code，连
+# agint-cua-guard 监听的两个 cua/* 事件都没有来源。原生工具模式与 standard 基线
+# 同款：exposedTool = cua_run_code。
+- id: tool-cua
+  name: '@deepseek-ai/dsh-tool-cua'
+  config:
+    exposedTool: cua_run_code
+
 # ── goals ──
 
 # Only the model-facing tool. The goal SERVICE, its session driver, and the

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-preset-parity.mjs — 智进(agint) preset 与 shipped cordis preset 的能力行对齐门禁
+ * check-preset-parity.mjs — 智进(agint) preset 与 shipped standard preset 的能力行对齐门禁（旧版 dsh 回落 cordis）
  *
  * # 为什么需要它
  *
@@ -23,7 +23,7 @@
  *
  * # 检查项
  *
- *   A. 能力行缺失   —— shipped cordis 有、agint 副本没有的行（critical）
+ *   A. 能力行缺失   —— shipped 基线有、agint 副本没有的行（critical）
  *   B. 包名分歧     —— 同 id 指向不同包（critical）：说明有人手改过 agint 与上游分家
  *   C. 启用倒挂     —— 上游启用、agint 却 `disabled`（critical）
  *   D. 副本漂移     —— 仓库副本 vs 部署副本行集合不同（critical）：
@@ -232,13 +232,25 @@ function readTargetOverrides() {
   });
 }
 
+/**
+ * shipped 基线候选（2026-12-31 dsh 0.4.1-alpha.1）：
+ *   上游删掉了 shipped `cordis`（创造模式），`standard` 改名为「传统模式」成为
+ *   唯一的原生工具调用基线。AGINT preset 是原生工具模式 ⇒ 一律对 `standard`。
+ *   旧版 dsh（≤0.4.0-rc.1）仍以 `cordis` 兜底，双版本都能跑本门禁。
+ */
+const SHIPPED_BASELINE_FILES = [
+  { file: 'standard.patch.yml', id: 'preset-standard' },
+  { file: 'cordis.patch.yml', id: 'preset-cordis' },
+];
+
 /** shipped preset 的形态：patch 文件里 `insert:` 段落下的 preset-<id> 行。 */
-function readShippedStyle(file, presetId = 'preset-cordis') {
+function readShippedStyle(file, presetIds = SHIPPED_BASELINE_FILES.map((x) => x.id)) {
+  const ids = Array.isArray(presetIds) ? presetIds : [presetIds];
   const doc = parseYaml(fs.readFileSync(file, 'utf8'));
   const entries = Array.isArray(doc) ? doc : [doc];
   for (const entry of entries) {
     for (const row of entry?.insert ?? []) {
-      if (row?.id === presetId) return collectRows(row.config?.plugins);
+      if (ids.includes(row?.id)) return collectRows(row.config?.plugins);
     }
   }
   // 兜底：也接受裸 plugins 数组，让自测不必非包一层 insert
@@ -272,11 +284,20 @@ function dshWebAppPresetDirs() {
       entries = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory());
     } catch { /* 目录不存在就跳过 */ }
     for (const entry of entries) {
-      dirs.push(path.join(root, entry.name, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets'));
+      // 2026-12-31 修：以前无条件遍历 .agint-deps 下所有 kernel-*。当前解析根切到
+      // 缺 cordis.patch.yml 的 kernel 时，循环会落到更老的 kernel-0.2.1 上取到
+      // 一份 2026-10 的存档当基线（8 条假红）。只认当前 dsh 实际所在的内核树。
+      const kernelRoot = path.join(root, entry.name);
+      let real = kernelRoot;
+      try { real = fs.realpathSync(kernelRoot); } catch { /* 坏链接就跳过 */ }
+      if (real !== activeKernelRoot) continue;
+      dirs.push(path.join(kernelRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets'));
     }
   }
   return [...new Set(dirs)];
 }
+
+const activeKernelRoot = path.resolve(fs.realpathSync(dsh.dir), '..', '..', '..');
 
 function readShippedPreset(fileName, presetId, label) {
   for (const dir of dshWebAppPresetDirs()) {
@@ -289,16 +310,11 @@ function readShippedPreset(fileName, presetId, label) {
 }
 
 function readShippedTarget() {
-  return readShippedPreset('cordis.patch.yml', 'preset-cordis', 'shipped');
-}
-
-/**
- * standard preset 是第二份上游基线。0.3.0 起它比 cordis 多出行
- * （2026-12-13 实测：tool-document 先出现在 standard / ptc）。只查 cordis
- * 会漏掉「上游加了、agint 没跟」的工具。
- */
-function readShippedStandardTarget() {
-  return readShippedPreset('standard.patch.yml', 'preset-standard', 'standard');
+  for (const { file, id } of SHIPPED_BASELINE_FILES) {
+    const hit = readShippedPreset(file, id, 'shipped');
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /**
@@ -343,11 +359,12 @@ function resolveLiveProfileName(home) {
 
 function readLiveTarget(profile = 'web') {
   const file = path.join(dshHome, 'profiles', profile, 'cordis.yml');
+  const liveIds = SHIPPED_BASELINE_FILES.map((x) => x.id);
   if (fs.existsSync(file)) {
     const doc = parseYaml(fs.readFileSync(file, 'utf8'));
     const entries = Array.isArray(doc) ? doc : [doc];
     for (const row of entries) {
-      if (row?.id === 'preset-cordis') {
+      if (liveIds.includes(row?.id)) {
         const rows = collectRows(row.config?.plugins);
         if (rows.length > 0) return { label: 'live', file, rows };
       }
@@ -393,12 +410,12 @@ function readLiveTarget(profile = 'web') {
   }
   const rows = pickPresetCordis(out);
   if (rows === null) {
-    return { error: `dsh --profile ${profile} --dump-config 的输出里没有 preset-cordis 行` };
+    return { error: `dsh --profile ${profile} --dump-config 的输出里没有 preset-standard / preset-cordis 行` };
   }
   return { label: 'live', file: `dsh --profile ${profile} --dump-config`, rows };
 }
 
-/** 从一段 YAML 文本里取出 preset-cordis 的能力行；取不到返回 null。 */
+/** 从一段 YAML 文本里取出 preset-standard（旧版 preset-cordis）的能力行；取不到返回 null。 */
 function pickPresetCordis(text) {
   let doc;
   try {
@@ -406,8 +423,9 @@ function pickPresetCordis(text) {
   } catch {
     return null;
   }
+  const ids = SHIPPED_BASELINE_FILES.map((x) => x.id);
   for (const row of Array.isArray(doc) ? doc : [doc]) {
-    if (row?.id === 'preset-cordis') {
+    if (ids.includes(row?.id)) {
       const rows = collectRows(row.config?.plugins);
       if (rows.length > 0) return rows;
     }
@@ -527,7 +545,7 @@ function compare(target, copy) {
         kind: 'missing-row',
         row: id,
         target: tRow.name,
-        message: `缺失能力行 ${id}（上游 cordis 有 ${tRow.name}，agint/${copy.label} 没有）`,
+        message: `缺失能力行 ${id}（上游基线有 ${tRow.name}，agint/${copy.label} 没有）`,
         remedy: `把该行补进 presets/agint/agent.cordis.yml 与部署位（两份都要），否则智进会话静默少这项能力`,
       });
       continue;
@@ -637,19 +655,16 @@ if (TARGET_OVERRIDES.length > 0) {
     const shipped = readShippedTarget();
     if (!shipped) {
       // 附上已探测的位置，别只丢一句「找不到」让人无从下手
-      const tried = dshWebAppPresetDirs().map((dir) => path.join(dir, 'cordis.patch.yml'));
+      const tried = dshWebAppPresetDirs().flatMap((dir) =>
+        SHIPPED_BASELINE_FILES.map((x) => path.join(dir, x.file)));
       const hit = tried.find((f) => fs.existsSync(f));
       const hint = hit
-        ? `${hit} 存在但里面没有 preset-cordis 行（该文件可能被换版）`
+        ? `${hit} 存在但里面没有 preset-standard / preset-cordis 行（该文件可能被换版）`
         : `${tried.join(' | ')} 均不存在（dsh 安装于 ${dsh.dir}；可用 DSH_ROOT 覆盖）`;
-      console.error(`读不到 shipped cordis preset 基线。已探测：${hint}`);
+      console.error(`读不到 shipped preset 基线。已探测：${hint}`);
       process.exit(2);
     }
     targets.push(shipped);
-
-    // standard 是第二份上游基线。它缺失时只跳过 standard 视角，不影响 cordis 判定。
-    const standard = readShippedStandardTarget();
-    if (standard) targets.push(standard);
   }
   if (TARGET_FILTER !== 'shipped') {
     const live = readLiveTarget(resolveLiveProfileName(dshHome));
@@ -664,7 +679,7 @@ if (TARGET_OVERRIDES.length > 0) {
       baselineFailures.push({
         level: 'critical',
         kind: 'baseline-unavailable',
-        row: 'preset-cordis',
+        row: 'preset-standard',
         copy: 'live',
         targets: [],
         message: electronManaged
@@ -764,7 +779,7 @@ if (AS_JSON) {
   console.log('');
 
   if (critical.length === 0 && info.length === 0) {
-    console.log('✅ preset 平价检查通过：agint 副本不弱于 cordis baseline，双副本一致');
+    console.log('✅ preset 平价检查通过：agint 副本不弱于 shipped 基线（standard），双副本一致');
   }
 
   if (critical.length > 0) {
