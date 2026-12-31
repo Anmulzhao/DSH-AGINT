@@ -275,8 +275,14 @@
     searchTimeoutMs: 60000
 
 # PTC：0.4.1 默认智能体模式同款，工具经 run_code 程序化调用。
+# ⛔ 不能直接写裸包名 '@deepseek-ai/dsh-tool-registry-ptc'（2026-12-31 实测硬伤）：
+#   preset 裸包名按 .agent-presets/node_modules 解析到 AGINT 内核副本，宿主的
+#   base 层 ptc-runtime-node 却来自 app.asar 内核副本 —— 两份 dsh-ptc-runtime 是
+#   两个类，运行时 instanceof PtcInspectableValue 失败 ⇒ 每次工具调用抛
+#   「binding resolution must be lossless JSON」。shim 转发宿主 app.asar 里的
+#   同版注册表，把两端统一到同一棵树。详见同目录 ptc-registry-shim.mjs 文件头。
 - id: tool-registry-ptc
-  name: '@deepseek-ai/dsh-tool-registry-ptc'
+  name: './ptc-registry-shim.mjs'
 
 # ── self-modification / skills ──
 

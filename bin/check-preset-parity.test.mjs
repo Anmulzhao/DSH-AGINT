@@ -147,6 +147,21 @@ describe('check-preset-parity 判据', () => {
     assert.equal(div[0].row, 'tool-cordis');
   });
 
+  test('allowlist：tool-registry-ptc 改挂登记过的 shim 不报红，未登记的替身仍判红', () => {
+    const t = targetFile(`          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'`);
+    const ok = agintFile(`- id: tool-registry-ptc
+  name: './ptc-registry-shim.mjs'`);
+    const r1 = runJson([`--target-file=only=${t}`, `--agint=only=${ok}`]);
+    assert.equal(r1.report.issues.filter((i) => i.kind === 'package-divergence').length, 0);
+    assert.equal(r1.exitCode, 0);
+    const bad = agintFile(`- id: tool-registry-ptc
+  name: './some-other-shim.mjs'`);
+    const r2 = runJson([`--target-file=only=${t}`, `--agint=only=${bad}`]);
+    assert.equal(r2.exitCode, 1);
+    assert.equal(r2.report.issues.filter((i) => i.kind === 'package-divergence').length, 1);
+  });
+
   test('上游启用、agint disabled 判红', () => {
     const t = targetFile(BASE_ROWS);
     const a = agintFile(`- id: persona

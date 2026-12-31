@@ -495,6 +495,23 @@ const CONFIG_ALLOWLIST = new Map([
   ['tool-skill.excludedSkills', 'AGINT 不暴露 official-plugins / personalized-pages 两个上游技能入口（0.3.0 宿主包名变化，避免列出不可用项）'],
 ]);
 
+/**
+ * 刻意替换的能力行：id → { name, why }。
+ *
+ * 2026-12-31（切 PTC 实测硬伤）：智进 preset 的裸包名按 .agent-presets/node_modules
+ * 解析到 AGINT 内核副本，而宿主 base 层的 ptc-runtime-node 来自 app.asar 内核副本。
+ * dsh 0.4.1 的 PTC 在宿主进程内跨包做 `instanceof PtcInspectableValue`：
+ * 两份 dsh-ptc-runtime 是两个类 ⇒ 恒 false ⇒ 每次 tools.xxx() 抛
+ * 「binding resolution must be lossless JSON」。改挂 shim（转发宿主 app.asar 里的
+ * 同版注册表，两端同源）是刻意替换，登记在此，避免被 package-divergence 判红。
+ */
+const PACKAGE_ALLOWLIST = new Map([
+  ['tool-registry-ptc', {
+    name: './ptc-registry-shim.mjs',
+    why: 'shim 转发宿主 app.asar 的 dsh-tool-registry-ptc（与 base 层 ptc-runtime-node 同源同内核）；直挂裸包名会跨两份内核副本导致 instanceof 失效',
+  }],
+]);
+
 function stableValue(value) {
   if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -552,15 +569,18 @@ function compare(target, copy) {
       continue;
     }
     if (cRow.name !== tRow.name) {
-      issues.push({
-        level: 'critical',
-        kind: 'package-divergence',
-        row: id,
-        target: tRow.name,
-        actual: cRow.name,
-        message: `能力行 ${id} 指向不同包：上游 ${tRow.name}，agint/${copy.label} ${cRow.name}`,
-        remedy: '确认是刻意替换还是手改漏跟上游；刻意替换请在本脚本的忽略清单里显式登记，别默默分家',
-      });
+      const allow = PACKAGE_ALLOWLIST.get(id);
+      if (!(allow && cRow.name === allow.name)) {
+        issues.push({
+          level: 'critical',
+          kind: 'package-divergence',
+          row: id,
+          target: tRow.name,
+          actual: cRow.name,
+          message: `能力行 ${id} 指向不同包：上游 ${tRow.name}，agint/${copy.label} ${cRow.name}`,
+          remedy: '确认是刻意替换还是手改漏跟上游；刻意替换请在本脚本的忽略清单里显式登记，别默默分家',
+        });
+      }
     }
     const tDis = resolveDisabled(tRow.disabled);
     const cDis = resolveDisabled(cRow.disabled);
