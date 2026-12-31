@@ -233,12 +233,13 @@ function readTargetOverrides() {
 }
 
 /**
- * shipped 基线候选（2026-12-31 dsh 0.4.1-alpha.1）：
- *   上游删掉了 shipped `cordis`（创造模式），`standard` 改名为「传统模式」成为
- *   唯一的原生工具调用基线。AGINT preset 是原生工具模式 ⇒ 一律对 `standard`。
- *   旧版 dsh（≤0.4.0-rc.1）仍以 `cordis` 兜底，双版本都能跑本门禁。
+ * shipped 基线候选（2026-12-31 dsh 0.4.1-alpha.1，智进切 PTC 后）：
+ *   0.4.1 把 `ptc`（智能体模式）设为默认，`standard` 降为「传统模式」。AGINT
+ *   preset 走 PTC 工具注册表 ⇒ 一律对 `ptc`；`standard` 与旧版 `cordis` 留作
+ *   低版本/回退兜底，多版本都能跑本门禁。
  */
 const SHIPPED_BASELINE_FILES = [
+  { file: 'ptc.patch.yml', id: 'preset-ptc' },
   { file: 'standard.patch.yml', id: 'preset-standard' },
   { file: 'cordis.patch.yml', id: 'preset-cordis' },
 ];
@@ -410,12 +411,12 @@ function readLiveTarget(profile = 'web') {
   }
   const rows = pickPresetCordis(out);
   if (rows === null) {
-    return { error: `dsh --profile ${profile} --dump-config 的输出里没有 preset-standard / preset-cordis 行` };
+    return { error: `dsh --profile ${profile} --dump-config 的输出里没有 preset-ptc / preset-standard / preset-cordis 行` };
   }
   return { label: 'live', file: `dsh --profile ${profile} --dump-config`, rows };
 }
 
-/** 从一段 YAML 文本里取出 preset-standard（旧版 preset-cordis）的能力行；取不到返回 null。 */
+/** 从一段 YAML 文本里取出 shipped preset（ptc / standard / 旧版 cordis）的能力行；取不到返回 null。 */
 function pickPresetCordis(text) {
   let doc;
   try {
@@ -659,7 +660,7 @@ if (TARGET_OVERRIDES.length > 0) {
         SHIPPED_BASELINE_FILES.map((x) => path.join(dir, x.file)));
       const hit = tried.find((f) => fs.existsSync(f));
       const hint = hit
-        ? `${hit} 存在但里面没有 preset-standard / preset-cordis 行（该文件可能被换版）`
+        ? `${hit} 存在但里面没有 preset-ptc / preset-standard / preset-cordis 行（该文件可能被换版）`
         : `${tried.join(' | ')} 均不存在（dsh 安装于 ${dsh.dir}；可用 DSH_ROOT 覆盖）`;
       console.error(`读不到 shipped preset 基线。已探测：${hint}`);
       process.exit(2);
@@ -679,7 +680,7 @@ if (TARGET_OVERRIDES.length > 0) {
       baselineFailures.push({
         level: 'critical',
         kind: 'baseline-unavailable',
-        row: 'preset-standard',
+        row: 'preset-ptc',
         copy: 'live',
         targets: [],
         message: electronManaged
