@@ -1530,6 +1530,30 @@ fi
 # "link:<实体目录>" 写进 dependencies，pnpm 下次跑会认领这条链接；本步只保证
 # 「装完当下 dsh 就能看见 bundle」，不依赖 pnpm 被调用过。
 log "3.6/4 建立 bundle 解析软链 → $BUNDLE_LINK"
+# npm/pnpm 安装路径下，profile 位 node_modules/@agint/host 是整份实体包，而
+# .agint-bundle 此前只得到 plugins/ 与 cordis.patch.yml（及 package.json）。
+# 让位给软链前必须把其余包内顶层项补过去，否则 bin/ presets/ install/ 等全丢。
+# 以下五项由 install.sh 自己生成（含展开版 patch、manifest 改写、解析入口），不得覆盖。
+BUNDLE_OWNED_TOP=("cordis.patch.yml" "plugins" "package.json" "node_modules" "profile.json")
+materialize_bundle_from_link() {
+  local src="$1" dst="$2" entry name owned ref
+  for entry in "$src"/* "$src"/.[!.]*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    owned=0
+    for ref in "${BUNDLE_OWNED_TOP[@]}"; do
+      [ "$name" = "$ref" ] && { owned=1; break; }
+    done
+    [ "$owned" = 0 ] || continue
+    # 覆盖式复制，不走 safe_rsync：后者在 safe-delete 环境下会留 *.tmp-* stage 目录。
+    if [ -d "$entry" ]; then
+      mkdir -p "$dst/$name" || die "补齐 bundle 目录失败：$name"
+      cp -R "$entry"/. "$dst/$name"/ || die "补齐 bundle 内容失败：$name"
+    else
+      cp -f "$entry" "$dst/$name" || die "补齐 bundle 内容失败：$name"
+    fi
+  done
+}
 ensure_bundle_link() {
   local link="$BUNDLE_LINK" target="$BUNDLE_DST"
   if [ -L "$link" ]; then
@@ -1541,11 +1565,15 @@ ensure_bundle_link() {
     log "   ↻ 软链指向已变（$cur → $target），重建"
     rm -f "$link"
   elif [ -e "$link" ]; then
-    # 2026-10-01 前的旧部署位：一整份实体目录。让位给软链（内容已由 BUNDLE_DST 持有）。
-    log "   ↻ $link 是旧部署留下的实体目录，移入 .agint-bundle 后改为软链"
+    # 旧部署位或 npm/pnpm 刚装好的实体目录。让位给软链前先补齐 .agint-bundle 内容，
+    # 再删除实体目录；否则 npm 安装路径会丢掉 bin/ presets/ install/ 等包内文件。
+    log "   ↻ $link 是实体目录，补齐 .agint-bundle 内容后改为软链"
     if [ "$DRY_RUN" != "1" ]; then
       backup "bundle-legacy" "$link"
+      materialize_bundle_from_link "$link" "$target"
       rm -rf "$link"
+    else
+      log "   [DRY] 将把 $link 的非部署产物补齐到 $target"
     fi
   fi
   [ "$DRY_RUN" = "1" ] && { log "   [DRY] 建软链 $link → $target"; return 0; }
