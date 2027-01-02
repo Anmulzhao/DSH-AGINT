@@ -6,7 +6,7 @@ English | [中文](README.md)
 
 > A **self-evolving agent framework** built on DeepSeek Harness (`dsh`).
 
-**v0.34.4** · 37 mounted plugins · 1 preset · 25 tool rows · 13 skills · 33 cron jobs (repo-level facts: `VERSION` first row, `node bin/verify-manifests.mjs`, `presets/agint/`; machine state in `AGENTS.local.md`).
+**v0.35.2** · 37 mounted plugins · 1 preset · 25 tool rows · 13 skills · 34 cron jobs (repo-level facts: `VERSION` first row, `node bin/verify-manifests.mjs`, `presets/agint/`; machine state in `AGENTS.local.md`).
 
 **Philosophy**: beauty = simple + true + dependable + proactive + safe; earlier wins on conflict. **Position**: a spec and plugin set on top of the `dsh` runtime (not a fork, not AGI), providing the engineering skeleton for memory, reflection, constraints, metrics and evaluation; new features must pass D-QAF. **Constitution**: D-QAF four-stage pipeline + HARM four-dimension metrics + evolution memory layer ([`docs/evolution-framework.md`](./docs/evolution-framework.md)) — automation by default, human approval as fallback, every mechanism ships with a kill-switch, degraded fallback and audit exit.
 
@@ -21,15 +21,24 @@ English | [中文](README.md)
 
 ## Install
 
-Prerequisites: Node.js `^24.22.3 || >=26.13.1` · python3 · `dsh` `>=0.2.2-0 <0.4.0` ([`VERSION`](./VERSION)) · target profile initialized.
+Prerequisites: Node.js `^24.22.3 || >=26.13.1` · python3 · bash · `dsh` `>=0.2.2-0 <0.4.0` ([`VERSION`](./VERSION)) · target profile initialized.
+
+**Recommended: install via npm** (requires bash + python3; without bash, `agint init` prints manual steps and exits 2):
+
+```sh
+npm i -g @agint/host
+agint init --profile=desktop     # use desktop for the desktop app, web for web
+agint verify --profile=desktop
+```
+
+Source install (for plugin development or modifying plugins):
 
 ```sh
 git clone https://github.com/Anmulzhao/DSH-AGINT.git ~/projects/AGINT && cd ~/projects/AGINT
-./install/install.sh --profile=web       # use --profile=desktop for desktop
-# or npm: npm i -g @agint/host && agint init --profile=desktop && agint verify
+./install/install.sh --profile=desktop
 ```
 
-**Restart the target profile** after install (bundle/profile layers do not hot-reload); uninstall with `./install/uninstall.sh`. The npm route needs bash + python3; without bash, `agint init` prints manual steps and exits 2. One preset serves all profiles: `$DSH_HOME/.agent-presets/agint/` holds a single copy, 25 tool rows anchor to `.agint-bundle/plugins/`, and each target is verified.
+**Restart the target profile** after install (bundle/profile layers do not hot-reload); uninstall with `./install/uninstall.sh`. One preset serves all profiles: `$DSH_HOME/.agent-presets/agint/` holds a single copy, 25 tool rows anchor to `.agint-bundle/plugins/`, and each target is verified.
 
 Hard rules: ① always name the exact version when upgrading `dsh`; ② the package's `node_modules` is a junction to official `dsh` — `rm -rf` deletes it, keep it on uninstall; ③ install succeeds but nothing loads ⇒ check `dsh.profile.bundles` registration (step 3.5); ④ `!!js` in `cordis.patch.yml` must be a scalar — run `node bin/check-patch-yaml.mjs` after editing. Troubleshooting: [`docs/dsh-integration.md`](./docs/dsh-integration.md); containers: [`docker/`](./docker/).
 
