@@ -47,6 +47,63 @@ function flatten(files, prefix = '', out = new Map()) {
 }
 
 /**
+ * 打开 asar 归档，解析一次头部，返回批量读取句柄。
+ *
+ * 用途：`adopt-dsh` 要按 `desktop-runtime.json` 逐个解出两万多个文件。每次调
+ * `readAsarFile` 都重读头部 JSON 会退化成 O(n × 头部大小)。句柄只读不写，
+ * `close()` 必须调用（否则文件描述符泄漏）。
+ *
+ * @param {string} asarPath
+ * @returns {{list: () => string[], has: (p: string) => boolean, readBuffer: (p: string) => Buffer|null, close: () => void} | null}
+ *          打不开 / 格式不认 ⇒ null（不抛）
+ */
+export function openAsar(asarPath) {
+  let fd = null;
+  const close = () => {
+    if (fd !== null) {
+      try { closeSync(fd); } catch { /* teardown must not throw */ }
+      fd = null;
+    }
+  };
+  try {
+    fd = openSync(asarPath, 'r');
+    const head = Buffer.alloc(16);
+    if (readSync(fd, head, 0, 16, 0) < 16) { close(); return null; }
+    const headerPickleSize = head.readUInt32LE(4);
+    const headerJsonSize = head.readUInt32LE(12);
+    if (!headerPickleSize || !headerJsonSize) { close(); return null; }
+    const jsonBuf = Buffer.alloc(headerJsonSize);
+    if (readSync(fd, jsonBuf, 0, headerJsonSize, 16) < headerJsonSize) { close(); return null; }
+    let header;
+    try {
+      header = JSON.parse(jsonBuf.toString('utf8'));
+    } catch {
+      close();
+      return null;
+    }
+    const table = flatten(header?.files);
+    const contentStart = 8 + headerPickleSize;
+    return {
+      list: () => [...table.keys()].sort(),
+      has: (p) => table.has(p),
+      readBuffer: (p) => {
+        const entry = table.get(p);
+        if (!entry || typeof entry.size !== 'number' || typeof entry.offset !== 'string') return null;
+        const buf = Buffer.alloc(entry.size);
+        if (entry.size === 0) return buf;
+        const offset = contentStart + Number(entry.offset);
+        if (readSync(fd, buf, 0, entry.size, offset) < entry.size) return null;
+        return buf;
+      },
+      close,
+    };
+  } catch {
+    close();
+    return null;
+  }
+}
+
+/**
  * 读 app.asar 里的一个文件。
  *
  * @param {string} asarPath  app.asar 路径
@@ -54,34 +111,13 @@ function flatten(files, prefix = '', out = new Map()) {
  * @returns {string|null} 文件文本；找不到 / 格式不认 ⇒ null
  */
 export function readAsarFile(asarPath, innerPath) {
-  let fd = null;
+  const archive = openAsar(asarPath);
+  if (!archive) return null;
   try {
-    fd = openSync(asarPath, 'r');
-    const head = Buffer.alloc(16);
-    if (readSync(fd, head, 0, 16, 0) < 16) return null;
-    const headerPickleSize = head.readUInt32LE(4);
-    const headerJsonSize = head.readUInt32LE(12);
-    if (!headerPickleSize || !headerJsonSize) return null;
-    const jsonBuf = Buffer.alloc(headerJsonSize);
-    if (readSync(fd, jsonBuf, 0, headerJsonSize, 16) < headerJsonSize) return null;
-    let header;
-    try {
-      header = JSON.parse(jsonBuf.toString('utf8'));
-    } catch {
-      return null;
-    }
-    const table = flatten(header?.files);
-    const entry = table.get(innerPath);
-    if (!entry || typeof entry.size !== 'number' || typeof entry.offset !== 'string') return null;
-    const contentStart = 8 + headerPickleSize;
-    const offset = contentStart + Number(entry.offset);
-    const buf = Buffer.alloc(entry.size);
-    if (readSync(fd, buf, 0, entry.size, offset) < entry.size) return null;
-    return buf.toString('utf8');
-  } catch {
-    return null;
+    const buf = archive.readBuffer(innerPath);
+    return buf ? buf.toString('utf8') : null;
   } finally {
-    if (fd !== null) { try { closeSync(fd); } catch { /* teardown must not throw */ } }
+    archive.close();
   }
 }
 
@@ -149,27 +185,12 @@ export function findHostAppAsar({ env = process.env, repoRoot = null, extraBases
  * @returns {string[]} 归档内相对路径（目录本身不列出）
  */
 export function listAsarFiles(asarPath) {
-  let fd = null;
+  const archive = openAsar(asarPath);
+  if (!archive) return [];
   try {
-    fd = openSync(asarPath, 'r');
-    const head = Buffer.alloc(16);
-    if (readSync(fd, head, 0, 16, 0) < 16) return [];
-    const headerPickleSize = head.readUInt32LE(4);
-    const headerJsonSize = head.readUInt32LE(12);
-    if (!headerPickleSize || !headerJsonSize) return [];
-    const jsonBuf = Buffer.alloc(headerJsonSize);
-    if (readSync(fd, jsonBuf, 0, headerJsonSize, 16) < headerJsonSize) return [];
-    let header;
-    try {
-      header = JSON.parse(jsonBuf.toString('utf8'));
-    } catch {
-      return [];
-    }
-    return [...flatten(header?.files).keys()].sort();
-  } catch {
-    return [];
+    return archive.list();
   } finally {
-    if (fd !== null) { try { closeSync(fd); } catch { /* teardown must not throw */ } }
+    archive.close();
   }
 }
 
