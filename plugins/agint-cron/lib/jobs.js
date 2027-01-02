@@ -1570,6 +1570,36 @@ export const defaultJobs = [
       return { exit, hostVersion, upgrade, counts: doc.counts ?? null };
     },
   },
+  {
+    // 宿主升级自动承接（2027-01-02）。dsh-surface-watch 只报「宿主换版本待承接」，
+    // 但那个信号没送到人眼前（needsTakeover 全仓无读取方，warn 进不了外部出口）
+    // ⇒ 承接动作也自动化：探到 hostChanged 就跑 bin/adopt-dsh.mjs --record-surface
+    // （解包 / 逐文件 sha256 校验 / 切 5 条解析链 / 重录能力面 / 跑 6 项门禁），
+    // 再复探 dsh-surface 回到 exit 0 才算完，并发事件 agint.dshAdopt.ran。
+    //
+    // 不重启宿主（只许老板双击）；门禁红（真兼容破坏）不硬修，抛错带输出尾巴交给人。
+    // 子进程用异步 execFile：解包两万文件要几分钟，spawnSync 会把宿主事件循环冻住。
+    //
+    // 排期 daily 07:45：dsh-surface-watch（07:15）之后 30min；下一个日 job 08:30 前 45min。
+    id: 'dsh-adopt-watch',
+    name: '宿主升级自动承接',
+    schedule: '45 7 * * *', // daily 07:45
+    description: '每日探宿主版本（dsh-surface --json）；若已换版本 → 自动跑 adopt-dsh 承接并发事件；不重启宿主',
+    action: async (services) => {
+      const repoRoot = services['agint.repoRoot'];
+      if (!repoRoot) {
+        throw new Error(
+          'dsh-adopt-watch: 未配置 agint.repoRoot —— 无法定位 bin/dsh-surface.mjs 与 bin/adopt-dsh.mjs；' +
+            '在 profile 的 cordis.patch.yml 里给 agint-cron 配 config.repoRoot',
+        );
+      }
+      const { runDshAdopt } = await import('./dsh-adopt.js');
+      return await runDshAdopt({
+        repoRoot,
+        publish: services['agint.eventBus.publish'],
+      });
+    },
+  },
 ];
 
 /** Validate and parse job schedules into parsed cron objects. */

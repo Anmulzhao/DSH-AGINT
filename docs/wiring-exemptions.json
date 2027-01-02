@@ -45,6 +45,12 @@
       "reason": "不是服务名，是 prop-watch job 发出去的事件 topic 字面量（publish({topic})）。查 F 只按 agint.* 前缀判断是否为 ctx 服务键，会把它误认成服务取用。无订阅方是有意的：它是观测出口，return 只写 'ok' 不存内容，外部靠这条事件读计数。要进指标须在 agint-metrics 的 KEYS / LABELS / topics 三处同时登记，属后续工作。",
       "evidence": "plugins/agint-cron/lib/jobs.js id=prop-watch 的 publish 段；plugins/agint-cron/CHANGELOG.md [Unreleased] 观测出口条",
       "since": "2026-11-29"
+    },
+    {
+      "name": "agint.dshAdopt.ran",
+      "reason": "不是服务名，是 dsh-adopt-watch job 发出去的事件 topic 字面量（publish({topic})）。查 F 只按 agint.* 前缀判断是否为 ctx 服务键，会把它误认成服务取用。无订阅方是有意的：它是观测出口（自动承接成功/失败、是否需要重启），job 的 return 另有 needsRestart 等计数。",
+      "evidence": "plugins/agint-cron/lib/dsh-adopt.js publish 段（ADOPT_TOPIC 常量同值）；docs/event-topics.json 已登记 agint.dshAdopt.ran",
+      "since": "2027-01-02"
     }
   ],
 

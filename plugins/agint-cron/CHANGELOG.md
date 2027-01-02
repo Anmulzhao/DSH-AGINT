@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 未发版（2027-01-02）— 宿主升级自动承接：dsh-adopt-watch（daily 07:45）
+
+**背景**：`dsh-surface-watch`（07:15）只报「宿主换版本待承接」，但信号没人收 —— `needsTakeover` 全仓无读取方、`warn` 进不了外部出口。承接动作也自动化。
+
+**新增**
+1. job `dsh-adopt-watch`（`lib/jobs.js`，`45 7 * * *`）+ 本体 `lib/dsh-adopt.js`：探 `dsh-surface --json`；宿主换版本（`upgrade.hostChanged`）即跑 `bin/adopt-dsh.mjs --record-surface --home <DSH_HOME>`（解包 / 逐文件 sha256 校验 / 切 5 条解析链 / 重录能力面 / 跑 6 项门禁），复探 `dsh-surface` 回 exit 0 才算完；发事件 `agint.dshAdopt.ran`（观测出口）。
+2. 门禁红（真兼容破坏）不硬修：抛错并带 adopt 输出尾巴，交给人改代码。
+3. 子进程用异步 `execFile`（解包两万文件要几分钟，`spawnSync` 会冻住宿主事件循环）。
+4. 不重启宿主（只许老板双击）；结果标 `needsRestart`。
+
+**验证**：`test/dsh-adopt-watch.test.mjs` 6/6；真机跑一次 `hostChanged=false` ⇒ `skipped=no-upgrade`、0 事件。
+
 ## 未发版（2026-12-18）— 归档读失败仍删文件：改为「没进包就不删」
 
 **缺陷**：`buildTarGz` 用 `try { readFileSync } catch { continue }` 静默跳过读失败的文件，
