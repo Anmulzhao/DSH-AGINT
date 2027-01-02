@@ -4,6 +4,27 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 ## 当前
 
+> **dsh 0.4.1-alpha.2 承接（2027-01-02）**：宿主 App 已升 `0.4.1-alpha.2`（`hostProtocolVersion=5`，上游 tag `dsh-v0.4.1-alpha.2` `361c7c02f1`）。
+> ① **解析根**：新建 `.agint-deps/kernel-0.4.1-alpha.2`，从宿主 `app.asar` 解出 398 个 `@deepseek-ai/*` 包、22565 个文件
+> （dsh `0.4.1-alpha.2` / cordis `4.3.1-alpha.3` / cosmokit `1.11.1-alpha.3` / schemastery `3.21.1-alpha.3`），
+> 逐文件与 `desktop-runtime.json` 的 sha256 比对 22565/22565 一致；4 条解析链接切换到新 kernel，`kernel-0.4.1` 保留作回滚。
+> ② **能力面变化**（基线已重录：服务 148 / 事件 117 / 类型 1811 / 继承ctx 9 / 包 396）：
+> 事件 +1 `session/before-append`（bail，追加前同步准入检查，返回 `Error` 拒绝写入）；类型净 +13 -2
+> （`Workspace*` 字节读写与删除会话、`WebImageSearch*` 等；`SidechatArchiveUnused*` 改名 `SidechatDeleteUnused*`）；
+> 新包 `dsh-file-lock`；cordis 系列 `4.3.1-alpha.1` → `4.3.1-alpha.3`。
+> ③ **cordis 4.3.1-alpha.3（Fiber 重构）对 AGINT 零命中**：`await ctx.use/plugin/inject` 返回 thenable fiber、解析值改变，
+> `fiber.await()` 弃用并新增 `fiber.settle()`/`fiber.snapshot`，函数插件的返回值语义变化（`Invalid effect`），
+> `Plugin` 类型更名 `Component`，`isConstructor` / `isBailed` 移除 —— 全仓 grep 0 命中（无 `await ctx.use`、无这两个导入、无 `fiber.await()`）。
+> ④ **会话与调度**：`session/before-append` 新增（AGINT 无监听）；`api-session/removed` 语义改为「会话已不存在」（AGINT 无监听者）；
+> `dsh-schedule` 新增 `workspace/session-deleted` 清理任务；`dsh-storage-domain` 的 `apply` 改用 `fiber.settle()`（AGINT 不依赖其返回值）。
+> ⑤ **工具面**：`dsh-tool-web` 的 `web_search` 改默认 DeepSeek Search API 并支持图片搜索；`dsh-tool-schedule` 的任务 schema 加 `title`；
+> `dsh-base` 的 `cordis.patch.yml` 仅注释变化（`dsh-base` 只影响 shipped 基线，AGINT preset 未被判差异）。
+> ⑥ **实测**：`check-dsh-compat` critical 0（余 1 条存量 info：`agint-compress-guard/test/smoke.mjs` 引用旧包名 `dsh-session`）、
+> `check-roots` / `check-preset-parity --target=shipped` / `check-inject-declarations` / `check-wiring` /
+> `check-tool-schemas` / `check-memory` / `dsh-surface` 全 EXIT 0；全量测试（`bin/run-tests.mjs`，解析根指 `kernel-0.4.1-alpha.2`）
+> 403 文件 / 4550 用例 / 通过 4541 / 失败 3（均 known-red）/ 跳过 6，新增红 0。
+> ⑦ **运行层**：链接与基线在宿主 15:41 启动之后切换；需老板重启 DSH 后运行实例才加载 alpha.2 解析根，本次不宣称已生效。
+
 > **dsh 0.4.1-alpha.1 承接（2026-12-31）**：宿主 App 已升 `0.4.1-alpha.1`（`hostProtocolVersion=5`）。
 > 上游拉自 `github.com:deepseek-ai/deepseek-harness.git` master `c66d095128`（356 提交，含 `0.4.0-rc.2` / `0.4.1-alpha.1` 两个 tag）。
 > ① **解析根**：新建 `.agint-deps/kernel-0.4.1`，从宿主 `app.asar` 解出 397 个 `@deepseek-ai/*`
@@ -316,7 +337,7 @@ AGINT 把它当作部署契约：版本不对应就跑不起来。
 
 | AGINT | dsh minimum | dsh tested | notes |
 |-------|-------------|------------|-------|
-| v0.35.1 | 0.1.7-rc.1 | 0.4.1-alpha.1（2026-12-31 本机真机实测） | **发版 v0.35.1**（2027-01-01）：修 `@agint/host` 分发缺陷。① **patch 去重**（`8520276`）：删掉与官方 bundle 重复的 `schedule` / `worktree` 声明（此前两行开关变灰）。② **安装器补齐包内文件**（`fa4cb43`）：`install.sh` 把 `node_modules/@agint/host` 实体目录换软链前，先补 `bin/` `presets/` `install/` 等进 `.agint-bundle`（此前只铺 `plugins/` 与 patch，宿主读 `.agint-bundle/package.json` 报 ENOENT）。③ **已知限制**：插件管理器直装 npm 包不会展开 patch 的 `__DSH_HOME__` 占位符（dsh 的 include `path` 只认字面量），也不建 `.agint-bundle` 依赖解析根；接线仍走 `install.sh --profile=desktop` 或 `agint init`。 |
+| v0.35.1 | 0.1.7-rc.1 | 0.4.1-alpha.1（2026-12-31 本机真机实测），0.4.1-alpha.2（2027-01-02 本机实测） | **发版 v0.35.1**（2027-01-01）：修 `@agint/host` 分发缺陷。① **patch 去重**（`8520276`）：删掉与官方 bundle 重复的 `schedule` / `worktree` 声明（此前两行开关变灰）。② **安装器补齐包内文件**（`fa4cb43`）：`install.sh` 把 `node_modules/@agint/host` 实体目录换软链前，先补 `bin/` `presets/` `install/` 等进 `.agint-bundle`（此前只铺 `plugins/` 与 patch，宿主读 `.agint-bundle/package.json` 报 ENOENT）。③ **已知限制**：插件管理器直装 npm 包不会展开 patch 的 `__DSH_HOME__` 占位符（dsh 的 include `path` 只认字面量），也不建 `.agint-bundle` 依赖解析根；接线仍走 `install.sh --profile=desktop` 或 `agint init`。 |
 | v0.35.0 | 0.1.7-rc.1 | 0.4.1-alpha.1（2026-12-31 本机真机实测） | **发版 v0.35.0**（2026-12-31）：承接 dsh 0.4.0-rc.1 / 0.4.1-alpha.1 + 智进切 PTC + 子 preset 生成化（17 提交）。① **解析根与版本范围**（`b9a5ed7` / `4bd3087`）：新增 `.agint-deps/kernel-0.4.0` 与 `kernel-0.4.1` 解析根（0.4.1 解出 397 个 `@deepseek-ai/*` 包）；`engines.dsh` 与 35 份 `package.json` 的 peer 范围 `<0.4.0` → `<0.5.0`；能力面基线重录（服务 148 / 事件 116 / 类型 1798 / 包 395）。② **智进 preset 切 PTC**（`accf166` / `ccb7a6e` / `2df02c2`）：加 `tool-registry-ptc` 行并挂宿主同源 shim（修跨内核副本 instanceof 失效）；`tool-cua` 暴露名改 `cua`；`check-preset-parity` 基线切 `ptc.patch.yml`（旧版回落 `standard.patch.yml`）；三处 PTC 会话事件适配（budget-prior / dream / input-gateway）。③ **子 preset 生成化 + 子角色分派**（`ad784b0`）：新增 `bin/build-presets.mjs`，四个子 preset（ops / blockchain / zgs / investor）的公共块只从母体 `presets/agint/agent.cordis.yml` 生成，各子仓只留 `agent.delta.yml`；`tool-subagent` 加 `allowedAgentPresets`（五个 id），persona 补「子角色分派」小节；同步修 zgs 未切 PTC 的缺口。④ **清理与门禁**（`df87e08` / `0d3c412` / `64eeb68` / `0f6e99c` / `6ad8d8e`）：清死代码与退役 workflow 事件订阅；注入台账对齐并新增 `check-inject-declarations`；`check-memory` 加 MEMORY.md 6000 字节上限；发布校验轮询窗口 5 → 20 分钟。**实测**：check-patch-yaml 12/12、check-preset-resolve 4/4、check-preset-parity --target=shipped 绿（回归 15/15）、check-wiring / check-dsh-compat / check-tool-schemas / check-memory rc=0；宿主 0.4.1-alpha.1 于 15:11 重启加载新 preset，子代理分派老板实测可用。 |
 |
 | v0.34.4 | 0.1.7-rc.1 | 0.4.1-alpha.1（2026-12-31 本机实测），0.4.0-rc.1（2026-12-27 本机实测），0.3.0-rc.5（2026-12-24 本机真机实测） | **发版 v0.34.4**（2026-12-21）：收口 v0.34.3 三条未闭环。① **运行实例已换码**：12-21 18:00（CST）重启 desktop，三步复核通过（清单含 `@agint/host` / 软链指向 `.agint-bundle` / 启动后 21 秒插件写库）。② **`dsh-surface-watch` 进 cron**（daily 07:15，`97a4842`）：退出码语义沿用脚本（0 一致 / 1 漂移即抛 / 2 无宿主 skipped / 3 换版本返回 `needsTakeover` 不抛）；排期在周一 07:00 curator 与 07:30 evolve-review 之间，两侧各 15min。③ **EP-2 遗留两条 `fix` 清零**（`d6ceb4b`）：`attribute-eval-fails` 只读快照摘掉 `.tmp-test*` 一族；两份场景 `expectedIds` 与 `defaultJobs` 全等同步（26 → 33）；`dream-gate-thresholds` 由 driver 透传 `admission` / `maxGated`（准入口径 2026-11-07 起默认 `shape`，单元钉的是 `repetition`）；`inventory.json` 全量重算 136 单元 / PASS 131 / FAIL 5。④ **外部 preset**：`agint-blockchain` / `agint-ops` 按各自仓 HEAD 补装进 `.agent-presets/`（两仓 12-08 已自删死行）；`agint-investor` 缺源。**实测**：全仓 402 文件 / 4538 用例 / 通过 4529 / 失败 3（均 `known-red` 已定归属，新增红 0）；`known-red` 5 → 3；`check-wiring` PASS；`check-patch-yaml` 8/8；`check-dsh-compat` / `check-preset-parity --target=shipped` / `check-roots` EXIT 0；`dsh-surface` EXIT 0（宿主 0.3.0-rc.4，基线与宿主一致）；`check-preset-resolve` 3/4。**npm**：CI 首轮 `publish` 成功，但校验窗口 5 分钟过紧误判红；`latest` = 0.34.4 于 08:06 UTC 可见（晚约 8 分钟），窗口已放宽到 20 分钟（`6ad8d8e`）。**未闭环**：`agint-investor` 缺源仓；`input-gateway-watchdog` 只落计数、`perChannel` 为空。 |
